@@ -9,17 +9,12 @@ and [Traditional Chinese documentation](https://topplecat.samzhu.dev/docs/zh-TW/
 
 ## Install ToppleCat
 
-ToppleCat 0.2.2 is the current tagged release line, but it has not yet been
-published to Maven Central. The Java class Review and Verify behavior described here is
-not present in released 0.2.0. Use the repository's local Maven artifact for
-0.2.2 until a maintainer publishes it. The released 0.2.0 artifacts remain available from
-[Maven Central](https://central.sonatype.com/namespace/io.github.samzhu.topplecat),
-The commands below require this checkout’s locally published artifacts.
-Using 0.2.2 therefore requires cloning this repository and running
-`./gradlew publishToMavenLocal` first.
+ToppleCat 0.3.0 is the current tagged release line, but it has not yet been
+published to Maven Central. To use the Java class Review and Verify workflow,
+clone the `0.3.0` tag and run `./gradlew publishToMavenLocal`.
 
-In `settings.gradle.kts`, make the plugin marker and libraries available from
-Maven Central:
+In `settings.gradle.kts`, make the local plugin marker and libraries available
+to the consumer project:
 
 ```kotlin
 pluginManagement {
@@ -43,11 +38,11 @@ Then configure `build.gradle.kts`:
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.2.2"
+    id("io.github.samzhu.topplecat") version "0.3.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.2.2")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }

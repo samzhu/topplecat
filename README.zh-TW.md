@@ -81,9 +81,8 @@ agent feedback。報告也會在 Mutation Testing 與容易陌生的卡片術語
 
 ## 快速開始
 
-ToppleCat 0.2.2 是目前的 tagged release line，但這次 release 尚未發布到 Maven Central。
-已發布的 0.2.0 沒有本 checkout 的 Java 類別審閱與驗證功能。若要現在使用
-0.2.2，請先 clone 本 repository 並執行 `./gradlew publishToMavenLocal`，
+ToppleCat 0.3.0 是目前的 tagged release line，但這次 release 尚未發布到 Maven Central。
+若要使用以 Java 類別審閱與驗證的流程，請先 clone 本 repository 並執行 `./gradlew publishToMavenLocal`，
 再在使用端的 plugin 與 dependency repository 中把 `mavenLocal()` 放在
 `mavenCentral()` 前面。已發布的 0.2.0 artifact 仍可從
 [Maven Central](https://central.sonatype.com/namespace/io.github.samzhu.topplecat)
@@ -114,11 +113,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.2.2"
+    id("io.github.samzhu.topplecat") version "0.3.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.2.2")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -242,7 +241,7 @@ ToppleCat 從可執行驗收邊界開始：
 - [架構](docs/architecture.md)
 - [詞彙表](GLOSSARY.md)
 - [文件索引](docs/README.md)
-- [0.2.2 release notes](docs/releases/0.2.2.zh-TW.md)
+- [0.3.0 release notes](docs/releases/0.3.0.zh-TW.md)
 - [0.2.0 release notes](docs/releases/0.2.0.zh-TW.md)
 - [JUnit 範例](samples/junit-cart-orders)
 - [Spring Boot 範例](samples/spring-boot-cart-orders)

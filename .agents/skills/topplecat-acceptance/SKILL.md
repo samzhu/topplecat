@@ -2,7 +2,7 @@
 name: topplecat-acceptance
 description: Bind human-confirmed Acceptance Conditions to ToppleCat Java/JUnit executable contracts. Use when turning a supplied Spec draft into Java, or authoring Acceptance Methods, public or reviewer-owned Typed Case Rows, and optional Property-Based Testing declarations.
 metadata:
-  topplecat-version: "0.2.2"
+  topplecat-version: "0.3.0"
 ---
 
 # ToppleCat acceptance

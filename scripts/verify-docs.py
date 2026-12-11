@@ -12,7 +12,7 @@ from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
 PREVIOUS_RELEASE_VERSION = "0.2.0"
-CURRENT_RELEASE_VERSION = "0.2.2"
+CURRENT_RELEASE_VERSION = "0.3.0"
 MAVEN_CENTRAL_VERSION = "0.2.0"
 PRIVATE_SECTIONS = {"grimo", "history", "decisions", "deepwiki", "maintainers"}
 SECRET_TOKENS = ("coupon-hidden-800", "customer-2", "ReviewerBoundary")
@@ -85,8 +85,8 @@ REQUIRED_DOC_INDEX_LINKS = (
     "../GLOSSARY.md",
     "releases/0.2.0.md",
     "releases/0.2.0.zh-TW.md",
-    "releases/0.2.2.md",
-    "releases/0.2.2.zh-TW.md",
+    f"releases/{CURRENT_RELEASE_VERSION}.md",
+    f"releases/{CURRENT_RELEASE_VERSION}.zh-TW.md",
     "validation/README.md",
 )
 REQUIRED_DESIGN_SECTIONS = (
@@ -98,7 +98,7 @@ REQUIRED_DESIGN_SECTIONS = (
     "## Acceptance evidence",
     "## Consequences and alternatives",
 )
-CURRENT_RELEASE_FILES = {"0.2.2.md", "0.2.2.zh-TW.md"}
+CURRENT_RELEASE_FILES = {f"{CURRENT_RELEASE_VERSION}.md", f"{CURRENT_RELEASE_VERSION}.zh-TW.md"}
 EXPECTED_RELEASE_FILES = {
     "0.2.0.md",
     "0.2.0.zh-TW.md",
@@ -106,6 +106,7 @@ EXPECTED_RELEASE_FILES = {
     "0.2.1.zh-TW.md",
     "0.2.2.md",
     "0.2.2.zh-TW.md",
+    *CURRENT_RELEASE_FILES,
 }
 RELEASE_NOTE = re.compile(r"^(\d+\.\d+\.\d+)(\.zh-TW)?\.md$")
 SEMVER_TAG = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
@@ -262,7 +263,7 @@ def has_balanced_fences(text: str) -> bool:
 
 
 def current_maven_central_claim_is_safe(text: str) -> bool:
-    """Reject a sentence that presents 0.2.2 as a Maven Central artifact."""
+    """Reject a sentence that presents the current release as a Maven Central artifact."""
     sentences = re.split(r"(?<=[.!?。！？])\s+", text)
     positive = re.compile(
         r"(?:available|published|released)\s+(?:from|on|to)\s+Maven\s+Central"
@@ -303,11 +304,16 @@ def main() -> int:
         ]
         if versions:
             highest = max(versions)
-            expected_candidate = (highest[0], highest[1], highest[2] + 1)
+            major, minor, patch = highest
+            next_versions = {
+                (major, minor, patch + 1),
+                (major, minor + 1, 0),
+                (major + 1, 0, 0),
+            }
             actual_release = tuple(int(part) for part in CURRENT_RELEASE_VERSION.split("."))
-            if highest != actual_release and actual_release != expected_candidate:
+            if actual_release != highest and actual_release not in next_versions:
                 failures.append(
-                    "current release must either be the highest local tag or the next patch after "
+                    "current release must be the highest local tag or the next semantic release after "
                     f"the highest available release tag {highest[0]}.{highest[1]}.{highest[2]}, "
                     f"not {CURRENT_RELEASE_VERSION}"
                 )
@@ -341,7 +347,7 @@ def main() -> int:
         "has not\nbeen published to Maven Central yet", "has been published to Maven Central"
     )
     if current_maven_central_claim_is_safe(false_claim):
-        failures.append("README guard self-test did not reject a 0.2.2 Maven Central claim")
+        failures.append(f"README guard self-test did not reject a {CURRENT_RELEASE_VERSION} Maven Central claim")
     public_documents = [path for path in source_markdown() if is_public_document(path)]
     root_markdown_files = {path.name for path in ROOT.glob("*.md")}
     if root_markdown_files != EXPECTED_ROOT_MARKDOWN_FILES:
@@ -425,7 +431,7 @@ def main() -> int:
             release_versions.setdefault(match.group(1), set()).add(language)
         if release_files != EXPECTED_RELEASE_FILES:
             failures.append(
-                "docs/releases: expected historical notes and current 0.2.2 English/Traditional-Chinese notes"
+                f"docs/releases: expected historical notes and current {CURRENT_RELEASE_VERSION} English/Traditional-Chinese notes"
             )
         for version, languages in sorted(release_versions.items()):
             if languages != {"en", "zh-TW"}:
@@ -494,28 +500,16 @@ def main() -> int:
     chinese_release = ROOT / f"docs/releases/{CURRENT_RELEASE_VERSION}.zh-TW.md"
     if english_release.is_file() and chinese_release.is_file():
         release_markers = (
-            (
-                english_release,
-                (
-                    "--spec",
-                    "repository-relative",
-                    "toppleCatSeal",
-                    CURRENT_RELEASE_VERSION,
-                ),
-            ),
-            (
-                chinese_release,
-                (
-                    "--spec",
-                    "repository-relative",
-                    "toppleCatSeal",
-                    CURRENT_RELEASE_VERSION,
-                ),
-            ),
+            "--spec",
+            "--test-class",
+            "--ac",
+            "toppleCatSeal",
+            "publishToMavenLocal",
+            CURRENT_RELEASE_VERSION,
         )
-        for release, markers in release_markers:
+        for release in (english_release, chinese_release):
             text = release.read_text(encoding="utf-8")
-            for marker in markers:
+            for marker in release_markers:
                 if marker not in text:
                     failures.append(
                         f"{release.relative_to(ROOT)}: missing synchronized {CURRENT_RELEASE_VERSION} change {marker}"

@@ -803,17 +803,16 @@ class ReportBundleDomTest {
                   "This simulated change still passed this AC's unchanged public acceptance.",
               "originalSourceLine", "not necessarily the changed program text",
               "descriptor", "A JVM method signature used for exact technical location.")
-          .forEach(
-              (key, description) -> {
-                HtmlElement wrapper =
-                    (HtmlElement) meets.querySelector("[data-info-key='" + key + "']");
-                assertNotNull(wrapper, "missing information control for " + key);
-                assertNotNull(wrapper.querySelector("[data-info-button]"));
-                assertTrue(
-                    ((HtmlElement) wrapper.querySelector("[data-info-popover]"))
-                        .getTextContent()
-                        .contains(description));
-              });
+          .forEach((key, description) -> {
+            HtmlElement wrapper =
+                (HtmlElement) meets.querySelector("[data-info-key='" + key + "']");
+            assertNotNull(wrapper, "missing information control for " + key);
+            assertNotNull(wrapper.querySelector("[data-info-button]"));
+            assertTrue(
+                ((HtmlElement) wrapper.querySelector("[data-info-popover]"))
+                    .getTextContent()
+                    .contains(description));
+          });
       HtmlElement mutationInfo =
           (HtmlElement) meets.querySelector("[data-info-key='mutationTesting']");
       HtmlElement mutationInfoButton =
@@ -979,16 +978,15 @@ class ReportBundleDomTest {
               "undetectedMutation", "這個模擬改動仍然通過了這個 AC 未改變的公開驗收。",
               "originalSourceLine", "不一定是改動後的程式文字。",
               "descriptor", "用於精確技術定位的 JVM 方法簽名。")
-          .forEach(
-              (key, description) ->
-                  assertTrue(
-                      ((HtmlElement)
-                              page.querySelector(
-                                  "#verification-AC-MEETS [data-info-key='"
-                                      + key
-                                      + "'] [data-info-popover]"))
-                          .getTextContent()
-                          .contains(description)));
+          .forEach((key, description) ->
+              assertTrue(
+                  ((HtmlElement)
+                          page.querySelector(
+                              "#verification-AC-MEETS [data-info-key='"
+                                  + key
+                                  + "'] [data-info-popover]"))
+                      .getTextContent()
+                      .contains(description)));
       HtmlElement below = (HtmlElement) page.querySelector("#verification-AC-BELOW");
       assertTrue(below.getTextContent().contains("這個 AC 共評估 1 個"));
       assertTrue(below.getTextContent().contains("偵測到 1 個，未偵測到 0 個。"));

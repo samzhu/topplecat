@@ -256,7 +256,9 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
       reviewSources.addClass(
           ownerBinary,
           owner,
-          classTitle == null || classTitle.isBlank() ? owner.getSimpleName().toString() : classTitle);
+          classTitle == null || classTitle.isBlank()
+              ? owner.getSimpleName().toString()
+              : classTitle);
       reviewSources.addMethod(ownerBinary + "#" + method.getSimpleName() + descriptor, method);
     }
   }
@@ -395,10 +397,9 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
         constructors.isEmpty()
             ? !stageType.getModifiers().contains(Modifier.PRIVATE)
             : constructors.stream()
-                .anyMatch(
-                    constructor ->
-                        constructor.getParameters().isEmpty()
-                            && !constructor.getModifiers().contains(Modifier.PRIVATE));
+                .anyMatch(constructor ->
+                    constructor.getParameters().isEmpty()
+                        && !constructor.getModifiers().contains(Modifier.PRIVATE));
     if (!hasAccessibleNoArgConstructor) {
       error(
           acId,
@@ -1093,14 +1094,13 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
       try (Writer writer = file.openWriter()) {
         files.stream()
             .sorted()
-            .forEach(
-                name -> {
-                  try {
-                    writer.write(name + "\n");
-                  } catch (IOException exception) {
-                    throw new IndexWriteException(exception);
-                  }
-                });
+            .forEach(name -> {
+              try {
+                writer.write(name + "\n");
+              } catch (IOException exception) {
+                throw new IndexWriteException(exception);
+              }
+            });
       } catch (IndexWriteException exception) {
         throw exception.cause;
       }

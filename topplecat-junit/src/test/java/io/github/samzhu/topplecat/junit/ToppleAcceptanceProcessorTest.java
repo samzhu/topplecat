@@ -80,7 +80,7 @@ class ToppleAcceptanceProcessorTest {
     Map<String, String> sources =
         Map.of(
             "fixture/ReviewFixture.java",
-                """
+"""
 package fixture;
 import io.github.samzhu.topplecat.junit.*;
 import io.github.samzhu.topplecat.junit.property.*;
@@ -100,7 +100,7 @@ class ReviewFixture {
 }
 """,
             "other/ReviewFixture.java",
-                """
+"""
 package other;
 import io.github.samzhu.topplecat.junit.*;
 class ReviewFixture {
@@ -323,17 +323,16 @@ class ReviewFixture {
     Path root = tempDir.resolve("src");
     List<Path> files =
         sources.entrySet().stream()
-            .map(
-                entry -> {
-                  try {
-                    Path file = root.resolve(entry.getKey());
-                    Files.createDirectories(file.getParent());
-                    Files.writeString(file, entry.getValue());
-                    return file;
-                  } catch (java.io.IOException exception) {
-                    throw new IllegalStateException(exception);
-                  }
-                })
+            .map(entry -> {
+              try {
+                Path file = root.resolve(entry.getKey());
+                Files.createDirectories(file.getParent());
+                Files.writeString(file, entry.getValue());
+                return file;
+              } catch (java.io.IOException exception) {
+                throw new IllegalStateException(exception);
+              }
+            })
             .toList();
     Path classes = tempDir.resolve("classes-" + Math.abs(sources.hashCode()) + "-" + reviewSources);
     JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();

@@ -63,7 +63,7 @@ The `CouponStage` methods perform the real setup, service calls, and assertions.
 
 Want a complete, runnable version of this pattern? The optional
 [JUnit cart-orders learning project](https://github.com/samzhu/topplecat/tree/main/samples/junit-cart-orders)
-uses the locally published 0.2.2 release-line artifact (Maven Central publication is a separate maintainer action) and lets you choose five synthetic safeguard
+uses the locally published 0.3.0 release-line artifact (Maven Central publication is a separate maintainer action) and lets you choose five synthetic safeguard
 lessons. Each one leaves a local HTML Verification Report for that lesson under
 `build/topplecat/demo-reports/`. You do not need to run it before following
 this guide.

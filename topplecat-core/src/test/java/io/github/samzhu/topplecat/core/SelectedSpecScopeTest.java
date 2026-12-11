@@ -40,7 +40,9 @@ class SelectedSpecScopeTest {
     assertEquals(scope, SelectedSpecScopeJson.read(serialized));
     assertThrows(
         RuntimeException.class,
-        () -> SelectedSpecScopeJson.read(serialized.replace("example.AuthTest", "example.OrderTest")));
+        () ->
+            SelectedSpecScopeJson.read(
+                serialized.replace("example.AuthTest", "example.OrderTest")));
   }
 
   @Test

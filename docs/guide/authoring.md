@@ -56,7 +56,7 @@ labels, never the Step sentence, placeholder, underlying phase, or Step order.
 
 The [JUnit cart-orders learning project](../../samples/junit-cart-orders/) is
 an optional, runnable copy of this SDK pattern. It consumes the locally published
-0.2.2 release-line artifact (Maven Central publication is a separate maintainer action) and provides five clearly labelled synthetic
+0.3.0 release-line artifact (Maven Central publication is a separate maintainer action) and provides five clearly labelled synthetic
 lessons. Each route leaves its local HTML Verification Report under
 `build/topplecat/demo-reports/` for inspection; readers do not need to run it
 to author their own contract.

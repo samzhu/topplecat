@@ -461,11 +461,10 @@ class ToppleCatPluginFunctionalTest {
     assertEquals(
         2,
         results.results().stream()
-            .filter(
-                result ->
-                    result.state()
-                        == io.github.samzhu.topplecat.core.PropertyExecutionState
-                            .COMPLETED_COUNTEREXAMPLE)
+            .filter(result ->
+                result.state()
+                    == io.github.samzhu.topplecat.core.PropertyExecutionState
+                        .COMPLETED_COUNTEREXAMPLE)
             .count());
   }
 
@@ -705,12 +704,11 @@ class ToppleCatPluginFunctionalTest {
             Files.readString(project.resolve("build/topplecat/mutation-results.json")));
     assertTrue(
         mutation.mutations().stream()
-            .anyMatch(
-                item ->
-                    item.status().equals("SURVIVED")
-                        && item.mutator()
-                            .equals(
-                                "org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator")));
+            .anyMatch(item ->
+                item.status().equals("SURVIVED")
+                    && item.mutator()
+                        .equals(
+                            "org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator")));
     String verificationReport =
         Files.readString(project.resolve("build/topplecat/reports/verification/data.json"));
     String feedback = Files.readString(project.resolve("build/topplecat/agent-feedback.json"));
@@ -1251,18 +1249,15 @@ class ToppleCatPluginFunctionalTest {
         detectingAcceptance.killedByAcceptanceMethodMutantCount());
     assertTrue(
         mutation.mutations().stream()
-            .anyMatch(
-                item ->
-                    item.status().equals("KILLED")
-                        && item.attributedAcceptanceConditionIds()
-                            .containsAll(List.of("AC-A", "AC-C"))
-                        && item.detectedAcceptanceConditionIds().equals(List.of("AC-C"))));
+            .anyMatch(item ->
+                item.status().equals("KILLED")
+                    && item.attributedAcceptanceConditionIds().containsAll(List.of("AC-A", "AC-C"))
+                    && item.detectedAcceptanceConditionIds().equals(List.of("AC-C"))));
     assertTrue(
         mutation.mutations().stream()
-            .flatMap(
-                item ->
-                    java.util.stream.Stream.of(
-                        item.coveringTests(), item.killingTests(), item.succeedingTests()))
+            .flatMap(item ->
+                java.util.stream.Stream.of(
+                    item.coveringTests(), item.killingTests(), item.succeedingTests()))
             .flatMap(List::stream)
             .noneMatch(selector -> selector.contains("unselectedAcceptanceFailsIfRun")));
 

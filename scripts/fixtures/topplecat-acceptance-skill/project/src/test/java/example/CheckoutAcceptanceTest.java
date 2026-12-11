@@ -40,7 +40,9 @@ final class CheckoutAcceptanceTest {
   }
 
   record Cart(boolean qualifies) {}
+
   record Checkout(boolean completed) {}
+
   record Payment(boolean authorized) {}
 
   static class CheckoutStage extends ToppleStage {

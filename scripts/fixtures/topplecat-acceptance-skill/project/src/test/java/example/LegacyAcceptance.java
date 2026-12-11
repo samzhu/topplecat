@@ -21,6 +21,7 @@ final class LegacyAcceptance {
   static class CheckoutStage extends ToppleStage {
     private Legacy legacy;
     private boolean oldContractAvailable;
+
     @As("the earlier contract has a recorded state")
     void old_contract_has_state(Legacy legacy) {
       this.legacy = legacy;

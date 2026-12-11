@@ -17,9 +17,8 @@ copied_label: Copied
 
 # 把 ToppleCat 加進 Java 專案
 
-ToppleCat 0.2.2 是目前的 tagged release line，但尚未發布到 Maven Central。Maven Central
-目前提供的 0.2.0 不包含本頁描述的 以 Java 類別選取審閱與驗證範圍的行為。請先 clone 本
-repository 並執行 `./gradlew publishToMavenLocal`，再使用 0.2.2。
+ToppleCat 0.3.0 是目前的 tagged release line，但尚未發布到 Maven Central。若要使用以 Java 類別選取
+審閱與驗證範圍的流程，請先 clone 本 repository 並執行 `./gradlew publishToMavenLocal`。
 
 ToppleCat 的 runtime 與 Gradle/plugin 執行需要 JDK 21 或 25。發布的 artifact
 以 Java 21 為 target，維護者的 release build 使用 JDK 25。使用端專案可以使用
@@ -67,9 +66,15 @@ JSON 或 YAML 案例列提供一台具體購物車，以及預期收到的收據
 - `topplecat-acceptance` skill 告訴 AI，怎麼把你選定的驗收條件寫成
   Java/JUnit 能執行的驗收方法與案例。
 
-0.2.0 的 [ToppleCat 正式套件](https://central.sonatype.com/namespace/io.github.samzhu.topplecat)
-已發布到 Maven Central。0.2.2 tagged release line 請先在 `settings.gradle.kts` 把本機
-Maven repository 放在前面：
+請從 0.3.0 標籤建置本機 Maven 套件：
+
+```bash
+git clone --branch 0.3.0 https://github.com/samzhu/topplecat.git
+cd topplecat
+./gradlew publishToMavenLocal
+```
+
+接著在使用端專案的 `settings.gradle.kts` 把本機 Maven repository 放在前面：
 
 ```kotlin
 pluginManagement {
@@ -93,11 +98,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.2.2"
+    id("io.github.samzhu.topplecat") version "0.3.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.2.2")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -176,6 +181,12 @@ Java 驗收方法與型別案例列準備好後，執行：
 呈現 Javadoc、情境步驟、已檢查的案例資料及斷言原始碼。可用 `--test-class` 指定完整
 Java 類別名稱。若只想檢查驗收方法與案例是否綁定，可執行 `./gradlew toppleCatCheck`。
 
+以購物車範例為例，只審閱優惠券的驗收類別：
+
+```bash
+./gradlew toppleCatReview --test-class sample.cartorders.CouponAcceptanceTest
+```
+
 ### 在 agent 對話裡：需要時才拆票
 
 如果已確認的 Spec 有好幾塊可以分開完成的工作，使用 `$to-tickets`。它會產生可以各自
@@ -215,9 +226,14 @@ AI 說完成後，回到終端機進行正式驗證。
 看的 Verification Report。機器可讀的結論在 `build/topplecat/evidence.json`。這是 Gradle
 指令，不是 agent skill。
 
-審閱者若只想快速看這次交付，可以用 `--test-class` 指定完整類別名稱，或重複使用 `--ac`
-指定 AC ID。報告會清楚標示範圍。CI
-應該使用不帶範圍的 `toppleCatVerify`，檢查完整契約。
+審閱者可以用 `--test-class` 指定完整類別名稱，或重複使用 `--ac` 指定 AC ID。
+購物車範例可以沿用交付前審閱的同一個類別：
+
+```bash
+./gradlew toppleCatVerify --test-class sample.cartorders.CouponAcceptanceTest
+```
+
+報告會清楚標示範圍。CI 應使用不帶選取條件的 `toppleCatVerify`，檢查完整契約。
 
 ## 根據證據做決定 {#human-decision}
 

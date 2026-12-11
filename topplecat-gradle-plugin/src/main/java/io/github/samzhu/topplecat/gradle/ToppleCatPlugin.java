@@ -115,17 +115,16 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     project
         .getTasks()
         .withType(Test.class)
-        .configureEach(
-            task -> {
-              if (task.getName().equals("test")) {
-                task.systemProperty(
-                    ToppleJunit.PUBLIC_CASE_SOURCES_PROPERTY,
-                    extension.getPublicCaseRoot().get().getAsFile().getAbsolutePath());
-                task.systemProperty(ToppleJunit.CASE_EXECUTION_SCOPE_PROPERTY, "PUBLIC_ONLY");
-                task.systemProperty(ToppleJunit.EXPECTED_CONSUMPTION_ENFORCEMENT_PROPERTY, "true");
-                task.useJUnitPlatform(options -> options.excludeTags(ToppleJunit.PROPERTY_TAG));
-              }
-            });
+        .configureEach(task -> {
+          if (task.getName().equals("test")) {
+            task.systemProperty(
+                ToppleJunit.PUBLIC_CASE_SOURCES_PROPERTY,
+                extension.getPublicCaseRoot().get().getAsFile().getAbsolutePath());
+            task.systemProperty(ToppleJunit.CASE_EXECUTION_SCOPE_PROPERTY, "PUBLIC_ONLY");
+            task.systemProperty(ToppleJunit.EXPECTED_CONSUMPTION_ENFORCEMENT_PROPERTY, "true");
+            task.useJUnitPlatform(options -> options.excludeTags(ToppleJunit.PROPERTY_TAG));
+          }
+        });
 
     project
         .getTasks()
@@ -169,19 +168,18 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     project
         .getTasks()
         .named("test", Test.class)
-        .configure(
-            task -> {
-              // New-style Scenario resolution consumes only compiler-owned descriptors. Make the
-              // descriptor directory available to ordinary developer tests without creating a
-              // formal definition, evidence run, or custody dependency.
-              task.dependsOn(compileContracts);
-              task.setClasspath(
-                  task.getClasspath()
-                      .plus(
-                          project.files(
-                              compileContracts.flatMap(
-                                  ToppleCatCompileContractsTask::getDescriptorClassesDirectory))));
-            });
+        .configure(task -> {
+          // New-style Scenario resolution consumes only compiler-owned descriptors. Make the
+          // descriptor directory available to ordinary developer tests without creating a
+          // formal definition, evidence run, or custody dependency.
+          task.dependsOn(compileContracts);
+          task.setClasspath(
+              task.getClasspath()
+                  .plus(
+                      project.files(
+                          compileContracts.flatMap(
+                              ToppleCatCompileContractsTask::getDescriptorClassesDirectory))));
+        });
     TaskProvider<ToppleCatCompileContractsTask> validateReviewerSource =
         project
             .getTasks()
@@ -314,11 +312,10 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                   task.getCustodyService().set(custodyService);
                   task.usesService(custodyService);
                 });
-    hide.configure(
-        task -> {
-          task.mustRunAfter(acquireCustody);
-          task.usesService(custodyService);
-        });
+    hide.configure(task -> {
+      task.mustRunAfter(acquireCustody);
+      task.usesService(custodyService);
+    });
     TaskProvider<ToppleCatRestoreTask> restore =
         project
             .getTasks()
@@ -333,17 +330,16 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                   task.getProjectRoot().set(project.getLayout().getProjectDirectory());
                   task.getHiddenSourceRoot().set(extension.getHiddenSourceRoot());
                 });
-    restore.configure(
-        task -> {
-          // Public contract checking reads the hidden-root path to reject unsupported reviewer
-          // declarations. Restore only after that public check so Gradle sees one deliberate
-          // custody transition rather than competing producers for src/hiddenTest.
-          task.mustRunAfter(acquireCustody, hide, check, validateReviewerSource);
-          task.usesService(custodyService);
-          task.getOutputs().upToDateWhen(ignored -> false);
-          task.getOutputs()
-              .doNotCacheIf("Reviewer source restore is custody-state dependent.", ignored -> true);
-        });
+    restore.configure(task -> {
+      // Public contract checking reads the hidden-root path to reject unsupported reviewer
+      // declarations. Restore only after that public check so Gradle sees one deliberate
+      // custody transition rather than competing producers for src/hiddenTest.
+      task.mustRunAfter(acquireCustody, hide, check, validateReviewerSource);
+      task.usesService(custodyService);
+      task.getOutputs().upToDateWhen(ignored -> false);
+      task.getOutputs()
+          .doNotCacheIf("Reviewer source restore is custody-state dependent.", ignored -> true);
+    });
     TaskProvider<ToppleCatResealTask> updateEscrow =
         project
             .getTasks()
@@ -360,11 +356,10 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                   task.getHiddenSourceRoot().set(extension.getHiddenSourceRoot());
                   configureApprovalInputs(task, project, test, extension);
                 });
-    updateEscrow.configure(
-        task -> {
-          task.mustRunAfter(acquireCustody, restore);
-          task.usesService(custodyService);
-        });
+    updateEscrow.configure(task -> {
+      task.mustRunAfter(acquireCustody, restore);
+      task.usesService(custodyService);
+    });
     TaskProvider<ToppleCatReviewerDefinitionTask> reviewerDefinition =
         project
             .getTasks()
@@ -419,11 +414,10 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                       .doNotCacheIf(
                           "ToppleCat contract-integrity evidence is run-scoped.", ignored -> true);
                 });
-    contractIntegrity.configure(
-        task -> {
-          task.mustRunAfter(acquireCustody);
-          task.usesService(custodyService);
-        });
+    contractIntegrity.configure(task -> {
+      task.mustRunAfter(acquireCustody);
+      task.usesService(custodyService);
+    });
 
     TaskProvider<Test> verificationTest =
         project
@@ -454,20 +448,18 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                           .getAsFile()
                           .getAbsolutePath());
                 });
-    verificationTest.configure(
-        task -> {
-          task.dependsOn(contractIntegrity);
-          task.onlyIf(ignored -> ToppleCatContractIntegrityTask.passed(contractIntegrityResult));
-          task.mustRunAfter(acquireCustody);
-          task.usesService(custodyService);
-          configureSelectedAcceptanceScope(task, extension, project, false);
-          task.useJUnitPlatform(options -> options.excludeTags(ToppleJunit.PROPERTY_TAG));
-        });
-    reviewerDefinition.configure(
-        task -> {
-          task.dependsOn(contractIntegrity);
-          task.onlyIf(ignored -> ToppleCatContractIntegrityTask.passed(contractIntegrityResult));
-        });
+    verificationTest.configure(task -> {
+      task.dependsOn(contractIntegrity);
+      task.onlyIf(ignored -> ToppleCatContractIntegrityTask.passed(contractIntegrityResult));
+      task.mustRunAfter(acquireCustody);
+      task.usesService(custodyService);
+      configureSelectedAcceptanceScope(task, extension, project, false);
+      task.useJUnitPlatform(options -> options.excludeTags(ToppleJunit.PROPERTY_TAG));
+    });
+    reviewerDefinition.configure(task -> {
+      task.dependsOn(contractIntegrity);
+      task.onlyIf(ignored -> ToppleCatContractIntegrityTask.passed(contractIntegrityResult));
+    });
     TaskProvider<Test> hiddenTest =
         project
             .getTasks()
@@ -541,14 +533,13 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                           .getAsFile()
                           .getAbsolutePath());
                 });
-    propertyTest.configure(
-        task -> {
-          task.dependsOn(contractIntegrity);
-          task.onlyIf(ignored -> ToppleCatContractIntegrityTask.passed(contractIntegrityResult));
-          task.mustRunAfter(acquireCustody, verificationTest, hiddenTest);
-          task.usesService(custodyService);
-          configureSelectedAcceptanceScope(task, extension, project, false);
-        });
+    propertyTest.configure(task -> {
+      task.dependsOn(contractIntegrity);
+      task.onlyIf(ignored -> ToppleCatContractIntegrityTask.passed(contractIntegrityResult));
+      task.mustRunAfter(acquireCustody, verificationTest, hiddenTest);
+      task.usesService(custodyService);
+      configureSelectedAcceptanceScope(task, extension, project, false);
+    });
     TaskProvider<ToppleCatMutationGateTask> mutationGate =
         project
             .getTasks()
@@ -583,9 +574,8 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                   task.mustRunAfter(verificationTest, hiddenTest, propertyTest);
                   task.usesService(custodyService);
                 });
-    mutationGate.configure(
-        task ->
-            task.onlyIf(ignored -> ToppleCatContractIntegrityTask.passed(contractIntegrityResult)));
+    mutationGate.configure(task ->
+        task.onlyIf(ignored -> ToppleCatContractIntegrityTask.passed(contractIntegrityResult)));
     TaskProvider<ToppleCatReportTask> report =
         project
             .getTasks()
@@ -633,11 +623,10 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     mutationGate.configure(task -> task.finalizedBy(report));
     hiddenTest.configure(task -> task.mustRunAfter(verificationTest));
     restore.configure(task -> task.mustRunAfter(verificationTest));
-    rehide.configure(
-        task -> {
-          task.mustRunAfter(acquireCustody, report);
-          task.usesService(custodyService);
-        });
+    rehide.configure(task -> {
+      task.mustRunAfter(acquireCustody, report);
+      task.usesService(custodyService);
+    });
 
     TaskProvider<ToppleCatVerifyTask> verify =
         project
@@ -782,16 +771,15 @@ public final class ToppleCatPlugin implements Plugin<Project> {
         ToppleJunit.ATTACHMENTS_DIRECTORY_PROPERTY,
         runDirectory.dir("attachments").getAsFile().toPath().toAbsolutePath().toString());
     if (clearBeforeTask) {
-      task.doFirst(
-          ignored -> {
-            try {
-              Files.deleteIfExists(narrative);
-              Files.deleteIfExists(consumption);
-            } catch (IOException exception) {
-              throw new GradleException(
-                  "Cannot clear ToppleCat verification sidecars in " + runDirectory, exception);
-            }
-          });
+      task.doFirst(ignored -> {
+        try {
+          Files.deleteIfExists(narrative);
+          Files.deleteIfExists(consumption);
+        } catch (IOException exception) {
+          throw new GradleException(
+              "Cannot clear ToppleCat verification sidecars in " + runDirectory, exception);
+        }
+      });
     }
   }
 
@@ -906,26 +894,21 @@ public final class ToppleCatPlugin implements Plugin<Project> {
       verify.configure(task -> task.dependsOn(hiddenTest));
     }
     if (configuration.propertyBasedTestingEnabled()) {
-      verify.configure(
-          task -> {
-            task.dependsOn(propertyTest);
-          });
+      verify.configure(task -> {
+        task.dependsOn(propertyTest);
+      });
     }
     configureFormalVerifyFailureDeferral(project, verificationTest, verify);
     configureFormalVerifyFailureDeferral(project, hiddenTest, verify);
     configureFormalVerifyFailureDeferral(project, propertyTest, verify);
-    restore.configure(
-        task ->
-            task.onlyIf(
-                ignored ->
-                    !project.getGradle().getTaskGraph().hasTask(verify.get())
-                        || ToppleCatContractIntegrityTask.passed(contractIntegrityResult)));
-    mutationGate.configure(
-        task ->
-            task.doFirst(
-                ignored ->
-                    task.getContinueAfterFailure()
-                        .set(project.getGradle().getTaskGraph().hasTask(verify.get()))));
+    restore.configure(task ->
+        task.onlyIf(ignored ->
+            !project.getGradle().getTaskGraph().hasTask(verify.get())
+                || ToppleCatContractIntegrityTask.passed(contractIntegrityResult)));
+    mutationGate.configure(task ->
+        task.doFirst(ignored ->
+            task.getContinueAfterFailure()
+                .set(project.getGradle().getTaskGraph().hasTask(verify.get()))));
     report.configure(task -> task.finalizedBy(rehide));
     configureMutationGate(
         project,
@@ -948,12 +931,9 @@ public final class ToppleCatPlugin implements Plugin<Project> {
    */
   private static void configureFormalVerifyFailureDeferral(
       Project project, TaskProvider<Test> gate, TaskProvider<ToppleCatVerifyTask> verify) {
-    gate.configure(
-        task ->
-            task.doFirst(
-                ignored ->
-                    task.setIgnoreFailures(
-                        project.getGradle().getTaskGraph().hasTask(verify.get()))));
+    gate.configure(task ->
+        task.doFirst(ignored ->
+            task.setIgnoreFailures(project.getGradle().getTaskGraph().hasTask(verify.get()))));
   }
 
   private static void configureApprovalInputs(
@@ -986,14 +966,13 @@ public final class ToppleCatPlugin implements Plugin<Project> {
       TaskProvider<ToppleCatContractIntegrityTask> contractIntegrity) {
     for (TaskProvider<? extends ToppleCatApprovalInputs> provider :
         List.of(hide, updateEscrow, contractIntegrity)) {
-      provider.configure(
-          task -> {
-            task.getApprovalHiddenTestsEnabled().set(configuration.hiddenTestsEnabled());
-            task.getApprovalExpectedConsumptionEnabled()
-                .set(configuration.expectedConsumptionEnabled());
-            task.getApprovalPropertyEnabled().set(configuration.propertyBasedTestingEnabled());
-            task.getApprovalMutationEnabled().set(configuration.mutationEnabled());
-          });
+      provider.configure(task -> {
+        task.getApprovalHiddenTestsEnabled().set(configuration.hiddenTestsEnabled());
+        task.getApprovalExpectedConsumptionEnabled()
+            .set(configuration.expectedConsumptionEnabled());
+        task.getApprovalPropertyEnabled().set(configuration.propertyBasedTestingEnabled());
+        task.getApprovalMutationEnabled().set(configuration.mutationEnabled());
+      });
     }
   }
 
@@ -1093,10 +1072,9 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                       main.getClassesTaskName(), test.getClassesTaskName(), compileContracts);
                   task.mustRunAfter(contractIntegrity, verificationTest, hiddenTest, propertyTest);
                   task.mustRunAfter(project.getTasks().named("toppleCatPrepareRun"));
-                  task.onlyIf(
-                      ignored ->
-                          !project.getGradle().getTaskGraph().hasTask(verify.get())
-                              || ToppleCatContractIntegrityTask.passed(contractIntegrityResult));
+                  task.onlyIf(ignored ->
+                      !project.getGradle().getTaskGraph().hasTask(verify.get())
+                          || ToppleCatContractIntegrityTask.passed(contractIntegrityResult));
                   task.getOutputs()
                       .upToDateWhen(
                           ignored -> !project.getGradle().getTaskGraph().hasTask(verify.get()));
@@ -1105,27 +1083,25 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                           "ToppleCat Verify requires current-run managed PIT producer evidence.",
                           ignored -> project.getGradle().getTaskGraph().hasTask(verify.get()));
                 });
-    mutationGate.configure(
-        task -> {
-          task.dependsOn(producer);
-          task.getOutputs()
-              .upToDateWhen(ignored -> !project.getGradle().getTaskGraph().hasTask(verify.get()));
-          task.getOutputs()
-              .doNotCacheIf(
-                  "ToppleCat Verify requires current-run mutation gate evidence.",
-                  ignored -> project.getGradle().getTaskGraph().hasTask(verify.get()));
-        });
+    mutationGate.configure(task -> {
+      task.dependsOn(producer);
+      task.getOutputs()
+          .upToDateWhen(ignored -> !project.getGradle().getTaskGraph().hasTask(verify.get()));
+      task.getOutputs()
+          .doNotCacheIf(
+              "ToppleCat Verify requires current-run mutation gate evidence.",
+              ignored -> project.getGradle().getTaskGraph().hasTask(verify.get()));
+    });
     project
         .getTasks()
         .named("toppleCatPrepareRun", ToppleCatPrepareRunTask.class)
-        .configure(
-            task ->
-                task.getMutationProducerReportFile()
-                    .set(
-                        project
-                            .getLayout()
-                            .getBuildDirectory()
-                            .file("topplecat/runs/current/pit/mutations.xml")));
+        .configure(task ->
+            task.getMutationProducerReportFile()
+                .set(
+                    project
+                        .getLayout()
+                        .getBuildDirectory()
+                        .file("topplecat/runs/current/pit/mutations.xml")));
     verify.configure(task -> task.dependsOn(mutationGate));
   }
 

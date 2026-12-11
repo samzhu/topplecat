@@ -99,10 +99,9 @@ disclosures remain readable without opening help.
 
 ## Quick start
 
-ToppleCat 0.2.2 is the current tagged release line, but this release has not
-been published to Maven Central yet. The Java class Review and Verify behavior in this
-checkout is not present in released 0.2.0. To use 0.2.2 now, clone this
-repository and run `./gradlew publishToMavenLocal`, then add `mavenLocal()`
+ToppleCat 0.3.0 is the current tagged release line, but this release has not
+been published to Maven Central yet. To use the Java class Review and Verify
+workflow, clone this repository and run `./gradlew publishToMavenLocal`, then add `mavenLocal()`
 before `mavenCentral()` in the consumer's plugin and dependency repositories.
 The released 0.2.0 artifacts remain available from
 [Maven Central](https://central.sonatype.com/namespace/io.github.samzhu.topplecat),
@@ -134,11 +133,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.2.2"
+    id("io.github.samzhu.topplecat") version "0.3.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.2.2")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -288,7 +287,7 @@ before proposing a new ToppleCat responsibility.
 - [Architecture](docs/architecture.md)
 - [ToppleCat glossary](GLOSSARY.md)
 - [Documentation index](docs/README.md)
-- [0.2.2 release notes](docs/releases/0.2.2.md)
+- [0.3.0 release notes](docs/releases/0.3.0.md)
 - [0.2.0 release notes](docs/releases/0.2.0.md)
 - [JUnit sample](samples/junit-cart-orders)
 - [Spring Boot sample](samples/spring-boot-cart-orders)

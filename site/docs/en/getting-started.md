@@ -17,10 +17,9 @@ copied_label: Copied
 
 # Add ToppleCat to a Java project
 
-ToppleCat 0.2.2 is the current tagged release line, but it has not yet been
-published to Maven Central. Maven Central currently provides 0.2.0, which does
-not contain the Java class Review and Verify behavior described here. Clone this
-repository and run `./gradlew publishToMavenLocal` before using 0.2.2.
+ToppleCat 0.3.0 is the current tagged release line, but it has not yet been
+published to Maven Central. Clone this repository and run
+`./gradlew publishToMavenLocal` to use the Java class Review and Verify workflow.
 
 ToppleCat runtime and Gradle/plugin execution require JDK 21 or 25. The
 published artifacts target Java 21 and the maintainer release build uses JDK
@@ -70,8 +69,15 @@ To use ToppleCat with an implementation agent, install two things:
 - The `topplecat-acceptance` skill teaches an AI how to turn rules you have
   chosen into Java/JUnit acceptance code and case data.
 
-The 0.2.0 artifacts are available from [Maven Central](https://central.sonatype.com/namespace/io.github.samzhu.topplecat).
-For the 0.2.2 tagged release line, put the local Maven repository first in
+Build the local Maven artifact from the 0.3.0 tag:
+
+```bash
+git clone --branch 0.3.0 https://github.com/samzhu/topplecat.git
+cd topplecat
+./gradlew publishToMavenLocal
+```
+
+In the adopting project, put the local Maven repository first in
 `settings.gradle.kts`:
 
 ```kotlin
@@ -96,11 +102,11 @@ Then add the plugin and JUnit dependencies in `build.gradle.kts`:
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.2.2"
+    id("io.github.samzhu.topplecat") version "0.3.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.2.2")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -189,6 +195,12 @@ source of the checks before execution. Use `--test-class` with a complete
 Java class name to review one class. If you only want feedback on bindings
 and case data, run `./gradlew toppleCatCheck`.
 
+For the checkout sample, review just its coupon acceptance class:
+
+```bash
+./gradlew toppleCatReview --test-class sample.cartorders.CouponAcceptanceTest
+```
+
 ### In the agent conversation: split work only when needed
 
 Use `$to-tickets` when the approved Spec is large enough to need several
@@ -236,7 +248,13 @@ machine-readable conclusion is `build/topplecat/evidence.json`. This is a
 Gradle command, not an agent skill.
 
 For a quick report on one delivery, use `--test-class` with an exact
-class name or repeat `--ac` with the desired AC IDs.
+class name or repeat `--ac` with the desired AC IDs. For the checkout sample,
+verify the same class you reviewed before handoff:
+
+```bash
+./gradlew toppleCatVerify --test-class sample.cartorders.CouponAcceptanceTest
+```
+
 The report labels that limited scope. CI should run `toppleCatVerify` without
 either selection so the complete contract is checked.
 

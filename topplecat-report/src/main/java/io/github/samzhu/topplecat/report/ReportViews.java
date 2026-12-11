@@ -88,28 +88,27 @@ public final class ReportViews {
     Map<String, Map<String, SourceRef>> sources = new LinkedHashMap<>();
     Map<String, Map<String, io.github.samzhu.topplecat.core.StepPhase>> phases =
         new LinkedHashMap<>();
-    scenarios.forEach(
-        (acId, steps) -> {
-          templates.put(acId, steps.stream().map(ScenarioTemplateRenderer::template).toList());
-          sources.put(
-              acId,
-              steps.stream()
-                  .collect(
-                      java.util.stream.Collectors.toMap(
-                          StepTemplate::stepId,
-                          StepTemplate::sourceRef,
-                          (left, right) -> left,
-                          LinkedHashMap::new)));
-          phases.put(
-              acId,
-              steps.stream()
-                  .collect(
-                      java.util.stream.Collectors.toMap(
-                          StepTemplate::stepId,
-                          StepTemplate::phase,
-                          (left, right) -> left,
-                          LinkedHashMap::new)));
-        });
+    scenarios.forEach((acId, steps) -> {
+      templates.put(acId, steps.stream().map(ScenarioTemplateRenderer::template).toList());
+      sources.put(
+          acId,
+          steps.stream()
+              .collect(
+                  java.util.stream.Collectors.toMap(
+                      StepTemplate::stepId,
+                      StepTemplate::sourceRef,
+                      (left, right) -> left,
+                      LinkedHashMap::new)));
+      phases.put(
+          acId,
+          steps.stream()
+              .collect(
+                  java.util.stream.Collectors.toMap(
+                      StepTemplate::stepId,
+                      StepTemplate::phase,
+                      (left, right) -> left,
+                      LinkedHashMap::new)));
+    });
     return verificationWithSources(
         titles,
         cases,
@@ -139,28 +138,25 @@ public final class ReportViews {
     for (Map.Entry<String, List<ToppleCaseData>> entry : byAc.entrySet()) {
       List<VerificationCase> rows =
           entry.getValue().stream()
-              .map(
-                  row -> {
-                    CaseExecution execution =
-                        executions.getOrDefault(row.caseId(), CaseExecution.notReported());
-                    Map<String, String> consumption = new LinkedHashMap<>();
-                    row.expected()
-                        .propertyNames()
-                        .forEach(
-                            key ->
-                                consumption.put(
-                                    key,
-                                    execution.expectedConsumption().getOrDefault(key, "UNKNOWN")));
-                    return new VerificationCase(
-                        row.caseId(),
-                        row.visibility(),
-                        row.inputs(),
-                        row.expected(),
-                        execution.status(),
-                        consumption,
-                        execution.steps(),
-                        execution.failure());
-                  })
+              .map(row -> {
+                CaseExecution execution =
+                    executions.getOrDefault(row.caseId(), CaseExecution.notReported());
+                Map<String, String> consumption = new LinkedHashMap<>();
+                row.expected()
+                    .propertyNames()
+                    .forEach(key ->
+                        consumption.put(
+                            key, execution.expectedConsumption().getOrDefault(key, "UNKNOWN")));
+                return new VerificationCase(
+                    row.caseId(),
+                    row.visibility(),
+                    row.inputs(),
+                    row.expected(),
+                    execution.status(),
+                    consumption,
+                    execution.steps(),
+                    execution.failure());
+              })
               .sorted(
                   Comparator.comparing(
                           (VerificationCase row) -> row.status() != CaseResultStatus.FAIL)
@@ -207,35 +203,31 @@ public final class ReportViews {
       VerificationView view, Map<String, List<VerificationProperty>> properties) {
     List<VerificationAcceptanceCondition> acceptanceConditions =
         view.acceptanceConditions().stream()
-            .map(
-                ac -> {
-                  List<VerificationProperty> attached =
-                      properties.getOrDefault(ac.acId(), List.of());
-                  CaseResultStatus status =
-                      attached.stream().anyMatch(property -> property.status().equals("FAIL"))
+            .map(ac -> {
+              List<VerificationProperty> attached = properties.getOrDefault(ac.acId(), List.of());
+              CaseResultStatus status =
+                  attached.stream().anyMatch(property -> property.status().equals("FAIL"))
+                      ? CaseResultStatus.FAIL
+                      : ac.status() == CaseResultStatus.FAIL
                           ? CaseResultStatus.FAIL
-                          : ac.status() == CaseResultStatus.FAIL
-                              ? CaseResultStatus.FAIL
-                              : attached.stream()
-                                          .anyMatch(
-                                              property -> property.status().equals("INCOMPLETE"))
-                                      || ac.status() == CaseResultStatus.NOT_REPORTED
-                                  ? CaseResultStatus.NOT_REPORTED
-                                  : CaseResultStatus.PASS;
-                  return new VerificationAcceptanceCondition(
-                      ac.acId(),
-                      ac.title(),
-                      ac.scenario(),
-                      status,
-                      ac.cases(),
-                      ac.stepSources(),
-                      ac.stepPhases(),
-                      attached);
-                })
+                          : attached.stream()
+                                      .anyMatch(property -> property.status().equals("INCOMPLETE"))
+                                  || ac.status() == CaseResultStatus.NOT_REPORTED
+                              ? CaseResultStatus.NOT_REPORTED
+                              : CaseResultStatus.PASS;
+              return new VerificationAcceptanceCondition(
+                  ac.acId(),
+                  ac.title(),
+                  ac.scenario(),
+                  status,
+                  ac.cases(),
+                  ac.stepSources(),
+                  ac.stepPhases(),
+                  attached);
+            })
             .sorted(
-                Comparator.comparing(
-                        (VerificationAcceptanceCondition ac) ->
-                            ac.status() != CaseResultStatus.FAIL)
+                Comparator.comparing((VerificationAcceptanceCondition ac) ->
+                        ac.status() != CaseResultStatus.FAIL)
                     .thenComparing(VerificationAcceptanceCondition::acId))
             .toList();
     CaseResultStatus verdict = suiteVerdict(acceptanceConditions, view.gates());
@@ -279,14 +271,11 @@ public final class ReportViews {
                         PitMutationAssessment::acId, item -> item, (left, right) -> left));
     List<VerificationAcceptanceCondition> assessed =
         view.acceptanceConditions().stream()
-            .map(
-                ac ->
-                    assessAc(
-                        ac, view.gates(), mutations.get(ac.acId()), view.mutationAttribution()))
+            .map(ac ->
+                assessAc(ac, view.gates(), mutations.get(ac.acId()), view.mutationAttribution()))
             .sorted(
-                Comparator.comparing(
-                        (VerificationAcceptanceCondition ac) ->
-                            ac.status() == CaseResultStatus.PASS)
+                Comparator.comparing((VerificationAcceptanceCondition ac) ->
+                        ac.status() == CaseResultStatus.PASS)
                     .thenComparing(ac -> ac.status() == CaseResultStatus.NOT_REPORTED)
                     .thenComparing(VerificationAcceptanceCondition::acId))
             .toList();
@@ -574,19 +563,17 @@ public final class ReportViews {
         .filter(candidate -> description.contains(candidate.descriptionPhrase()))
         .filter(candidate -> sourceLine.contains(candidate.before()))
         .findFirst()
-        .orElseGet(
-            () -> {
-              String marker = "replaced return value with";
-              int markerIndex = description.indexOf(marker);
-              if (markerIndex >= 0 && sourceLine.stripLeading().startsWith("return")) {
-                String after =
-                    mutation.description().substring(markerIndex + marker.length()).trim();
-                return after.isBlank()
-                    ? Replacement.NONE
-                    : new Replacement("the original return value", after);
-              }
-              return Replacement.NONE;
-            });
+        .orElseGet(() -> {
+          String marker = "replaced return value with";
+          int markerIndex = description.indexOf(marker);
+          if (markerIndex >= 0 && sourceLine.stripLeading().startsWith("return")) {
+            String after = mutation.description().substring(markerIndex + marker.length()).trim();
+            return after.isBlank()
+                ? Replacement.NONE
+                : new Replacement("the original return value", after);
+          }
+          return Replacement.NONE;
+        });
   }
 
   private record Replacement(String before, String after, String descriptionPhrase) {
@@ -715,11 +702,10 @@ public final class ReportViews {
     }
     boolean incompleteGate =
         gates.stream()
-            .anyMatch(
-                gate ->
-                    gate.verdict() != EvidenceVerdict.PASS
-                        && gate.verdict() != EvidenceVerdict.DISABLED
-                        && gate.verdict() != EvidenceVerdict.NOT_APPLICABLE);
+            .anyMatch(gate ->
+                gate.verdict() != EvidenceVerdict.PASS
+                    && gate.verdict() != EvidenceVerdict.DISABLED
+                    && gate.verdict() != EvidenceVerdict.NOT_APPLICABLE);
     boolean completeCases =
         !acs.isEmpty() && acs.stream().allMatch(ac -> ac.status() == CaseResultStatus.PASS);
     return !incompleteGate && completeCases ? CaseResultStatus.PASS : CaseResultStatus.NOT_REPORTED;

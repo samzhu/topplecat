@@ -59,7 +59,7 @@ void appliesCoupon(ToppleCase c, ToppleScenario scenario, CouponStage coupon) {
 
 想看能實際執行的完整寫法，可以選擇閱讀
 [JUnit cart-orders 學習專案](https://github.com/samzhu/topplecat/tree/main/samples/junit-cart-orders)。
-它使用本機發布的 0.2.2 release-line artifact（Maven Central 發布是另外的維護者工作），並提供五項完全合成的保障課程；每一項完成後都會留下該課程的本機
+它使用本機發布的 0.3.0 release-line artifact（Maven Central 發布是另外的維護者工作），並提供五項完全合成的保障課程；每一項完成後都會留下該課程的本機
 HTML 驗證報告於 `build/topplecat/demo-reports/`。不需要先執行範例才能照著本頁撰寫。
 
 方法格式有明確限制：`ToppleCase` 必須放第一個，後面是一個 `ToppleScenario`，再

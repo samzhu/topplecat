@@ -40,14 +40,14 @@ const superpowersUrl = "https://github.com/obra/superpowers";
 const engineeringSkillsUrl = "https://github.com/mattpocock/skills/tree/main";
 const gettingStartedUrl =
   `${import.meta.env.BASE_URL}docs/getting-started/`;
-const pluginLine = 'id("io.github.samzhu.topplecat") version "0.2.2"';
+const pluginLine = 'id("io.github.samzhu.topplecat") version "0.3.0"';
 const gradleSetup = `plugins {
     java
     ${pluginLine}
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.2.2")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -58,10 +58,9 @@ const reviewerSequence = `./gradlew toppleCatCheck
 ./gradlew toppleCatSeal
 
 ./gradlew test
-./gradlew toppleCatVerify
-
-# Optional quick, scoped reviewer report:
-./gradlew toppleCatVerify --ac AC-CHECKOUT-THRESHOLD --ac AC-CHECKOUT-VIP`;
+./gradlew toppleCatVerify`;
+const scopedReviewerSequence = `./gradlew toppleCatReview --test-class sample.cartorders.CouponAcceptanceTest
+./gradlew toppleCatVerify --test-class sample.cartorders.CouponAcceptanceTest`;
 
 const scenarioCode = `@ToppleAcceptanceTest("AC-CART-COUPON")
 void appliesCoupon(
@@ -337,11 +336,12 @@ const copyByLocale = {
         "ToppleCat works alongside any SDD workflow: keep using Spec Kit, Superpowers, Matt Pocock skills, or your own project skills. Your workflow owns the Spec and delivery decision; the ToppleCat acceptance skill turns chosen conditions into Java/JUnit checks that can run.",
       workflowLinksLabel: "Workflow and skill references",
       setupKicker: "1. Install ToppleCat and the acceptance skill",
-      setupBody: "Put this setup in build.gradle.kts, then add the project-local ToppleCat acceptance skill to the skills your agent can use. ToppleCat runs on JDK 21 or 25; its published artifacts target Java 21 and are built on JDK 25. Your consumer source may target Java 17, 21, or 25 when the execution JDK is 21 or 25.",
+      setupBody: "For the Java-first commands shown here, build from the current ToppleCat source with ./gradlew publishToMavenLocal. Add mavenLocal() to the plugin and dependency repositories in settings.gradle.kts, then use this build.gradle.kts setup. ToppleCat runs on JDK 21 or 25.",
       copy: "Copy build.gradle.kts",
       copied: "Copied",
       verifyKicker: "3. Verify the finished work",
-      verifyBody: "After the acceptance contract is ready and the agent has implemented the feature, run the full formal verification command. CI uses that full run; a reviewer can select one Java acceptance class or repeat AC IDs for a quick scoped report, whose PASS covers only the selected ACs.",
+      verifyBody: "Review writes an offline index at build/topplecat/reports/review/index.html with one page per Java acceptance class. Verify runs the full contract by default. Use the full run in CI.",
+      scopedBody: "Use the same fully qualified class name to review a feature before implementation and verify it after delivery. Replace the sample class below with your own. A scoped PASS covers only the selected acceptance conditions.",
       verification: "Understand verification",
       install: "Read the full quick start",
       skill: "Read the acceptance skill",
@@ -608,11 +608,12 @@ const copyByLocale = {
         "ToppleCat 可以和任何 SDD 工作流一起用。Spec Kit、Superpowers、Matt Pocock skills，或你自己專案裡的 skills 都照常用；工作流負責 Spec 和交付決定，ToppleCat acceptance skill 則把選定的條件寫成可執行的 Java/JUnit 檢查。",
       workflowLinksLabel: "工作流與 skill 參考",
       setupKicker: "1. 安裝 ToppleCat 與 acceptance skill",
-      setupBody: "把這份設定放進 build.gradle.kts，再把專案內的 ToppleCat acceptance skill 加進 agent 可用的 skills。ToppleCat 執行需要 JDK 21 或 25；發布的 artifact 以 Java 21 為 target，並由 JDK 25 建置。使用端 source 可以是 Java 17、21 或 25，但執行 JDK 必須是 21 或 25。",
+      setupBody: "要使用這裡的 Java 驗收流程，請從 ToppleCat 目前的原始碼執行 ./gradlew publishToMavenLocal。在使用端的 settings.gradle.kts 把 mavenLocal() 加到 plugin 和相依套件的來源，再套用下方的 build.gradle.kts 設定。執行 ToppleCat 需要 JDK 21 或 25。",
       copy: "複製 build.gradle.kts",
       copied: "已複製",
       verifyKicker: "3. 驗證這次完成的功能",
-      verifyBody: "驗收契約準備好、agent 完成功能後，就執行完整的正式驗證。CI 使用這個全量執行；Reviewer 若想快速看剛完成的範圍，可指定一個 Java 驗收類別，或重複指定 AC ID。範圍 PASS 只代表選定的 AC。",
+      verifyBody: "Review 在 build/topplecat/reports/review/index.html 產生離線索引，每個 Java 驗收類別各有一頁。Verify 預設執行完整契約。CI 使用完整驗證。",
+      scopedBody: "實作前審閱與交付後驗證都可以指定同一個完整類別名。把下方的範例類別換成你的驗收類別。這次的 PASS 只涵蓋選定的驗收條件。",
       verification: "了解驗證怎麼做",
       install: "閱讀完整快速開始",
       skill: "閱讀 acceptance skill",
@@ -1394,6 +1395,8 @@ function App() {
             <p className="install-panel-body">{copy.install.verifyBody}</p>
           </div>
           <pre><code>{reviewerSequence}</code></pre>
+          <p className="install-panel-body">{copy.install.scopedBody}</p>
+          <pre><code>{scopedReviewerSequence}</code></pre>
         </div>
         <div className="install-actions">
           <a className="button button-amber" href={verificationGuideUrl}>{copy.install.verification} <Arrow /></a>
