@@ -11,7 +11,7 @@ as evidence. This skill's release boundary is a verified GitHub tag.
 `publishToMavenLocal` validates local artifacts only. Maven Central publication
 and GitHub Release creation remain maintainer actions outside this skill.
 
-Read `DEVELOPMENT.md`, `CONTEXT.md`, and `CONTRIBUTING.md` before starting.
+Read `DEVELOPMENT.md`, `GLOSSARY.md`, and `CONTRIBUTING.md` before starting.
 Invoking `$topplecat-release` authorizes the complete release flow in steps
 1–6 for the current candidate: prepare it, commit it, create its next tag,
 validate local Maven artifacts, and push `main` and the tag to GitHub.

@@ -75,7 +75,7 @@ ordinary ./gradlew test
     public project tests + public acceptance methods
     no ToppleCat evidence, custody, review, report, or sealing dependency
 
-./gradlew toppleCatVerify [--spec ... | --ac AC-...]
+./gradlew toppleCatVerify [--test-class fully.qualified.ClassName | --ac AC-...]
     fresh formal public acceptance run
     + enabled Hidden Tests, PBT, Mutation Testing, expected consumption
     -> current-run evidence and reports
@@ -162,25 +162,24 @@ These reviewer-only coordinates and details do not enter safe feedback.
 
 ## Scope and custody
 
-Check and Review accept repeatable `--spec` paths. Review requires at least
-one exact path and rejects a missing selection before its dependent Check
-starts. Check maps the external Spec's exact ID-bearing markers to executable
-acceptance methods, reads each selected document once, hashes those bytes, and
-writes a safe checked projection. Structural Markdown errors are reported by
-Check after the selection gate while it reads and parses the selected bytes;
-Review does not produce a report for that failed Check. Review consumes that projection rather than
-re-reading Markdown, so its HTML cannot combine bytes Check did not accept.
-Seal and Reseal have no selection: they custody all reviewer source and approve
-the complete contract.
+Check validates the complete executable contract. The compiler captures
+declared class and method Javadoc and Review source excerpts from the same
+source it uses to resolve Acceptance Methods and Steps. Review binds that
+material to the checked ACs, renders one page per matching class, and links
+those pages from its index in class-name order. It uses the exact binary name
+for a supplied `--test-class`. Each invocation publishes a complete bundle for
+its selection. If contract checking or class selection fails, the invocation
+does not leave an older bundle at the current Review path. Seal and Reseal
+custody all reviewer source and cover the complete contract.
 
-Verify has no selection by default and then runs every AC. For a quick formal
-report, it accepts either repeatable `--spec` paths or repeatable `--ac AC-...`
-IDs, never both. Either form selects the ACs for public acceptance, PBT, Hidden
-Tests, and Mutation Testing; the persisted scope distinguishes document-based
-selection from direct AC selection. `--all-hidden-tests` broadens hidden typed
-rows only. An unselected AC cannot affect a scoped run's verdict.
-For a scoped `PASS`, the Reviewer HTML summary repeats that the result covers
-only the selected ACs rather than the complete executable contract.
+Verify runs every AC by default. A scoped run accepts either `--test-class`
+for one declaring class or repeated `--ac AC-...` values. The checked ACs
+drive public acceptance, hidden rows, Properties, and Mutation Testing.
+`--all-hidden-tests` only broadens hidden typed-row work. The Verification
+Report identifies the requested selection and resolved ACs. Class selection
+changes execution scope. Review and Verify resolve their own class options
+against the same compiler bindings. Integrity still compares the complete
+contract.
 
 `--language` is a separate invocation-only presentation input for
 `toppleCatReview` and `toppleCatVerify`.
@@ -232,24 +231,18 @@ Verify reuses an existing Mechanical Seal through an internal custody check; it
 does not run Review, Seal, or update approval. The integrity comparison always
 uses the complete contract, even when Verify later runs a selected AC scope.
 
-- Spec Review is reviewer-only, precedes handoff, and presents complete selected Markdown documents with each bound executable projection inline at its exact marker.
+- Spec Review is reviewer-only and presents the prepared contract one acceptance class per page before handoff.
 - Verification Report is reviewer-only and contains results, counterexamples,
   classifications, replay tokens, and private failures when applicable.
 - `agent-feedback.json` has gate-level safe reasons only—no hidden values,
   IDs, paths, source names, tokens, attachments, or raw failures.
 
-Spec Review is a document reader, not an execution dashboard: it renders every
-selected Markdown document once and replaces each exact acceptance marker with
-the AC-bound Scenario, public and reviewer Typed Case Rows, Properties, and the
-one public Acceptance Method. The reviewer projection is v8. Heading level
-does not affect the load point; ordinary AC references never create scope or a
-second projection.
-Raw Markdown HTML and unsafe URLs are escaped, repository-local image assets
-stay inside the offline bundle, and Mermaid has an escaped source fallback.
-Both report bundles are offline, self-contained, and CSP-safe. They load no
-external UI, font, syntax highlighter, Mermaid runtime, analytics, or CDN
-resource. Missing or unsafe local assets remain visible as escaped text or a
-placeholder rather than disappearing or executing content.
+Spec Review places authored Javadoc alongside the compiler-derived Steps,
+Typed Case Rows, Properties, and assertion source. The index and class pages
+open offline. The Review renderer preserves supported Javadoc content and
+uses safe text for unsupported markup. Both report bundles are self-contained
+and load only bundled assets. Review context is reserved for the Reviewer,
+and formal execution results belong in the Verification Report.
 
 The report-writing seam selects one complete English or Traditional Chinese
 catalog and writes matching `lang="en"` or `lang="zh-TW"` metadata. Catalog

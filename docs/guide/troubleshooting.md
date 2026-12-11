@@ -13,33 +13,28 @@ assertions, local variables, helper calls, and control flow into Stage methods.
 
 ## Spec Review refuses the selection
 
-`toppleCatReview` must receive at least one repository-relative Markdown path:
+Run plain `toppleCatReview` for every class with a ToppleCat Acceptance
+Method. To review one class, give the exact binary name:
 
 ```bash
-./gradlew toppleCatReview --spec specs/checkout/spec.md
+./gradlew toppleCatReview --test-class example.CheckoutAcceptanceTest
 ```
 
-The selected document must contain an exact standalone ID-bearing marker such as
-`<!-- topplecat:acceptance:AC-CHECKOUT-001 -->`. Headings and ordinary AC
-mentions do not declare or select an AC. Check reports repairable
-`TC-SPEC-AC-*` diagnostics for missing, duplicate, malformed, legacy, or
-container-nested directives; fix the Markdown and rerun Check before Review.
-
-Review uses the checked projection written by Check. If the selected path or
-document bytes changed after Check, rerun Check; Review will not reread or
-silently reinterpret the Markdown.
+Quote a nested binary name such as `'example.CheckoutTest$Coupon'`. Verify
+accepts either one `--test-class` or repeated `--ac` selectors. With an old
+`--spec` command, remove the option for Check. For Review or Verify, use a
+Java scope or run the task without a selector.
 
 ## A `.feature` file is ignored
 
-ToppleCat does not read or translate Gherkin `.feature` files. Keep the
-human-authored workflow wherever the team manages it, and provide ToppleCat
-with the canonical repository-relative Markdown Spec described in the
-[authoring guide](authoring.md#canonical-markdown-spec-format).
+Write the contract as Java/JUnit Acceptance Methods and Typed Case Rows.
+Use the acceptance skill if the starting point is a human-authored Spec draft.
+See the [authoring guide](authoring.md#prepare-java-review-context).
 
 ## A row or selected AC has no acceptance binding
 
 Add one compilable public `@ToppleAcceptanceTest` with the same literal AC ID,
-or correct the `acId`, `--spec`, or `--ac` selection. A hidden row cannot create an AC.
+or correct the `acId` or `--ac` selection. A hidden row cannot create an AC.
 
 ## Reviewer coverage is incomplete while a Property passed
 

@@ -100,13 +100,13 @@ disclosures remain readable without opening help.
 ## Quick start
 
 ToppleCat 0.2.2 is the current tagged release line, but this release has not
-been published to Maven Central yet. The selected-Spec Review behavior in this
+been published to Maven Central yet. The Java class Review and Verify behavior in this
 checkout is not present in released 0.2.0. To use 0.2.2 now, clone this
 repository and run `./gradlew publishToMavenLocal`, then add `mavenLocal()`
 before `mavenCentral()` in the consumer's plugin and dependency repositories.
 The released 0.2.0 artifacts remain available from
 [Maven Central](https://central.sonatype.com/namespace/io.github.samzhu.topplecat),
-but do not provide the selected-Spec behavior below. A consumer project may
+The commands below require the artifacts built from this checkout. A consumer project may
 target Java 17, 21, or 25, while the Gradle/plugin execution environment must
 run on JDK 21 or 25; JDK 17-only ToppleCat execution is unsupported.
 
@@ -151,8 +151,8 @@ complete contract. After the agent's done claim, the normal command verifies
 the whole project:
 
 ```bash
-./gradlew toppleCatCheck --spec specs/checkout/spec.md
-./gradlew toppleCatReview --spec specs/checkout/spec.md
+./gradlew toppleCatCheck
+./gradlew toppleCatReview
 ./gradlew toppleCatSeal
 
 ./gradlew test
@@ -160,22 +160,20 @@ the whole project:
 ```
 
 For a quick reviewer check of the work just delivered, Verify can scope the
-formal run with either one or more Spec files or repeated AC IDs. Do not combine
-the two forms:
+formal run with one Java acceptance class or repeated AC IDs. Choose one selector per run.
 
 ```bash
-./gradlew toppleCatVerify --spec specs/checkout/spec.md
+./gradlew toppleCatVerify --test-class example.CheckoutAcceptanceTest
 ./gradlew toppleCatVerify --ac AC-CHECKOUT-THRESHOLD --ac AC-CHECKOUT-VIP
 ```
 
-For `toppleCatCheck` and `toppleCatReview`, each `--spec` must name a
-repository-relative Markdown file. The complete selected documents use exact
-standalone ID-bearing markers such as
-`<!-- topplecat:acceptance:AC-CHECKOUT-001 -->` as the sole AC identity and
-Review insertion point. Headings may use any level or wording; ordinary
-references in prose, lists, tables, links, inline code, or fenced code do not
-select an AC. Duplicate, malformed, legacy, or container-nested directives
-fail with repairable diagnostics; `.feature` files are not read or translated.
+`toppleCatCheck` validates the whole executable contract. Plain `toppleCatReview`
+lists every acceptance class in the index. Add
+`--test-class example.CheckoutAcceptanceTest` to review one exact Java class.
+Review shows Javadoc, Scenario Steps, case inputs and expected results, and
+the Java source of the checks. Use a supplied Markdown draft as authoring
+input for the acceptance skill, then maintain the checked material in Java
+and JSON/YAML.
 
 A scoped Verification Report repeats that its `PASS` covers only the listed ACs
 and does not mean the complete executable contract passed. CI should use
@@ -232,7 +230,7 @@ complete Java, Stage, case, expected-value, and Property rules.
 
 | Artifact | Audience | Purpose |
 | --- | --- | --- |
-| `build/topplecat/reports/review/index.html` | Reviewer | Spec Review before handoff: the complete selected Spec and bound executable material, not an execution result. |
+| `build/topplecat/reports/review/index.html` | Reviewer | Spec Review before handoff: one page per acceptance class with Javadoc and the checked executable material. |
 | `build/topplecat/reports/verification/index.html` | Reviewer | Verification Report for the current formal run, with AC-first results and private diagnostics. |
 | `build/topplecat/evidence.json` | Reviewer / automation | Machine-readable current-run verdict and Gate digests. |
 | `build/topplecat/agent-feedback.json` | Implementation Agent | Safe Gate-level remediation without reviewer answers. |
@@ -288,7 +286,7 @@ before proposing a new ToppleCat responsibility.
 - [Verification and evidence](docs/guide/verification-and-evidence.md)
 - [Product definition](docs/product.md)
 - [Architecture](docs/architecture.md)
-- [Context glossary](CONTEXT.md)
+- [ToppleCat glossary](GLOSSARY.md)
 - [Documentation index](docs/README.md)
 - [0.2.2 release notes](docs/releases/0.2.2.md)
 - [0.2.0 release notes](docs/releases/0.2.0.md)

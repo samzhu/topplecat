@@ -99,23 +99,17 @@ The agent receives the public contract. Formal Verify later runs those same
 public bytes; ToppleCat does not swap in a different public specification after
 the handoff.
 
-## Canonical Markdown Spec selection {#canonical-markdown-spec}
+## Prepare Java review context {#java-review-context}
 
-The Review command accepts repository-relative `.md` paths. Each selected AC
-must have one exact standalone ID-bearing marker such as
-`<!-- topplecat:acceptance:AC-CHECKOUT-001 -->`. The marker is the sole machine
-identity and insertion point; heading level and wording are readability only.
-Ordinary references in prose or fenced code do not select scope. Duplicate,
-malformed, legacy, or container-nested directives produce a repairable
-`TC-SPEC-AC-*` diagnostic. ToppleCat does not read or translate Gherkin
-`.feature` files.
+The acceptance skill can transfer a supplied Spec draft into Java Acceptance
+Methods, Javadoc, and Typed Case Rows. Keep confirmed rules and existing AC
+IDs. Confirm ambiguous rules with their owner before authoring.
 
-The acceptance skill carries the exact repository-relative Markdown path or
-paths supplied by the human or upstream workflow. It does not maintain a
-registry, stable Spec identity, current selection, approval, status, history,
-or reviewer-owned value. Absolute paths and path guesses are rejected; bind
-directly from the selected canonical Markdown and never read or translate a
-`.feature` file.
+Use class Javadoc for shared scope and context. Use method Javadoc for
+Scenario background and labeled examples. An optional class-level JUnit
+`@DisplayName` titles the Review page. Executable checks live in Java and
+their expected values live in JSON/YAML. The Reviewer can open one page per
+acceptance class or select one exact class.
 
 ## Make sure expected results are really checked
 

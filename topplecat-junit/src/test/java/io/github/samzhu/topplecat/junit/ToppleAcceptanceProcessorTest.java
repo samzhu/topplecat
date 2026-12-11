@@ -12,6 +12,7 @@ import io.github.samzhu.topplecat.core.StepPhase;
 import io.github.samzhu.topplecat.core.StepTemplate;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import javax.tools.DiagnosticCollector;
@@ -72,6 +73,94 @@ class ToppleAcceptanceProcessorTest {
         "/inputs/cart/customerId",
         descriptor.steps().getFirst().argumentBindings().getFirst().jsonPointer());
     assertEquals("準備可結帳的購物車 ", descriptor.steps().getFirst().tokens().get(1).value());
+  }
+
+  @Test
+  void capturesReviewSourcesByCompilerIdentityWithoutChangingTheDescriptors() throws Exception {
+    Map<String, String> sources =
+        Map.of(
+            "fixture/ReviewFixture.java",
+                """
+package fixture;
+import io.github.samzhu.topplecat.junit.*;
+import io.github.samzhu.topplecat.junit.property.*;
+import org.junit.jupiter.api.DisplayName;
+class ReviewFixture {
+  /** Projected overview, with {@code GET /api/me}. */
+  @DisplayName("Account access")
+  static class Account {
+    /** A <p>reference example</p>. */
+    @ToppleAcceptanceTest("AC-Z") void lastById(ToppleCase c, ToppleScenario s, Stage stage) { s.then(stage).observes(c); } @ToppleAcceptanceTest("AC-A") void firstById(ToppleCase c, ToppleScenario s, Stage stage) { s.then(stage).observes(c); }
+    @ToppleProperty("AC-A") void invariant(PropertyTrials p) {}
+  }
+  static class Stage extends ToppleStage {
+    @As("Check the case") void observes(ToppleCase c) {}
+    void observes(String other) { throw new AssertionError("unselected overload"); }
+  }
+}
+""",
+            "other/ReviewFixture.java",
+                """
+package other;
+import io.github.samzhu.topplecat.junit.*;
+class ReviewFixture {
+  @ToppleAcceptanceTest("AC-OTHER")
+  void other(ToppleCase c, ToppleScenario s, Stage stage) { s.then(stage).observes(c); }
+  static class Stage extends ToppleStage { void observes(ToppleCase c) {} }
+}
+""");
+    Compilation ordinary = compile(sources, "21");
+    Compilation review = compile(sources, "21", true);
+    assertTrue(ordinary.success(), ordinary.messages());
+    assertTrue(review.success(), review.messages());
+    assertFalse(Files.exists(ordinary.classes().resolve(CompilerReviewSources.RESOURCE)));
+    for (String directory : List.of("contracts", "properties")) {
+      Path ordinaryDirectory = ordinary.classes().resolve("META-INF/topplecat").resolve(directory);
+      Path reviewDirectory = review.classes().resolve("META-INF/topplecat").resolve(directory);
+      List<String> index = Files.readAllLines(ordinaryDirectory.resolve("index"));
+      assertEquals(index, Files.readAllLines(reviewDirectory.resolve("index")));
+      for (String entry : index) {
+        assertEquals(
+            Files.readString(ordinaryDirectory.resolve(entry)),
+            Files.readString(reviewDirectory.resolve(entry)));
+      }
+    }
+
+    CompilerReviewSources snapshot = CompilerReviewSources.read(review.classes());
+    assertEquals("Account access", snapshot.classes().get("fixture.ReviewFixture$Account").title());
+    assertEquals(
+        "Projected overview, with {@code GET /api/me}.",
+        snapshot.classes().get("fixture.ReviewFixture$Account").javadoc());
+    assertEquals("ReviewFixture", snapshot.classes().get("other.ReviewFixture").title());
+    assertEquals("", snapshot.classes().get("other.ReviewFixture").javadoc());
+    String descriptor =
+        "(Lio/github/samzhu/topplecat/junit/ToppleCase;"
+            + "Lio/github/samzhu/topplecat/junit/ToppleScenario;Lfixture/ReviewFixture$Stage;)V";
+    var firstDeclared =
+        snapshot.methods().get("fixture.ReviewFixture$Account#lastById" + descriptor);
+    var lastDeclared =
+        snapshot.methods().get("fixture.ReviewFixture$Account#firstById" + descriptor);
+    assertTrue(firstDeclared.sourceOffset() < lastDeclared.sourceOffset());
+    assertEquals("A <p>reference example</p>.", firstDeclared.javadoc());
+    assertEquals("", lastDeclared.javadoc());
+    assertTrue(firstDeclared.source().contains("s.then(stage).observes(c)"));
+    var selectedStep =
+        snapshot
+            .methods()
+            .get(
+                "fixture.ReviewFixture$Stage#observes(Lio/github/samzhu/topplecat/junit/ToppleCase;)V");
+    assertEquals("@As(\"Check the case\") void observes(ToppleCase c) {}", selectedStep.source());
+    assertFalse(
+        snapshot
+            .methods()
+            .containsKey("fixture.ReviewFixture$Stage#observes(Ljava/lang/String;)V"));
+    assertTrue(
+        snapshot
+            .methods()
+            .get(
+                "fixture.ReviewFixture$Account#invariant(Lio/github/samzhu/topplecat/junit/property/PropertyTrials;)V")
+            .source()
+            .contains("@ToppleProperty(\"AC-A\")"));
   }
 
   @Test
@@ -226,6 +315,11 @@ class ToppleAcceptanceProcessorTest {
   }
 
   private Compilation compile(Map<String, String> sources, String release) throws Exception {
+    return compile(sources, release, false);
+  }
+
+  private Compilation compile(Map<String, String> sources, String release, boolean reviewSources)
+      throws Exception {
     Path root = tempDir.resolve("src");
     List<Path> files =
         sources.entrySet().stream()
@@ -241,22 +335,28 @@ class ToppleAcceptanceProcessorTest {
                   }
                 })
             .toList();
-    Path classes = tempDir.resolve("classes-" + Math.abs(sources.hashCode()));
+    Path classes = tempDir.resolve("classes-" + Math.abs(sources.hashCode()) + "-" + reviewSources);
     JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
     DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
     try (StandardJavaFileManager manager =
         compiler.getStandardFileManager(diagnostics, null, null)) {
-      JavaCompiler.CompilationTask task =
-          compiler.getTask(
-              null,
-              manager,
-              diagnostics,
+      List<String> options =
+          new ArrayList<>(
               List.of(
                   "--release", release,
                   "-classpath", System.getProperty("java.class.path"),
                   "-processorpath", System.getProperty("java.class.path"),
                   "-processor", ToppleAcceptanceProcessor.class.getName(),
-                  "-d", classes.toString()),
+                  "-d", classes.toString()));
+      if (reviewSources) {
+        options.add("-A" + CompilerReviewSources.OPTION + "=true");
+      }
+      JavaCompiler.CompilationTask task =
+          compiler.getTask(
+              null,
+              manager,
+              diagnostics,
+              options,
               null,
               manager.getJavaFileObjectsFromPaths(files));
       return new Compilation(

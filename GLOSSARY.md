@@ -1,4 +1,4 @@
-# ToppleCat context
+# ToppleCat glossary
 
 ToppleCat's shared language for its executable acceptance boundary. This is a
 glossary of product concepts, not an implementation guide or delivery plan.
@@ -97,27 +97,11 @@ _Avoid_: a passing gate used as coverage for a different gate
 ## Delivery and evidence
 
 **Spec Review／規格審閱**:
-A reviewer-only, human-readable projection shown before implementation
-verification. It presents each complete Selected Spec Document together with
-the public and reviewer-owned Executable Contract material bound to its
-Acceptance Conditions. Each AC is loaded by an exact standalone ID-bearing
-marker such as `<!-- topplecat:acceptance:AC-CHECKOUT-001 -->`; the checked
-projection is inserted there exactly once. Headings and ordinary AC mentions
-are prose only. It contains no execution result and does not
-judge whether the upstream Spec is complete.
+A reviewer-only, human-readable projection of the prepared contract. It has
+one page per acceptance class. The page shows class and method Javadoc, the
+compiler-described Scenario, checked public and reviewer rows, Properties,
+and Java source. Review shows the contract before execution results exist.
 _Avoid_: Contract Review, Public Spec, Living Documentation
-
-**Selected Spec Document／已選規格文件**:
-A canonical repository-relative Markdown document selected by the human or
-external workflow for Spec Review. It must contain exact standalone ID-bearing
-markers; its complete contents belong in that Review. Ordinary AC mentions and
-headings do not select scope, and each marker is unique across the selected
-document set. Check reads and hashes the selected bytes once, persists the
-safe checked projection, and Review consumes that projection. The acceptance
-skill carries the exact supplied path or paths into the product tasks; it does
-not maintain a registry or current-document record. ToppleCat does not manage
-the document's lifecycle.
-_Avoid_: partially selected Spec, ToppleCat-managed requirement
 
 **Verification Report／驗證報告**:
 The reviewer-only, human-readable projection of one formal Verify run and its
@@ -133,8 +117,8 @@ records what happened.
 
 **Delivery Scope／交付範圍**:
 The Acceptance Conditions covered by one verification run. A normal Verify
-covers the complete contract; a scoped Verify gets its ACs from selected Spec
-documents or explicit AC IDs, but never both. It names what is being verified,
+covers the complete contract. A scoped Verify gets its ACs from one Java
+acceptance class or explicit AC IDs. It names what is being verified,
 not a task lifecycle.
 
 **Mechanical Seal／機械封印**:

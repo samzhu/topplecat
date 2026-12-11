@@ -15,8 +15,6 @@ import io.github.samzhu.topplecat.core.ToppleEvidence;
 import io.github.samzhu.topplecat.core.ToppleEvidenceJson;
 import io.github.samzhu.topplecat.pitest.ToppleCatManagedMutationProfile;
 import io.github.samzhu.topplecat.report.ReportJson;
-import io.github.samzhu.topplecat.report.ReviewView;
-import io.github.samzhu.topplecat.report.SelectedSpecProjection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -112,21 +110,19 @@ class ToppleCatPluginFunctionalTest {
         """);
     writeTraditionalChineseScenarioAcceptance();
     writePublicCase("coupon-public", "AC-COUPON", 100);
-    writeCanonicalSpec("specs/coupon.md", "AC-COUPON", "套用 SAVE100 折抵訂單小計");
 
     var unsupported = runner("toppleCatVerify", "--language", "ja").buildAndFail();
     assertTrue(unsupported.getOutput().contains("Supported values: en, zh-TW"));
     assertFalse(Files.exists(project.resolve("build/topplecat/runs/current")));
 
-    runner("toppleCatReview", "--spec", "specs/coupon.md", "--language", "zh-TW").build();
+    runner("toppleCatReview", "--language", "zh-TW").build();
     assertReportLanguage("review", "zh-TW");
-    String reviewData =
-        Files.readString(project.resolve("build/topplecat/reports/review/data.json"));
+    String reviewData = onlyReviewData();
     assertFalse(reviewData.contains("zh-TW"));
     assertTrue(reviewData.contains("套用 SAVE100 折抵訂單小計"));
     assertTrue(reviewData.contains("準備可結帳的購物車"));
 
-    runner("toppleCatReview", "--spec", "specs/coupon.md").build();
+    runner("toppleCatReview").build();
     assertReportLanguage("review", "en");
 
     runner("toppleCatSeal").build();
@@ -147,302 +143,109 @@ class ToppleCatPluginFunctionalTest {
   }
 
   @Test
-  void selectedReviewTestKitPreservesCanonicalScopeRowsMarkersAndOfflineNavigation()
-      throws Exception {
+  void javaReviewCreatesOfflineClassPagesAndReselectsWithoutStaleOutput() throws Exception {
     writeProject("");
     writeTwoAcceptanceConditionsWithPropertyOnlyOnB();
     writePublicCasesForAAndB();
+    Files.move(
+        project.resolve("src/test/resources/topplecat/cases/coupon.json"),
+        project.resolve("src/test/resources/topplecat/cases/scoped.json"));
+    writeScenarioAcceptance();
+    writePublicCase("coupon-public", "AC-COUPON", 100);
     writeHiddenCasesForAAndB();
-    writeSelectedReviewFixture();
-
-    runner("toppleCatReview", "--spec", "specs/checkout.md").build();
-
-    ReviewView review =
-        ReportJson.readReview(
-            Files.readString(project.resolve("build/topplecat/reports/review/data.json")));
-    assertEquals(1, review.selectedSpecDocuments().size());
-    assertEquals("specs/checkout.md", review.selectedSpecDocuments().getFirst().path());
-    assertEquals(2, review.acceptanceConditions().size());
-    assertEquals(
-        List.of("AC-B", "AC-A"),
-        review.acceptanceConditions().stream().map(condition -> condition.acId()).toList());
-    assertEquals(
-        2,
-        review.selectedSpecDocuments().getFirst().blocks().stream()
-            .filter(
-                block ->
-                    block.kind()
-                        == io.github.samzhu.topplecat.report.SpecMarkdownBlock.Kind
-                            .ACCEPTANCE_MARKER)
-            .count());
-    assertTrue(
-        review.acceptanceConditions().stream().allMatch(condition -> !condition.cases().isEmpty()));
-    assertTrue(
-        review.acceptanceConditions().stream()
-            .flatMap(condition -> condition.cases().stream())
-            .allMatch(testCase -> !testCase.scenario().isEmpty()));
-    String data = Files.readString(project.resolve("build/topplecat/reports/review/data.json"));
-    assertFalse(data.contains("AC-OLD"));
-    assertFalse(data.contains("checkout.feature"));
-    assertTrue(data.contains("coupon-a"));
-    assertTrue(data.contains("reviewer-a"), data);
+    Path source = project.resolve("src/test/java/example/ScopedAcceptanceTest.java");
+    Files.writeString(
+        source,
+        Files.readString(source)
+            .replace(
+                "class ScopedAcceptanceTest {",
+                """
+                /** <p>Shared feature background.</p> */
+                @org.junit.jupiter.api.DisplayName("Checkout examples")
+                class ScopedAcceptanceTest {
+                """)
+            .replace(
+                "@ToppleAcceptanceTest(\"AC-B\")",
+                "/** Illustrative response for a rejected cart. */\n"
+                    + "    @ToppleAcceptanceTest(\"AC-B\")"));
+    Path root = project.resolve("build/topplecat/reports/review");
+    var full = runner("toppleCatReview").build();
+    assertNull(full.task(":test"));
+    assertEquals(2, reviewPages().size());
 
     try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
       client.getOptions().setThrowExceptionOnScriptError(true);
-      HtmlPage page =
-          client.getPage(
-              project.resolve("build/topplecat/reports/review/index.html").toUri().toURL());
-      client.waitForBackgroundJavaScript(250);
-      assertEquals(1, page.querySelectorAll("article.document").getLength());
+      HtmlPage index = client.getPage(root.resolve("index.html").toUri().toURL());
+      assertEquals(2, index.querySelectorAll(".review-class-list a").getLength());
+      HtmlPage page = index.getAnchorByText("Checkout examples").click();
+      String text = page.asNormalizedText();
+      assertTrue(text.contains("Shared feature background."), text);
+      assertTrue(text.contains("Illustrative response for a rejected cart."), text);
+      assertTrue(text.contains("reviewer-a"), text);
+      assertTrue(text.contains("onlyBHasAProperty"), text);
       assertEquals(1, page.querySelectorAll("#review-AC-A").getLength());
       assertEquals(1, page.querySelectorAll("#review-AC-B").getLength());
-      assertTrue(page.querySelectorAll("a[href=\"#review-AC-A\"]").getLength() >= 2);
-      assertTrue(page.asNormalizedText().contains("Background AC-A"));
-      assertTrue(page.asNormalizedText().contains("Apply coupon"));
-      assertTrue(page.asNormalizedText().contains("Reject missing items"));
-      assertNotNull(page.querySelector("details.case-values"));
-      assertNull(page.querySelector("#executable-material"));
-      assertFalse(page.asNormalizedText().contains("AC-OLD"));
-      assertFalse(page.asNormalizedText().contains("checkout.feature"));
+      assertFalse(text.contains("AC-COUPON"), text);
     }
 
-    runner("toppleCatReview", "--spec", "specs/checkout.md", "--language", "zh-TW").build();
-    ReviewView localized =
-        ReportJson.readReview(
-            Files.readString(project.resolve("build/topplecat/reports/review/data.json")));
-    assertEquals(review.selectedSpecDocuments(), localized.selectedSpecDocuments());
-    assertEquals(review.acceptanceConditions(), localized.acceptanceConditions());
-  }
-
-  @Test
-  void selectedReviewCarriesExactRelativePathsAndClearsStaleHandoffForAbsolutePath()
-      throws Exception {
-    writeProject(
-        """
-        toppleCat {
-            hiddenTests { enabled.set(false) }
-            mutationTesting { enabled.set(false) }
-        }
-        """);
-    writeTwoAcceptanceConditionsWithPropertyOnlyOnB();
-    writePublicCasesForAAndB();
-    writeCanonicalSpec("specs/one.md", "AC-A", "First selected rule");
-    writeCanonicalSpec("specs/two.md", "AC-B", "Second selected rule");
-
-    runner("toppleCatReview", "--spec", "specs/one.md", "--spec", "specs/two.md").build();
-
-    ReviewView review =
-        ReportJson.readReview(
-            Files.readString(project.resolve("build/topplecat/reports/review/data.json")));
-    assertEquals(
-        List.of("specs/one.md", "specs/two.md"),
-        review.selectedSpecDocuments().stream().map(document -> document.path()).toList());
-    assertEquals(
-        List.of("AC-A", "AC-B"),
-        review.acceptanceConditions().stream().map(condition -> condition.acId()).toList());
-    assertEquals(
-        2,
-        review.selectedSpecDocuments().stream()
-            .flatMap(document -> document.blocks().stream())
-            .filter(
-                block ->
-                    block.kind()
-                        == io.github.samzhu.topplecat.report.SpecMarkdownBlock.Kind
-                            .ACCEPTANCE_MARKER)
-            .count());
-
-    Path selectedScope = project.resolve("build/topplecat/selected-spec-scope.json");
-    Path selectedProjection = project.resolve("build/topplecat/selected-spec-projection.json");
-    assertTrue(Files.isRegularFile(selectedScope));
-    assertTrue(Files.isRegularFile(selectedProjection));
-    assertTrue(Files.isDirectory(project.resolve("build/topplecat/reports/review")));
-    String absolutePath = project.resolve("specs/one.md").toAbsolutePath().toString();
-    var absolute = runner("toppleCatReview", "--spec", absolutePath).buildAndFail();
-    assertTrue(absolute.getOutput().contains("> Task :toppleCatCheck"), absolute.getOutput());
-    assertTrue(absolute.getOutput().contains("must be repository-relative"), absolute.getOutput());
-    assertFalse(Files.exists(selectedScope));
-    assertFalse(Files.exists(selectedProjection));
-    assertFalse(Files.exists(project.resolve("build/topplecat/reports/review")));
-  }
-
-  @Test
-  void selectedReviewPreservesMarkerOrderAcrossMultipleSelectedDocuments() throws Exception {
-    writeProject("");
-    writeTwoAcceptanceConditionsWithPropertyOnlyOnB();
-    writePublicCasesForAAndB();
-    writeHiddenCasesForAAndB();
-    writeCanonicalSpec("specs/a.md", "AC-B", "A document rule");
-    writeCanonicalSpec("specs/b.md", "AC-A", "B document rule");
-
-    runner("toppleCatReview", "--spec", "specs/b.md", "--spec", "specs/a.md").build();
-
-    ReviewView review =
-        ReportJson.readReview(
-            Files.readString(project.resolve("build/topplecat/reports/review/data.json")));
-    assertEquals(
-        List.of("specs/a.md", "specs/b.md"),
-        review.selectedSpecDocuments().stream().map(document -> document.path()).toList());
-    assertEquals(
-        List.of("AC-B", "AC-A"),
-        review.acceptanceConditions().stream().map(condition -> condition.acId()).toList());
-    try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
-      HtmlPage page =
-          client.getPage(
-              project.resolve("build/topplecat/reports/review/index.html").toUri().toURL());
-      assertEquals(2, page.querySelectorAll("article.document").getLength());
-      assertEquals(1, page.querySelectorAll("#review-AC-B").getLength());
-      assertEquals(1, page.querySelectorAll("#review-AC-A").getLength());
-      assertFalse(page.asNormalizedText().contains("topplecat:acceptance:"));
-    }
-  }
-
-  @Test
-  void selectedIdBearingMarkerWithoutPublicBindingStopsBeforeReview() throws Exception {
-    writeProject("");
-    writeScenarioAcceptance();
-    writePublicCase("coupon-public", "AC-COUPON", 100);
-    writeCanonicalSpec("specs/unbound.md", "AC-NOT-BOUND", "Unbound rule");
-
-    var failed = runner("toppleCatReview", "--spec", "specs/unbound.md").buildAndFail();
-
-    assertTrue(failed.getOutput().contains("TC-SPEC-AC-BINDING-MISSING"), failed.getOutput());
-    assertFalse(Files.exists(project.resolve("build/topplecat/reports/review")));
-    assertFalse(Files.exists(project.resolve("build/topplecat/selected-spec-projection.json")));
-  }
-
-  @Test
-  void checkedSelectedProjectionKeepsMarkdownAndJavaSnapshotsUntilNextCheck() throws Exception {
-    writeProject("");
-    writeScenarioAcceptance();
-    Path acceptanceSource = project.resolve("src/test/java/example/CouponAcceptanceTest.java");
-    String originalAcceptance = Files.readString(acceptanceSource);
-    String authoredCall = "scenario.then(coupon).matches(testCase);";
-    assertTrue(originalAcceptance.contains(authoredCall));
-    String mutatedAcceptance =
-        originalAcceptance.replace(
-            authoredCall,
-            "scenario.then(coupon).matches(testCase, \"} {\"); // } in a line comment /* { and } in"
-                + " a block comment */");
-    assertNotEquals(originalAcceptance, mutatedAcceptance);
-    Files.writeString(acceptanceSource, mutatedAcceptance);
-    writePropertyWithBraces();
-    writePublicCase("coupon-public", "AC-COUPON", 100);
-    writeCanonicalSpec("specs/coupon.md", "AC-COUPON", "Coupon");
-
-    runner("toppleCatCheck", "--spec", "specs/coupon.md").build();
-    Path projectionFile = project.resolve("build/topplecat/selected-spec-projection.json");
-    SelectedSpecProjection checked =
-        ReportJson.readSelectedSpecProjection(Files.readString(projectionFile));
-    String checkedSource = checked.acceptanceMethodSources().get("AC-COUPON");
-    assertNotNull(checkedSource);
-    assertTrue(checkedSource.contains("matches(testCase, \"} {\")"));
-    assertTrue(checkedSource.contains("block comment"));
-    assertTrue(checkedSource.trim().endsWith("}"));
-    assertEquals(1, checked.propertySources().size());
-    String checkedPropertySource = checked.propertySources().values().iterator().next();
-    assertTrue(checkedPropertySource.contains("expectedJson = \"} {\""));
-    assertTrue(checkedPropertySource.contains("property block comment"));
-    assertTrue(checkedPropertySource.trim().endsWith("}"));
+    runner("toppleCatReview", "--test-class", "example.ScopedAcceptanceTest").build();
+    assertEquals(1, reviewPages().size());
+    assertTrue(onlyReviewData().contains("example.ScopedAcceptanceTest"));
+    var invalid = runner("toppleCatReview", "--test-class", "example.UnknownTest").buildAndFail();
     assertTrue(
-        checked.selectedSpecDocuments().getFirst().blocks().stream()
-            .anyMatch(block -> block.text().contains("The canonical business rule")));
+        invalid.getOutput().contains("No ToppleCat Acceptance Methods"), invalid.getOutput());
+    assertFalse(Files.exists(root.resolve("index.html")));
+  }
 
+  @Test
+  void checkedJavaReviewDoesNotRereadSourceAfterCheck() throws Exception {
+    writeProject("");
+    writeScenarioAcceptance();
+    writePublicCase("coupon-public", "AC-COUPON", 100);
+    Path acceptance = project.resolve("src/test/java/example/CouponAcceptanceTest.java");
+    Files.writeString(
+        acceptance,
+        Files.readString(acceptance)
+            .replace(
+                "class CouponAcceptanceTest",
+                "/** Checked context. */ class CouponAcceptanceTest"));
     Files.writeString(
         project.resolve("build.gradle"),
         """
-        tasks.register('editAfterCheckedProjection') {
+        tasks.register('editAfterCheck') {
             dependsOn('toppleCatCheck')
             doLast {
-                def marker = file('build/edit-after-checked-projection.done')
-                if (!marker.exists()) {
-                    def spec = file('specs/coupon.md')
-                    spec.text = spec.text.replace('The canonical business rule.', 'LIVE SPEC EDIT')
-                    def acceptance = file('src/test/java/example/CouponAcceptanceTest.java')
-                    acceptance.text = acceptance.text.replace(
-                        'scenario.then(coupon).matches(testCase, "} {");',
-                        '// LIVE SOURCE EDIT\\n                scenario.then(coupon).matches(testCase, "} {");')
-                    marker.text = 'done'
-                    println('EDIT_AFTER_CHECKED_PROJECTION')
-                }
+                def source = file('src/test/java/example/CouponAcceptanceTest.java')
+                source.text = source.text.replace('Checked context.', 'Live context.')
             }
         }
-        tasks.configureEach { task ->
-            if (task.name == 'toppleCatReview') {
-                task.dependsOn('editAfterCheckedProjection')
-            }
-        }
+        tasks.named('toppleCatReview') { dependsOn('editAfterCheck') }
         """,
         StandardOpenOption.APPEND);
-
-    var checkedThenEdited = runner("toppleCatReview", "--spec", "specs/coupon.md").build();
-    String firstOutput = checkedThenEdited.getOutput();
-    assertEquals(
-        1, firstOutput.lines().filter(line -> line.contains("> Task :toppleCatCheck")).count());
-    assertTrue(firstOutput.contains("EDIT_AFTER_CHECKED_PROJECTION"), firstOutput);
-    assertTrue(
-        firstOutput.indexOf("> Task :toppleCatCheck")
-            < firstOutput.indexOf("EDIT_AFTER_CHECKED_PROJECTION"));
-    assertTrue(
-        firstOutput.indexOf("EDIT_AFTER_CHECKED_PROJECTION")
-            < firstOutput.indexOf("> Task :toppleCatReview"));
-
-    SelectedSpecProjection stillChecked =
-        ReportJson.readSelectedSpecProjection(Files.readString(projectionFile));
-    assertEquals(checked, stillChecked);
-    assertFalse(Files.readString(projectionFile).contains("LIVE SPEC EDIT"));
-    assertFalse(Files.readString(projectionFile).contains("LIVE SOURCE EDIT"));
-    String checkedReview =
-        Files.readString(project.resolve("build/topplecat/reports/review/data.json"));
-    assertTrue(checkedReview.contains("The canonical business rule"));
-    assertFalse(checkedReview.contains("LIVE SPEC EDIT"));
-    assertFalse(checkedReview.contains("LIVE SOURCE EDIT"));
-    ReviewView checkedReviewView = ReportJson.readReview(checkedReview);
-    var checkedCondition = checkedReviewView.acceptanceConditions().getFirst();
-    assertEquals(checkedSource, checkedCondition.method().sourceCode());
-    assertEquals(checkedPropertySource, checkedCondition.properties().getFirst().sourceCode());
-    try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
-      HtmlPage page =
-          client.getPage(
-              project.resolve("build/topplecat/reports/review/index.html").toUri().toURL());
-      String normalizedReviewText = page.asNormalizedText();
-      assertTrue(normalizedReviewText.contains("Property declarations"), normalizedReviewText);
-      String renderedSource =
-          page.querySelectorAll("pre").stream()
-              .map(element -> element.asNormalizedText())
-              .reduce("", (left, right) -> left + right);
-      assertTrue(renderedSource.contains("matches(testCase,"), renderedSource);
-      assertTrue(renderedSource.contains("expectedJson ="), renderedSource);
-      assertTrue(renderedSource.contains("property block comment"), renderedSource);
-    }
-
-    runner("toppleCatReview", "--spec", "specs/coupon.md").build();
-    String refreshedReview =
-        Files.readString(project.resolve("build/topplecat/reports/review/data.json"));
-    assertTrue(refreshedReview.contains("LIVE SPEC EDIT"));
-    assertTrue(refreshedReview.contains("LIVE SOURCE EDIT"));
+    runner("toppleCatReview").build();
+    assertTrue(onlyReviewData().contains("Checked context."));
+    assertFalse(onlyReviewData().contains("Live context."));
   }
 
   @Test
-  void reviewRequiresExplicitSpecBeforeDependentCheckAndClearsStaleHtml() throws Exception {
-    writeProject(
-        """
-        toppleCat {
-            hiddenTests { enabled.set(false) }
-            mutationTesting { enabled.set(false) }
-        }
-        """);
-    writeAcceptance("100", false);
-    writePublicCase("coupon-public", "AC-COUPON", 100);
-    Path stale = project.resolve("build/topplecat/reports/review/index.html");
-    Files.createDirectories(stale.getParent());
-    Files.writeString(stale, "stale review");
+  void legacyMarkdownSelectionFailsWithoutReadingFile() throws Exception {
+    writeProject("");
+    for (String task : List.of("toppleCatCheck", "toppleCatReview", "toppleCatVerify")) {
+      var failed = runner(task, "--spec", "never-created.md").buildAndFail();
+      assertTrue(
+          failed.getOutput().contains("no longer accepts Markdown --spec"), failed.getOutput());
+      assertNull(failed.task(":toppleCatVerificationTest"));
+    }
+  }
 
-    var failure = runner("toppleCatReview").buildAndFail();
+  private List<Path> reviewPages() throws Exception {
+    try (var files = Files.walk(project.resolve("build/topplecat/reports/review/classes"))) {
+      return files.filter(path -> path.getFileName().toString().equals("data.json")).toList();
+    }
+  }
 
-    assertTrue(failure.getOutput().contains("TC-SPEC-SELECTION-REQUIRED"), failure.getOutput());
-    assertTrue(failure.getOutput().contains("dependent Check did not start"), failure.getOutput());
-    assertFalse(failure.getOutput().contains("> Task :toppleCatCheck"), failure.getOutput());
-    assertFalse(Files.exists(project.resolve("build/topplecat/reports/review/index.html")));
+  private String onlyReviewData() throws Exception {
+    return Files.readString(reviewPages().getFirst());
   }
 
   @Test
@@ -1138,7 +941,7 @@ class ToppleCatPluginFunctionalTest {
   }
 
   @Test
-  void specSelectionScopesFormalAcceptanceAndTheHiddenExpansionOptionHasNoLegacyAlias()
+  void classSelectionScopesFormalAcceptanceAndTheHiddenExpansionOptionHasNoLegacyAlias()
       throws Exception {
     writeProject(
         """
@@ -1149,13 +952,9 @@ class ToppleCatPluginFunctionalTest {
         """);
     writeAcceptance("100", false);
     writePublicCase("coupon-public", "AC-COUPON", 100);
-    Path spec = project.resolve("specs/coupon.md");
-    Files.createDirectories(spec.getParent());
-    Files.writeString(
-        spec, "# Coupon\n\nThe coupon rule.\n\n<!-- topplecat:acceptance:AC-COUPON -->\n");
 
     runner("toppleCatSeal").build();
-    var verify = runner("toppleCatVerify", "--spec", "specs/coupon.md").build();
+    var verify = runner("toppleCatVerify", "--test-class", "example.CouponAcceptanceTest").build();
 
     assertEquals(TaskOutcome.SUCCESS, verify.task(":toppleCatVerificationTest").getOutcome());
     assertTrue(
@@ -1203,7 +1002,7 @@ class ToppleCatPluginFunctionalTest {
   }
 
   @Test
-  void verifyAcceptsRepeatedAcSelectionAndRejectsMixedSpecSelection() throws Exception {
+  void verifyAcceptsRepeatedAcSelectionAndRejectsMixedClassSelection() throws Exception {
     writeProject(
         """
         toppleCat {
@@ -1213,9 +1012,6 @@ class ToppleCatPluginFunctionalTest {
         """);
     writeTwoAcceptanceConditionsWithPropertyOnlyOnB();
     writePublicCasesForAAndB();
-    Path spec = project.resolve("specs/a.md");
-    Files.createDirectories(spec.getParent());
-    Files.writeString(spec, "# A\n\nThe A rule.\n\n<!-- topplecat:acceptance:AC-A -->\n");
     runner("toppleCatSeal").build();
 
     runner("toppleCatVerify", "--ac", "AC-A", "--ac", "AC-B").buildAndFail();
@@ -1238,8 +1034,10 @@ class ToppleCatPluginFunctionalTest {
         Files.readString(project.resolve("build/topplecat/reports/verification/assets/report.js"));
     assertTrue(report.contains("Selected by explicit AC IDs"));
 
-    var mixed = runner("toppleCatVerify", "--spec", "specs/a.md", "--ac", "AC-B").buildAndFail();
-    assertTrue(mixed.getOutput().contains("either ToppleCat --spec or --ac"));
+    var mixed =
+        runner("toppleCatVerify", "--test-class", "example.ScopedAcceptanceTest", "--ac", "AC-B")
+            .buildAndFail();
+    assertTrue(mixed.getOutput().contains("either ToppleCat --test-class or --ac"));
   }
 
   @Test
@@ -1306,7 +1104,7 @@ class ToppleCatPluginFunctionalTest {
   }
 
   @Test
-  void selectedSpecDoesNotRequireAnUnselectedPublicProperty() throws Exception {
+  void selectedClassDoesNotRunOtherClassProperty() throws Exception {
     writeProject(
         """
         toppleCat {
@@ -1316,12 +1114,23 @@ class ToppleCatPluginFunctionalTest {
         """);
     writeTwoAcceptanceConditionsWithPropertyOnlyOnB();
     writePublicCasesForAAndB();
-    Path spec = project.resolve("specs/a.md");
-    Files.createDirectories(spec.getParent());
-    Files.writeString(spec, "# A\n\nThe A rule.\n\n<!-- topplecat:acceptance:AC-A -->\n");
+    Files.move(
+        project.resolve("src/test/resources/topplecat/cases/coupon.json"),
+        project.resolve("src/test/resources/topplecat/cases/scoped.json"));
+    writeScenarioAcceptance();
+    writePublicCase("coupon-public", "AC-COUPON", 100);
 
     runner("toppleCatSeal").build();
-    runner("toppleCatVerify", "--spec", "specs/a.md").build();
+    runner(
+            "toppleCatReview",
+            "--test-class",
+            "example.ScopedAcceptanceTest",
+            "toppleCatVerify",
+            "--test-class",
+            "example.CouponAcceptanceTest")
+        .build();
+    assertTrue(onlyReviewData().contains("example.ScopedAcceptanceTest"));
+    assertFalse(onlyReviewData().contains("AC-COUPON"));
 
     assertEquals(EvidenceVerdict.PASS, gate("JUNIT"));
     assertEquals(EvidenceVerdict.DISABLED, gate("REVIEWER_JUNIT"));
@@ -1330,6 +1139,11 @@ class ToppleCatPluginFunctionalTest {
     assertFalse(
         Files.readString(project.resolve("build/topplecat/reports/verification/data.json"))
             .contains("onlyBHasAProperty"));
+    assertTrue(
+        Files.readString(project.resolve("build/topplecat/reports/verification/data.json"))
+            .contains("example.CouponAcceptanceTest"));
+    runner("toppleCatVerify").buildAndFail();
+    assertEquals(EvidenceVerdict.FAIL, gate("PROPERTY"));
   }
 
   @Test
@@ -1366,8 +1180,7 @@ class ToppleCatPluginFunctionalTest {
   }
 
   @Test
-  void selectedSpecRejectsSameNamedAcceptanceMethodOverloadsBeforeManagedPitRuns()
-      throws Exception {
+  void directAcRejectsSameNamedAcceptanceMethodOverloadsBeforeManagedPitRuns() throws Exception {
     writeProject(
         """
         toppleCat {
@@ -1378,12 +1191,9 @@ class ToppleCatPluginFunctionalTest {
     writeOverloadedAcceptanceMethods();
     writePublicCasesForOverloadedAcceptanceMethods();
     writeProductionClass();
-    Path spec = project.resolve("specs/a.md");
-    Files.createDirectories(spec.getParent());
-    Files.writeString(spec, "# A\n\nThe A rule.\n\n<!-- topplecat:acceptance:AC-A -->\n");
 
     runner("toppleCatSeal").build();
-    var failure = runner("toppleCatVerify", "--spec", "specs/a.md").buildAndFail();
+    var failure = runner("toppleCatVerify", "--ac", "AC-A").buildAndFail();
 
     assertTrue(
         failure
@@ -1492,10 +1302,8 @@ class ToppleCatPluginFunctionalTest {
     assertFalse(check.getOutput().contains("reviewer-shape-secret"));
     assertFalse(check.getOutput().contains("reviewerOnlyShape"));
 
-    writeCanonicalSpec("specs/coupon.md", "AC-COUPON", "Coupon");
-    runner("toppleCatReview", "--spec", "specs/coupon.md").build();
-    String review = Files.readString(project.resolve("build/topplecat/reports/review/data.json"));
-    assertTrue(review.contains("topplecat.review-view.v8"));
+    runner("toppleCatReview").build();
+    String review = onlyReviewData();
     assertTrue(review.contains("contractQualityAdvisories"));
     assertTrue(review.contains("EXPECTED_SHAPE_VARIANT_MISSING"));
 
@@ -1615,28 +1423,6 @@ class ToppleCatPluginFunctionalTest {
                 void reads_discount(int value) { actual = value; }
                 void matches(ToppleCase testCase) { matches(testCase, ""); }
                 void matches(ToppleCase testCase, String expectedJson) { testCase.verify("discount", actual); }
-            }
-        }
-        """);
-  }
-
-  private void writePropertyWithBraces() throws Exception {
-    Path source = project.resolve("src/test/java/example/CouponProperty.java");
-    Files.createDirectories(source.getParent());
-    Files.writeString(
-        source,
-        """
-        package example;
-        import io.github.samzhu.topplecat.junit.property.Generators;
-        import io.github.samzhu.topplecat.junit.property.PropertyTrials;
-        import io.github.samzhu.topplecat.junit.property.ToppleProperty;
-        class CouponProperty {
-            @ToppleProperty("AC-COUPON")
-            void discountIsBounded(PropertyTrials trials) {
-                trials.forAll(Generators.integers(0, 5)).check(value -> {
-                    String expectedJson = "} {"; // } in a property line comment
-                    /* { and } in a property block comment */
-                });
             }
         }
         """);
@@ -2084,67 +1870,6 @@ class ToppleCatPluginFunctionalTest {
         cases,
         "[{\"caseId\":\"%s\",\"acId\":\"%s\",\"inputs\":{},\"expected\":{\"discount\":%d}}]"
             .formatted(id, acId, discount));
-  }
-
-  private void writeCanonicalSpec(String path, String acId, String title) throws Exception {
-    Path spec = project.resolve(path);
-    Files.createDirectories(spec.getParent());
-    Files.writeString(
-        spec,
-        "# %s\n\nThe canonical business rule.\n\n%s\n"
-            .formatted(title, "<!-- topplecat:acceptance:" + acId + " -->"));
-  }
-
-  private void writeSelectedReviewFixture() throws Exception {
-    Path spec = project.resolve("specs/checkout.md");
-    Files.createDirectories(spec.getParent());
-    Files.writeString(
-        spec,
-        """
-        # Checkout context
-
-        Background AC-A explains the shared checkout rule.
-
-        ## Apply coupon
-
-        The cart accepts an eligible coupon and reduces the total.
-
-        ### Example: accepted coupon
-        - Given an eligible cart
-        - When the customer applies SAVE10
-        - Then the total is reduced
-
-        ### Reject missing items
-
-        A checkout without a purchasable item is rejected.
-
-        ### Shared acceptance projections
-        <!-- topplecat:acceptance:AC-B -->
-        <!-- topplecat:acceptance:AC-A -->
-        """);
-    Path old = project.resolve("src/test/java/example/OldAcceptance.java");
-    Files.createDirectories(old.getParent());
-    Files.writeString(
-        old,
-        """
-        package example;
-        import io.github.samzhu.topplecat.junit.ToppleAcceptanceTest;
-        import io.github.samzhu.topplecat.junit.ToppleCase;
-        import io.github.samzhu.topplecat.junit.ToppleScenario;
-        import io.github.samzhu.topplecat.junit.ToppleStage;
-        class OldAcceptance {
-            @ToppleAcceptanceTest("AC-OLD")
-            void oldContract(ToppleCase testCase, ToppleScenario scenario, OldStage stage) {
-                scenario.then(stage).matches(testCase);
-            }
-            static class OldStage extends ToppleStage {
-                void matches(ToppleCase testCase) { testCase.verify("discount", 1); }
-            }
-        }
-        """);
-    Path feature = project.resolve("specs/checkout.feature");
-    Files.writeString(
-        feature, "Feature: old upstream artifact\n  Scenario: duplicate AC-A\n    Given AC-A\n");
   }
 
   private void writeOverloadedAcceptanceMethods() throws Exception {

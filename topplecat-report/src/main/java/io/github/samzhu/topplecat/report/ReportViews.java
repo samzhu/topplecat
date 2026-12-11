@@ -725,21 +725,16 @@ public final class ReportViews {
     return !incompleteGate && completeCases ? CaseResultStatus.PASS : CaseResultStatus.NOT_REPORTED;
   }
 
-  /**
-   * Builds the document-first reviewer projection from selected Markdown and executable material.
-   */
+  /** Builds the executable reviewer projection for one checked Java class. */
   public static ReviewView review(
       Map<String, String> titles,
       List<ToppleCaseData> cases,
-      List<ReviewDocument> documents,
-      Map<String, ReviewAcLocation> locations,
       Map<String, ReviewMethod> methods,
       Map<String, List<StepTemplate>> templates,
       Instant generatedAt,
       DeliveryScope deliveryScope) {
     Map<String, List<ToppleCaseData>> byAc = group(cases);
     java.util.LinkedHashSet<String> acIds = new java.util.LinkedHashSet<>();
-    acIds.addAll(locations.keySet());
     acIds.addAll(titles.keySet());
     acIds.addAll(byAc.keySet());
     acIds.addAll(methods.keySet());
@@ -747,17 +742,14 @@ public final class ReportViews {
     for (String acId : acIds) {
       List<ReviewCase> rows =
           byAc.getOrDefault(acId, List.of()).stream()
-              .map(
-                  row ->
-                      new ReviewCase(
-                          row.visibility(),
-                          row.caseId(),
-                          row.inputs(),
-                          row.expected(),
-                          ReviewScenarioResolver.resolve(
-                              templates.getOrDefault(acId, List.of()),
-                              row.inputs(),
-                              row.expected())))
+              .map(row ->
+                  new ReviewCase(
+                      row.visibility(),
+                      row.caseId(),
+                      row.inputs(),
+                      row.expected(),
+                      ReviewScenarioResolver.resolve(
+                          templates.getOrDefault(acId, List.of()), row.inputs(), row.expected())))
               .sorted(
                   Comparator.comparing(
                           (ReviewCase row) -> row.visibility() != CaseVisibility.PUBLIC)
@@ -767,17 +759,11 @@ public final class ReportViews {
           new ReviewAcceptanceCondition(
               acId,
               title(titles, acId),
-              locations.getOrDefault(acId, ReviewAcLocation.unavailable()),
               rows,
               methods.getOrDefault(acId, new ReviewMethod(List.of(), ""))));
     }
     return new ReviewView(
-        ReviewView.SCHEMA_VERSION,
-        generatedAt,
-        documents,
-        acceptanceConditions,
-        deliveryScope,
-        List.of());
+        ReviewView.SCHEMA_VERSION, generatedAt, acceptanceConditions, deliveryScope, List.of());
   }
 
   /** Adds static Property source cards to a reviewer-only review projection. */
@@ -785,20 +771,17 @@ public final class ReportViews {
       ReviewView view, Map<String, List<ReviewProperty>> properties) {
     List<ReviewAcceptanceCondition> acceptanceConditions =
         view.acceptanceConditions().stream()
-            .map(
-                ac ->
-                    new ReviewAcceptanceCondition(
-                        ac.acId(),
-                        ac.title(),
-                        ac.location(),
-                        ac.cases(),
-                        ac.method(),
-                        properties.getOrDefault(ac.acId(), List.of())))
+            .map(ac ->
+                new ReviewAcceptanceCondition(
+                    ac.acId(),
+                    ac.title(),
+                    ac.cases(),
+                    ac.method(),
+                    properties.getOrDefault(ac.acId(), List.of())))
             .toList();
     return new ReviewView(
         ReviewView.SCHEMA_VERSION,
         view.generatedAt(),
-        view.selectedSpecDocuments(),
         acceptanceConditions,
         view.deliveryScope(),
         view.contractQualityAdvisories());
@@ -810,7 +793,6 @@ public final class ReportViews {
     return new ReviewView(
         ReviewView.SCHEMA_VERSION,
         view.generatedAt(),
-        view.selectedSpecDocuments(),
         view.acceptanceConditions(),
         view.deliveryScope(),
         advisories);

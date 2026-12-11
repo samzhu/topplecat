@@ -21,7 +21,7 @@ fail() {
 [[ -f "$behavior_test" ]] || fail "$behavior_test was not found."
 [[ ! -e "$skill_root/behavior-contract.json" ]] \
   || fail "unapproved acceptance behavior manifest remains: $skill_root/behavior-contract.json"
-grep -Fq 'CONTEXT.md' "$skill_path" || fail "SKILL.md must require the root context glossary."
+grep -Fq 'GLOSSARY.md' "$skill_path" || fail "SKILL.md must require the root glossary."
 [[ ! -e "$old_skill_root" ]] || fail "legacy skill directory remains: $old_skill_root"
 [[ "$(sed -n '1p' "$skill_path")" == '---' ]] || fail "missing YAML front matter."
 [[ "$(sed -n '2p' "$skill_path")" == "name: $skill" ]] || fail "stale skill name."
@@ -30,8 +30,8 @@ grep -Fq 'CONTEXT.md' "$skill_path" || fail "SKILL.md must require the root cont
 [[ "$(sed -n '6p' "$skill_path")" == '---' ]] || fail "front matter must end on line 6."
 
 description="$(sed -n '3s/^description: //p' "$skill_path")"
-[[ "$description" == 'Bind selected Spec Acceptance Conditions'* ]] \
-  || fail "description must start from externally selected Spec ACs."
+[[ "$description" == 'Bind human-confirmed Acceptance Conditions'* ]] \
+  || fail "description must start from human-confirmed ACs."
 for trigger in \
   'ToppleCat' \
   'Java/JUnit' \
@@ -66,22 +66,19 @@ done
   || fail "unapproved parallel acceptance behavior schema remains in repository skills."
 
 for required in \
-  'AC-...' \
   '@ToppleAcceptanceTest' \
   'reviewer rows' \
   '@ToppleProperty' \
   'unresolved gaps' \
-  'Selected Spec Document' \
-  'no `--spec` selection' \
+  'Spec draft' \
+  'existing AC IDs' \
   'every bound AC' \
   'Ground the selected contract' \
   'Implementation Agent' \
   'External Workflow' \
   'Current-run Evidence' \
-  'canonical Markdown' \
-  'exact standalone ID-bearing marker' \
-  'heading is not an AC declaration' \
-  'marker order' \
+  'class Javadoc' \
+  'exact binary class name' \
   'whole-contract branch' \
   'Never read or translate .feature' \
   'The Reviewer' \
@@ -141,8 +138,8 @@ grep -Fq 'display_name: "ToppleCat Acceptance"' "$interface_path" \
   || fail "agents/openai.yaml has a stale display name."
 grep -Fq '$topplecat-acceptance' "$interface_path" \
   || fail "agents/openai.yaml has a stale default prompt."
-grep -Fq 'selected Spec ACs' "$interface_path" \
-  || fail "agents/openai.yaml must start from externally selected Spec ACs."
+grep -Fq 'confirmed rules' "$interface_path" \
+  || fail "agents/openai.yaml must start from confirmed rules."
 ! grep -Fq 'as Acceptance Conditions' "$interface_path" \
   || fail "agents/openai.yaml must not ask the skill to invent Acceptance Conditions."
 
@@ -200,7 +197,7 @@ for reference in "${release_references[@]}"; do
 done
 
 for required in \
-  'CONTEXT.md' \
+  'GLOSSARY.md' \
   'developer capability' \
   'site decision' \
   'docs/validation/README.md' \
@@ -317,7 +314,7 @@ done
 
 for required in \
   'DEVELOPMENT.md' \
-  'CONTEXT.md' \
+  'GLOSSARY.md' \
   'docs/product.md' \
   'docs/design/README.md' \
   'Product definition' \

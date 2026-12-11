@@ -7,7 +7,7 @@ on:
     paths:
       - README.md
       - README.zh-TW.md
-      - CONTEXT.md
+      - GLOSSARY.md
       - docs/**
       - site/**
       - samples/junit-cart-orders/**

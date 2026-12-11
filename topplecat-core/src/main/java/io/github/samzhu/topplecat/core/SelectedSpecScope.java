@@ -1,17 +1,27 @@
 package io.github.samzhu.topplecat.core;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.ArrayList;
 import java.util.List;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Immutable selection of external Spec documents or explicit executable AC IDs. */
+/** Immutable current-run selection of executable AC IDs, optionally resolved from a class. */
 public record SelectedSpecScope(
     String schemaVersion,
     List<SelectedSpecDocument> specDocuments,
     List<String> acceptanceConditionIds,
-    String acceptanceConditionSetDigest) {
+    String acceptanceConditionSetDigest,
+    @JsonInclude(JsonInclude.Include.NON_NULL) String testClass) {
   public static final String SCHEMA_VERSION = "topplecat.selected-spec-scope.v1";
   private static final JsonMapper JSON = JsonMapper.builder().build();
+
+  public SelectedSpecScope(
+      String schemaVersion,
+      List<SelectedSpecDocument> specDocuments,
+      List<String> acceptanceConditionIds,
+      String acceptanceConditionSetDigest) {
+    this(schemaVersion, specDocuments, acceptanceConditionIds, acceptanceConditionSetDigest, null);
+  }
 
   public SelectedSpecScope {
     specDocuments = List.copyOf(specDocuments == null ? List.of() : specDocuments);
@@ -20,9 +30,12 @@ public record SelectedSpecScope(
     if (!SCHEMA_VERSION.equals(schemaVersion)
         || !sortedDocuments(specDocuments)
         || !orderedAcceptanceConditions(acceptanceConditionIds)
+        || testClass != null
+            && (testClass.isBlank() || !specDocuments.isEmpty() || acceptanceConditionIds.isEmpty())
         || acceptanceConditionSetDigest == null
         || !acceptanceConditionSetDigest.matches("[0-9a-f]{64}")
-        || !acceptanceConditionSetDigest.equals(digest(specDocuments, acceptanceConditionIds))) {
+        || !acceptanceConditionSetDigest.equals(
+            digest(specDocuments, acceptanceConditionIds, testClass))) {
       throw new ToppleCatException("Selected Spec scope is invalid.");
     }
   }
@@ -34,7 +47,12 @@ public record SelectedSpecScope(
     documents.sort(SelectedSpecDocument::compareTo);
     List<String> acIds =
         new ArrayList<>(acceptanceConditionIds == null ? List.of() : acceptanceConditionIds);
-    return new SelectedSpecScope(SCHEMA_VERSION, documents, acIds, digest(documents, acIds));
+    return new SelectedSpecScope(SCHEMA_VERSION, documents, acIds, digest(documents, acIds, null));
+  }
+
+  public static SelectedSpecScope forTestClass(String testClass, List<String> acIds) {
+    return new SelectedSpecScope(
+        SCHEMA_VERSION, List.of(), acIds, digest(List.of(), acIds, testClass), testClass);
   }
 
   public static SelectedSpecScope empty() {
@@ -46,7 +64,12 @@ public record SelectedSpecScope(
     return !specDocuments.isEmpty() || !acceptanceConditionIds.isEmpty();
   }
 
-  private static String digest(List<SelectedSpecDocument> documents, List<String> acIds) {
+  private static String digest(
+      List<SelectedSpecDocument> documents, List<String> acIds, String testClass) {
+    if (testClass != null) {
+      return Hashing.sha256(
+          JSON.writeValueAsBytes(new ClassDigestPayload(SCHEMA_VERSION, testClass, acIds)));
+    }
     return Hashing.sha256(
         JSON.writeValueAsBytes(new DigestPayload(SCHEMA_VERSION, documents, acIds)));
   }
@@ -76,4 +99,7 @@ public record SelectedSpecScope(
       String schemaVersion,
       List<SelectedSpecDocument> specDocuments,
       List<String> acceptanceConditionIds) {}
+
+  private record ClassDigestPayload(
+      String schemaVersion, String testClass, List<String> acceptanceConditionIds) {}
 }

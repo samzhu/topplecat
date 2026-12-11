@@ -1,6 +1,6 @@
 package io.github.samzhu.topplecat.report;
 
-import io.github.samzhu.topplecat.core.SelectedSpecDocument;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.samzhu.topplecat.core.SelectedSpecScope;
 import java.util.List;
 
@@ -8,7 +8,6 @@ import java.util.List;
  * Public selection metadata shown in reviewer projections; it never contains reviewer case values.
  */
 public record DeliveryScope(
-    List<SelectedSpecDocument> specDocuments,
     List<String> acceptanceConditionIds,
     String acceptanceConditionSetDigest,
     String hiddenMode,
@@ -16,9 +15,9 @@ public record DeliveryScope(
     String publicPropertyMode,
     int executedHiddenRows,
     int executedPublicProperties,
-    List<String> reviewerWarnings) {
+    List<String> reviewerWarnings,
+    @JsonInclude(JsonInclude.Include.NON_NULL) String testClass) {
   public DeliveryScope {
-    specDocuments = List.copyOf(specDocuments == null ? List.of() : specDocuments);
     acceptanceConditionIds =
         List.copyOf(acceptanceConditionIds == null ? List.of() : acceptanceConditionIds);
     reviewerWarnings = List.copyOf(reviewerWarnings == null ? List.of() : reviewerWarnings);
@@ -44,7 +43,6 @@ public record DeliveryScope(
       int executedHiddenRows,
       int executedPublicProperties) {
     return new DeliveryScope(
-        scope.specDocuments(),
         scope.acceptanceConditionIds(),
         scope.acceptanceConditionSetDigest(),
         hiddenMode,
@@ -52,12 +50,12 @@ public record DeliveryScope(
         publicPropertyMode,
         executedHiddenRows,
         executedPublicProperties,
-        List.of());
+        List.of(),
+        scope.testClass());
   }
 
   public DeliveryScope withReviewerWarnings(List<String> warnings) {
     return new DeliveryScope(
-        specDocuments,
         acceptanceConditionIds,
         acceptanceConditionSetDigest,
         hiddenMode,
@@ -65,6 +63,7 @@ public record DeliveryScope(
         publicPropertyMode,
         executedHiddenRows,
         executedPublicProperties,
-        warnings);
+        warnings,
+        testClass);
   }
 }

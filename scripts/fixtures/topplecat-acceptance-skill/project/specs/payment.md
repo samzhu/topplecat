@@ -8,4 +8,8 @@ Given payment has been authorized
 When confirmation is issued
 Then the confirmation retains the payment identity
 
-<!-- topplecat:acceptance:AC-CHECKOUT-003 -->
+Given payment has not been authorized
+When confirmation is issued
+Then the confirmation omits the payment identity
+
+Approved ID: `AC-CHECKOUT-003`.

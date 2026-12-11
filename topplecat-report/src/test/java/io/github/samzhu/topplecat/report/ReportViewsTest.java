@@ -25,75 +25,7 @@ class ReportViewsTest {
   @TempDir Path tempDir;
 
   @Test
-  void selectedSpecProjectionRoundTripsItsCheckedDocumentsAndMarkerLocations() {
-    ReviewDocument document =
-        new ReviewDocument(
-            "specs/checkout.md",
-            "a".repeat(64),
-            List.of(
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.HEADING, 1, "AC-CHECKOUT: Checkout succeeds", List.of()),
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.ACCEPTANCE_MARKER,
-                    2,
-                    "<!-- topplecat:acceptance:AC-CHECKOUT -->",
-                    List.of(),
-                    "",
-                    "",
-                    "",
-                    List.of(),
-                    List.of(),
-                    "AC-CHECKOUT")),
-            List.of());
-    SelectedSpecProjection projection =
-        new SelectedSpecProjection(
-            SelectedSpecProjection.SCHEMA_VERSION,
-            List.of(document),
-            Map.of(
-                "AC-CHECKOUT",
-                new ReviewAcLocation(
-                    "specs/checkout.md", 2, "specs/checkout.md#review-AC-CHECKOUT")));
-
-    String json = ReportJson.writeSelectedSpecProjection(projection);
-
-    assertTrue(json.contains("topplecat.selected-spec-projection.v2"));
-    assertEquals(projection, ReportJson.readSelectedSpecProjection(json));
-    assertEquals(List.of("AC-CHECKOUT"), projection.acceptanceConditionIds());
-  }
-
-  @Test
-  void reviewKeepsTheCompleteSelectedDocumentAheadOfReviewerOnlyExecutableMaterial()
-      throws Exception {
-    ReviewDocument document =
-        new ReviewDocument(
-            "specs/checkout.md",
-            "a".repeat(64),
-            List.of(
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.HEADING, 1, "Checkout delivery AC-CHECKOUT", List.of()),
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.CODE_FENCE,
-                    0,
-                    "{\"coupon\":\"WELCOME\"}",
-                    List.of(),
-                    "json",
-                    "",
-                    "",
-                    List.of(),
-                    List.of(),
-                    ""),
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.MERMAID,
-                    0,
-                    "flowchart TD\nA[Cart] --> B[Checkout]",
-                    List.of(),
-                    "mermaid",
-                    "",
-                    "",
-                    List.of(),
-                    List.of(),
-                    "")),
-            List.of());
+  void javaReviewRoundTripsReviewerCasesAndDocumentationWithoutAVerdict() {
     ToppleCaseData hidden =
         new ToppleCaseData(
             "reviewer-boundary",
@@ -106,28 +38,26 @@ class ReportViewsTest {
         ReportViews.review(
             Map.of("AC-CHECKOUT", "Reject a disallowed checkout"),
             List.of(hidden),
-            List.of(document),
-            Map.of("AC-CHECKOUT", new ReviewAcLocation("specs/checkout.md", 1)),
             Map.of("AC-CHECKOUT", new ReviewMethod(List.of("Given a cart"), "void checkout() {}")),
             Map.of(),
             NOW,
             null);
 
-    Path bundle = tempDir.resolve("review");
-    HtmlBundleWriter.review(bundle, view);
-    String json = ReportJson.writeReview(view);
-    String html = java.nio.file.Files.readString(bundle.resolve("index.html"));
+    JavaClassReview review =
+        new JavaClassReview(
+            "sample.CheckoutTest",
+            "Checkout",
+            "Checkout policies",
+            view,
+            Map.of("AC-CHECKOUT", "Reference context"),
+            Map.of("AC-CHECKOUT", Map.of("sample.Stage#verify()V", "void verify() {}")));
+    String json = ReportJson.writeJavaClassReview(review);
 
-    assertEquals(ReviewView.SCHEMA_VERSION, view.schemaVersion());
-    assertEquals(List.of(document), view.selectedSpecDocuments());
-    assertEquals(
-        "specs/checkout.md", view.acceptanceConditions().getFirst().location().documentPath());
+    assertEquals(review, ReportJson.readJavaClassReview(json));
     assertTrue(json.contains("reviewer-boundary"));
-    assertTrue(json.contains("flowchart TD"));
+    assertTrue(json.contains("Reference context"));
+    assertTrue(json.contains("sample.Stage#verify()V"));
     assertFalse(json.contains("\"verdict\""));
-    assertTrue(html.contains("assets/mermaid.js"));
-    assertEquals(
-        view, ReportJson.readReview(java.nio.file.Files.readString(bundle.resolve("data.json"))));
   }
 
   @Test

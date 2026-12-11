@@ -53,8 +53,8 @@ dependencies {
 }
 
 tasks.test { useJUnitPlatform() }`;
-const reviewerSequence = `./gradlew toppleCatCheck --spec specs/checkout/spec.md
-./gradlew toppleCatReview --spec specs/checkout/spec.md
+const reviewerSequence = `./gradlew toppleCatCheck
+./gradlew toppleCatReview
 ./gradlew toppleCatSeal
 
 ./gradlew test
@@ -260,7 +260,7 @@ const copyByLocale = {
     scenario: {
       heading: "The review reads like the test runs.",
       body:
-        "Each selected Spec AC maps to one Java acceptance method. The compiler fixes its Given, When, Then, and And steps before handoff, so reports cannot invent a second version of the story.",
+        "Each acceptance condition maps to one Java acceptance method. The compiler fixes its Given, When, Then, and And steps before handoff, so reports cannot invent a second version of the story.",
       chainLabel: "Executable contract mapping",
       chain: ["Spec AC", "Java method", "Typed rows", "Review and evidence"],
       codeLabel: "Executable Java",
@@ -269,12 +269,12 @@ const copyByLocale = {
     views: {
       heading: "One executable contract. Two human reports.",
       summary:
-        "The reviewer reads the complete selected Spec before handoff, then gets one failure-first report from formal verification. ToppleCat records the contract verdict; the reviewer decides whether to accept the delivery.",
+        "The reviewer reads the prepared Java contract before handoff and gets a failure-first report after formal verification. ToppleCat records the contract verdict; the reviewer decides whether to accept the delivery.",
       items: [
         {
           title: "Spec Review",
           detail:
-            "Before handoff, the reviewer reads the complete selected Markdown, diagrams, executable Scenario, public and reviewer rows, Properties, and Acceptance Method source.",
+            "Before handoff, the reviewer reads one page per Java acceptance class with Javadoc, Scenario Steps, public and reviewer rows, Properties, and the source of the checks.",
           className: "contract",
         },
         {
@@ -293,16 +293,16 @@ const copyByLocale = {
       guide: "Read the verification guide",
       steps: [
         {
-          command: "toppleCatCheck --spec specs/023-checkout/spec.md",
+          command: "toppleCatCheck",
           label: "Check",
           title: "Make the contract internally consistent",
-          body: "Validate the selected ACs, typed rows, Java bindings, and compiler-described Scenario steps.",
+          body: "Validate every AC, typed row, Java binding, and compiler-described Scenario Step.",
         },
         {
-          command: "toppleCatReview --spec specs/023-checkout/spec.md",
+          command: "toppleCatReview",
           label: "Review",
           title: "Read exactly what will run",
-          body: "Render the complete selected Spec and its bound executable material before any implementation handoff.",
+          body: "Read Javadoc alongside the checked executable material before handing work to the agent.",
         },
         {
           command: "toppleCatSeal",
@@ -320,7 +320,7 @@ const copyByLocale = {
           command: "toppleCatVerify",
           label: "Verify",
           title: "Test the done claim with fresh evidence",
-          body: "Run the complete contract and enabled safeguards, write current evidence, then re-hide reviewer source. For a quick feature check, select either Spec files or repeated AC IDs, never both; the scoped report says its PASS covers only those ACs.",
+          body: "Run the complete contract and enabled safeguards, write current evidence, then re-hide reviewer source. For a quick feature check, select one Java acceptance class or repeat AC IDs; the scoped report says its PASS covers only those ACs.",
         },
       ],
       verdictLabel: "Aggregate verdict",
@@ -341,7 +341,7 @@ const copyByLocale = {
       copy: "Copy build.gradle.kts",
       copied: "Copied",
       verifyKicker: "3. Verify the finished work",
-      verifyBody: "After the acceptance contract is ready and the agent has implemented the feature, run the full formal verification command. CI uses that full run; a reviewer can use either Spec files or repeated AC IDs for a quick scoped report, whose PASS covers only the selected ACs.",
+      verifyBody: "After the acceptance contract is ready and the agent has implemented the feature, run the full formal verification command. CI uses that full run; a reviewer can select one Java acceptance class or repeat AC IDs for a quick scoped report, whose PASS covers only the selected ACs.",
       verification: "Understand verification",
       install: "Read the full quick start",
       skill: "Read the acceptance skill",
@@ -532,7 +532,7 @@ const copyByLocale = {
     scenario: {
       heading: "審查讀到的內容，就是測試實際執行的內容。",
       body:
-        "每個選取的 Spec AC 都對應一個 Java acceptance method。編譯器會在交付前固定 Given、When、Then 與 And 步驟，讓報告無法編造第二個故事版本。",
+        "每個驗收條件都對應一個 Java 驗收方法。編譯器會在交付前固定 Given、When、Then 與 And 步驟，讓報告無法編造第二個故事版本。",
       chainLabel: "可執行契約對應關係",
       chain: ["Spec AC", "Java acceptance method", "型別化案例列", "審查與證據"],
       codeLabel: "可執行 Java",
@@ -541,12 +541,12 @@ const copyByLocale = {
     views: {
       heading: "一份可執行契約，兩份人類報告。",
       summary:
-        "交付前，審閱者閱讀完整的已選 Spec；正式驗證後，再從一份問題優先的報告查看結果。ToppleCat 記錄契約判定；是否接受交付仍由審閱者決定。",
+        "交付前，審閱者閱讀 Java 可執行契約。正式驗證後，再從一份問題優先的報告查看結果。ToppleCat 記錄契約判定；是否接受交付仍由審閱者決定。",
       items: [
         {
           title: "Spec Review",
           detail:
-            "交付前，審閱者會看到完整的已選 Markdown、圖表、可執行 Scenario、公開與隱藏案例、Properties，以及 Acceptance Method 原始碼。",
+            "交付前，審閱者可按 Java 驗收類別閱讀 Javadoc、情境步驟、公開與隱藏案例、Properties 及斷言程式碼。",
           className: "contract",
         },
         {
@@ -565,16 +565,16 @@ const copyByLocale = {
       guide: "閱讀驗證指南（英文）",
       steps: [
         {
-          command: "toppleCatCheck --spec specs/023-checkout/spec.md",
+          command: "toppleCatCheck",
           label: "Check",
           title: "讓契約保持內部一致",
-          body: "驗證選取的 AC、型別化案例列、Java 連結，以及由編譯器描述的 Scenario 步驟。",
+          body: "檢查全部 AC、型別化案例列、Java 綁定，以及由編譯器描述的情境步驟。",
         },
         {
-          command: "toppleCatReview --spec specs/023-checkout/spec.md",
+          command: "toppleCatReview",
           label: "Review",
           title: "閱讀即將執行的完整內容",
-          body: "在任何實作交付前，呈現完整的已選 Spec 與其綁定的可執行材料。",
+          body: "交付給代理之前，對照閱讀 Javadoc 與已檢查的可執行內容。",
         },
         {
           command: "toppleCatSeal",
@@ -592,7 +592,7 @@ const copyByLocale = {
           command: "toppleCatVerify",
           label: "Verify",
           title: "用全新證據檢驗完成宣稱",
-          body: "執行完整契約與啟用的 safeguards、寫入本次證據，然後重新隱藏審查者原始碼。若想快速確認剛完成的功能，可指定 Spec 或重複指定 AC ID，兩種不能混用；範圍報告會明說 PASS 只代表這些 AC。",
+          body: "執行完整契約與啟用的 safeguards、寫入本次證據，然後重新隱藏審查者原始碼。若想快速確認剛完成的功能，可選擇指定一個 Java 驗收類別，或重複指定 AC ID；範圍報告會明說 PASS 只代表這些 AC。",
         },
       ],
       verdictLabel: "彙總判定",
@@ -612,7 +612,7 @@ const copyByLocale = {
       copy: "複製 build.gradle.kts",
       copied: "已複製",
       verifyKicker: "3. 驗證這次完成的功能",
-      verifyBody: "驗收契約準備好、agent 完成功能後，就執行完整的正式驗證。CI 使用這個全量執行；Reviewer 若想快速看剛完成的範圍，可指定 Spec 或重複指定 AC ID；範圍 PASS 只代表選定的 AC。",
+      verifyBody: "驗收契約準備好、agent 完成功能後，就執行完整的正式驗證。CI 使用這個全量執行；Reviewer 若想快速看剛完成的範圍，可指定一個 Java 驗收類別，或重複指定 AC ID。範圍 PASS 只代表選定的 AC。",
       verification: "了解驗證怎麼做",
       install: "閱讀完整快速開始",
       skill: "閱讀 acceptance skill",

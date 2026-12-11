@@ -18,7 +18,7 @@ with a [Traditional Chinese home](https://topplecat.samzhu.dev/docs/zh-TW/).
 | Understand the audience, product boundary, or product-fit test | [Product definition](product.md) |
 | Understand modules, data flow, custody, and information boundaries | [Architecture](architecture.md) |
 | Review an accepted design that has not been implemented yet | [Product design workspace](design/README.md) |
-| Look up the precise meaning of a ToppleCat term | [Context glossary](../CONTEXT.md) |
+| Look up the precise meaning of a ToppleCat term | [ToppleCat glossary](../GLOSSARY.md) |
 
 ## Which document is authoritative?
 
@@ -28,7 +28,7 @@ with a [Traditional Chinese home](https://topplecat.samzhu.dev/docs/zh-TW/).
 | Product definition | Current audience, use moments, responsibility boundary, and product-fit test |
 | Guides | Current supported user workflow, authoring, configuration, diagnostics, and safety rules |
 | Architecture | Current implemented module responsibilities, execution model, evidence flow, and product boundaries |
-| Context glossary | One canonical meaning for each ToppleCat domain term |
+| ToppleCat glossary | One canonical meaning for each ToppleCat domain term |
 | Design workspace | Accepted decisions awaiting implementation; completed designs do not remain here |
 | Release notes | What changed in one published version; they are historical and are not silently rewritten |
 | Development and validation docs | Contributor routing and repository verification commands |

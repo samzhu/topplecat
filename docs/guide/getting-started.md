@@ -10,11 +10,11 @@ and [Traditional Chinese documentation](https://topplecat.samzhu.dev/docs/zh-TW/
 ## Install ToppleCat
 
 ToppleCat 0.2.2 is the current tagged release line, but it has not yet been
-published to Maven Central. The selected-Spec Review behavior described here is
+published to Maven Central. The Java class Review and Verify behavior described here is
 not present in released 0.2.0. Use the repository's local Maven artifact for
 0.2.2 until a maintainer publishes it. The released 0.2.0 artifacts remain available from
 [Maven Central](https://central.sonatype.com/namespace/io.github.samzhu.topplecat),
-but do not provide the selected-Spec behavior below.
+The commands below require this checkout’s locally published artifacts.
 Using 0.2.2 therefore requires cloning this repository and running
 `./gradlew publishToMavenLocal` first.
 
@@ -154,25 +154,18 @@ ToppleCat evidence.
 Use `$to-tickets` only when a prepared Spec needs several independent work
 items; small work can proceed directly from the Spec.
 
-After the Spec and Java acceptance code are ready, create the private Spec
-Review:
+After the Java Acceptance Methods and Typed Case Rows are ready, create the
+private Spec Review:
 
 ```bash
-./gradlew toppleCatReview --spec specs/023-checkout/spec.md
+./gradlew toppleCatReview
 ```
 
-Review runs its required Check. It places the complete selected Spec beside the
-Java-derived Given/When/Then Scenario, public rows, and reviewer material. It
-has no execution verdict: the Reviewer uses it to confirm what the Java code
-will check. Run `toppleCatCheck` directly only when fast feedback on bindings or
-case data is useful without opening the Review page.
-
-The `--spec` path must be a repository-relative Markdown file. Each selected AC
-uses an exact standalone marker such as
-`<!-- topplecat:acceptance:AC-CHECKOUT-001 -->`; the marker is the machine
-identity and insertion point. Headings are document prose and may use any level
-or wording. Ordinary references do not select scope, and ToppleCat does not read
-or translate `.feature` files.
+Open `build/topplecat/reports/review/index.html` to browse one page per
+acceptance class. Each page shows Javadoc, the Scenario, case data, and
+source of the checks before execution. To review one class, add
+`--test-class example.CheckoutAcceptanceTest`. Run `toppleCatCheck` directly
+when you only need feedback on bindings or case data.
 
 After that reading, seal the complete contract before handing work to the
 implementation agent:
@@ -205,10 +198,10 @@ exactly as recorded.
 Run this after the implementation agent's done claim. It is the normal
 full-contract verification command for CI. When a Reviewer
 wants fast evidence for just-finished work, Verify can instead take either
-selected Spec files or repeated AC IDs, never both:
+one exact Java acceptance class or repeated AC IDs:
 
 ```bash
-./gradlew toppleCatVerify --spec specs/023-checkout/spec.md
+./gradlew toppleCatVerify --test-class example.CheckoutAcceptanceTest
 ./gradlew toppleCatVerify --ac AC-CHECKOUT-THRESHOLD --ac AC-CHECKOUT-VIP
 ```
 

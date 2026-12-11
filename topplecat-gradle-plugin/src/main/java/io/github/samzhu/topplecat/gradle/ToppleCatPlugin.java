@@ -50,8 +50,7 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     extension.getMutationTesting().getEnabled().convention(true);
     extension.getExpectedConsumption().getEnabled().convention(true);
     extension.getPropertyBasedTesting().getEnabled().convention(true);
-    extension.getCommandLineSpecPaths().convention(List.of());
-    extension.getCommandLineSpecProvided().convention(false);
+    extension.getCommandLineVerifyClasses().convention(List.of());
     extension.getCommandLineAcceptanceConditionIds().convention(List.of());
     extension.getCommandLineAcceptanceConditionsProvided().convention(false);
     extension.getCommandLineReportLanguage().convention(ReportLanguage.EN.tag());
@@ -212,14 +211,9 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                 ToppleCatCheckTask.class,
                 task -> {
                   task.setGroup("verification");
-                  task.setDescription(
-                      "Validates ToppleCat Java bindings and public/reviewer case data without"
-                          + " execution.");
-                  task.getProjectRoot().set(project.getLayout().getProjectDirectory());
+                  task.setDescription("Validates ToppleCat Java bindings and typed case data.");
                   task.getPublicCaseRoot().set(extension.getPublicCaseRoot());
                   task.getHiddenSourceRoot().set(extension.getHiddenSourceRoot());
-                  task.getPublicTestSourceRoot()
-                      .set(project.getLayout().getProjectDirectory().dir("src/test/java"));
                   task.getCaseSources()
                       .from(extension.getPublicCaseRoot(), extension.getHiddenSourceRoot());
                   task.getDescriptorClassDirectories()
@@ -230,13 +224,21 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                       .from(
                           validateReviewerSource.flatMap(
                               ToppleCatCompileContractsTask::getDescriptorClassesDirectory));
-                  configureScopeTask(task, extension);
+                  task.getSelectedVerifyClasses().set(extension.getCommandLineVerifyClasses());
                   task.getSelectedAcceptanceConditionIds()
                       .set(extension.getCommandLineAcceptanceConditionIds());
                   task.getAcceptanceConditionsOptionProvided()
                       .set(extension.getCommandLineAcceptanceConditionsProvided());
-                  task.getReviewRoot()
-                      .set(project.getLayout().getBuildDirectory().dir("topplecat/reports/review"));
+                  task.getReviewSourcesRequested()
+                      .set(
+                          compileContracts.flatMap(
+                              ToppleCatCompileContractsTask::getReviewSources));
+                  task.getCheckedReviewFile()
+                      .set(
+                          project
+                              .getLayout()
+                              .getBuildDirectory()
+                              .file("topplecat/checked-review.json"));
                   task.getDefinitionFile()
                       .set(
                           project
@@ -249,12 +251,6 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                               .getLayout()
                               .getBuildDirectory()
                               .file("topplecat/selected-spec-scope.json"));
-                  task.getSelectedSpecProjectionFile()
-                      .set(
-                          project
-                              .getLayout()
-                              .getBuildDirectory()
-                              .file("topplecat/selected-spec-projection.json"));
                   task.getOutputs().upToDateWhen(ignored -> false);
                   task.getOutputs()
                       .doNotCacheIf(
@@ -271,56 +267,16 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                 task -> {
                   task.setGroup("verification");
                   task.setDescription(
-                      "Writes the reviewer-only Spec Review without executing verification.");
+                      "Writes one reviewer-only HTML spec per Java acceptance test class.");
                   task.dependsOn(check);
-                  task.getProjectRoot().set(project.getLayout().getProjectDirectory());
-                  task.getPublicTestSourceRoot()
-                      .set(project.getLayout().getProjectDirectory().dir("src/test/java"));
                   task.getReviewRoot()
                       .set(project.getLayout().getBuildDirectory().dir("topplecat/reports/review"));
                   task.getDefinitionFile()
-                      .set(
-                          project
-                              .getLayout()
-                              .getBuildDirectory()
-                              .file("topplecat/contract-definition.json"));
-                  task.getSelectedSpecScopeFile()
-                      .set(
-                          project
-                              .getLayout()
-                              .getBuildDirectory()
-                              .file("topplecat/selected-spec-scope.json"));
-                  task.getSelectedSpecProjectionFile()
-                      .set(
-                          project
-                              .getLayout()
-                              .getBuildDirectory()
-                              .file("topplecat/selected-spec-projection.json"));
-                  task.getReportLanguage().set(extension.getCommandLineReportLanguage());
-                  configureScopeTask(task, extension);
+                      .set(check.flatMap(ToppleCatCheckTask::getDefinitionFile));
+                  task.getCheckedReviewFile()
+                      .set(check.flatMap(ToppleCatCheckTask::getCheckedReviewFile));
+                  task.getReportLanguage().convention(ReportLanguage.EN.tag());
                 });
-    project
-        .getGradle()
-        .getTaskGraph()
-        .whenReady(
-            graph -> {
-              if (graph.getAllTasks().contains(review.get())
-                  && (!extension.getCommandLineSpecProvided().getOrElse(false)
-                      || extension.getCommandLineSpecPaths().getOrElse(List.of()).isEmpty())) {
-                clearReviewerReview(
-                    project
-                        .getLayout()
-                        .getBuildDirectory()
-                        .dir("topplecat/reports/review")
-                        .get()
-                        .getAsFile()
-                        .toPath());
-                throw new GradleException(
-                    "[TC-SPEC-SELECTION-REQUIRED] toppleCatReview requires at least one --spec"
-                        + " canonical repository-relative Markdown path. The dependent Check did"
-                        + " not start.");
-              }
-            });
     TaskProvider<ToppleCatSealTask> hide =
         project
             .getTasks()
@@ -694,29 +650,44 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                   task.setDescription(
                       "Runs the configured independent verification gates, then re-hides reviewer"
                           + " source.");
-                  configureScopeTask(task, extension);
                   task.dependsOn(acquireCustody, contractIntegrity, verificationTest);
                   task.finalizedBy(report);
                 });
-    project.afterEvaluate(
-        ignored ->
-            configureVerificationGates(
-                project,
-                extension,
-                restore,
-                reviewerDefinition,
-                verificationTest,
-                hiddenTest,
-                propertyTest,
-                mutationGate,
-                report,
-                rehide,
-                verify,
-                hide,
-                updateEscrow,
-                contractIntegrity,
-                contractIntegrityResult,
-                compileContracts));
+    project
+        .getGradle()
+        .getTaskGraph()
+        .whenReady(graph -> {
+          boolean reviewing = graph.hasTask(review.get());
+          if (reviewing) {
+            clearReviewerReview(review.get().getReviewRoot().get().getAsFile().toPath());
+            compileContracts.get().getReviewSources().set(true);
+            rejectRetiredSpec(review.get(), "Use --test-class or omit selection.");
+          }
+          if (graph.hasTask(verify.get())) {
+            rejectRetiredSpec(verify.get(), "Use --test-class, --ac, or omit selection.");
+          }
+          if (graph.hasTask(check.get())) {
+            rejectRetiredSpec(check.get(), "Run toppleCatCheck without a selector.");
+          }
+        });
+    project.afterEvaluate(ignored ->
+        configureVerificationGates(
+            project,
+            extension,
+            restore,
+            reviewerDefinition,
+            verificationTest,
+            hiddenTest,
+            propertyTest,
+            mutationGate,
+            report,
+            rehide,
+            verify,
+            hide,
+            updateEscrow,
+            contractIntegrity,
+            contractIntegrityResult,
+            compileContracts));
   }
 
   private static void configureCaseProperties(
@@ -753,19 +724,19 @@ public final class ToppleCatPlugin implements Plugin<Project> {
             .toPath()
             .resolve("topplecat/selected-spec-scope.json")
             .toAbsolutePath();
-    task.doFirst(
-        ignored -> {
-          boolean noSpecSelection = !extension.getCommandLineSpecProvided().getOrElse(false);
-          boolean noAcSelection =
-              !extension.getCommandLineAcceptanceConditionsProvided().getOrElse(false);
-          boolean allSelected =
-              (noSpecSelection && noAcSelection)
-                  || (allowAllHiddenTests && extension.getAllHiddenRequested().getOrElse(false));
-          task.systemProperty(
-              ToppleJunit.SELECTED_SCOPE_FILE_PROPERTY, allSelected ? "" : scope.toString());
-          task.systemProperty(
-              ToppleJunit.FILTER_ACCEPTANCE_TESTS_PROPERTY, Boolean.toString(!allSelected));
-        });
+    task.doFirst(ignored -> {
+      boolean noClassSelection =
+          extension.getCommandLineVerifyClasses().getOrElse(List.of()).isEmpty();
+      boolean noAcSelection =
+          !extension.getCommandLineAcceptanceConditionsProvided().getOrElse(false);
+      boolean allSelected =
+          (noClassSelection && noAcSelection)
+              || (allowAllHiddenTests && extension.getAllHiddenRequested().getOrElse(false));
+      task.systemProperty(
+          ToppleJunit.SELECTED_SCOPE_FILE_PROPERTY, allSelected ? "" : scope.toString());
+      task.systemProperty(
+          ToppleJunit.FILTER_ACCEPTANCE_TESTS_PROPERTY, Boolean.toString(!allSelected));
+    });
   }
 
   private static void configureVerificationArtifacts(
@@ -833,29 +804,27 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     // Verification must always make fresh managed evidence, regardless of a developer's diagnostic
     // replay JVM flag.
     task.systemProperty("topplecat.property.replay", "");
-    task.doFirst(
-        ignored -> {
-          try {
-            Files.deleteIfExists(events);
+    task.doFirst(ignored -> {
+      try {
+        Files.deleteIfExists(events);
+        task.systemProperty(
+            "topplecat.property.runId",
+            Files.readString(runDirectory.file("run-id").getAsFile().toPath()).trim());
+        ContractDefinition checked = ContractDefinitionJson.read(Files.readString(definition));
+        task.systemProperty(
+            "topplecat.property.executionContext", Hashing.sha256(Files.readAllBytes(definition)));
+        for (var contract : checked.acceptanceConditions()) {
+          for (var property : contract.properties()) {
             task.systemProperty(
-                "topplecat.property.runId",
-                Files.readString(runDirectory.file("run-id").getAsFile().toPath()).trim());
-            ContractDefinition checked = ContractDefinitionJson.read(Files.readString(definition));
-            task.systemProperty(
-                "topplecat.property.executionContext",
-                Hashing.sha256(Files.readAllBytes(definition)));
-            for (var contract : checked.acceptanceConditions()) {
-              for (var property : contract.properties()) {
-                task.systemProperty(
-                    "topplecat.property.sourceDigest." + property.methodIdentity(),
-                    property.sourceDigest());
-              }
-            }
-          } catch (IOException exception) {
-            throw new GradleException(
-                "Cannot prepare ToppleCat Property event evidence in " + runDirectory, exception);
+                "topplecat.property.sourceDigest." + property.methodIdentity(),
+                property.sourceDigest());
           }
-        });
+        }
+      } catch (IOException exception) {
+        throw new GradleException(
+            "Cannot prepare ToppleCat Property event evidence in " + runDirectory, exception);
+      }
+    });
   }
 
   private static void configureVerificationGates(
@@ -881,63 +850,58 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     project
         .getTasks()
         .withType(Test.class)
-        .configureEach(
-            task -> {
-              if (task.getName().equals("test")) {
-                task.systemProperty(
-                    ToppleJunit.EXPECTED_CONSUMPTION_ENFORCEMENT_PROPERTY,
-                    Boolean.toString(configuration.expectedConsumptionEnabled()));
-              }
-            });
-    verificationTest.configure(
-        task -> {
-          configureCaseProperties(
-              task, extension, "PUBLIC_ONLY", configuration.expectedConsumptionEnabled());
-        });
-    hiddenTest.configure(
-        task -> {
-          task.dependsOn(contractIntegrity);
-          task.onlyIf(ignored -> ToppleCatContractIntegrityTask.passed(contractIntegrityResult));
-          task.systemProperty(
-              ToppleJunit.EXPECTED_CONSUMPTION_ENFORCEMENT_PROPERTY,
-              Boolean.toString(configuration.expectedConsumptionEnabled()));
-          if (configuration.hiddenTestsEnabled()) {
-            task.dependsOn(reviewerDefinition);
+        .configureEach(task -> {
+          if (task.getName().equals("test")) {
             task.systemProperty(
-                ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY,
-                reviewerDefinition
-                    .get()
-                    .getReviewerDefinitionFile()
-                    .get()
-                    .getAsFile()
-                    .getAbsolutePath());
+                ToppleJunit.EXPECTED_CONSUMPTION_ENFORCEMENT_PROPERTY,
+                Boolean.toString(configuration.expectedConsumptionEnabled()));
           }
         });
-    propertyTest.configure(
-        task -> {
-          task.setEnabled(configuration.propertyBasedTestingEnabled());
-        });
-    report.configure(
-        task -> {
-          task.getHiddenTestsEnabled().set(configuration.hiddenTestsEnabled());
-          task.getHiddenTestsDisabledReason().set(configuration.hiddenTestsDisabledReason());
-          task.getMutationEnabled().set(configuration.mutationEnabled());
-          task.getMutationDisabledReason().set(configuration.mutationDisabledReason());
-          task.getExpectedConsumptionEnabled().set(configuration.expectedConsumptionEnabled());
-          task.getExpectedConsumptionDisabledReason()
-              .set(configuration.expectedConsumptionDisabledReason());
-          task.getPropertyEnabled().set(configuration.propertyBasedTestingEnabled());
-          task.getPropertyDisabledReason().set(configuration.propertyDisabledReason());
-          boolean reviewerDefinitionRequired = configuration.hiddenTestsEnabled();
-          task.getReviewerDefinitionRequired().set(reviewerDefinitionRequired);
-          if (reviewerDefinitionRequired) {
-            task.getReviewerDefinitionFile()
-                .set(
-                    reviewerDefinition.flatMap(
-                        ToppleCatReviewerDefinitionTask::getReviewerDefinitionFile));
-            task.mustRunAfter(reviewerDefinition);
-          }
-        });
+    verificationTest.configure(task -> {
+      configureCaseProperties(
+          task, extension, "PUBLIC_ONLY", configuration.expectedConsumptionEnabled());
+    });
+    hiddenTest.configure(task -> {
+      task.dependsOn(contractIntegrity);
+      task.onlyIf(ignored -> ToppleCatContractIntegrityTask.passed(contractIntegrityResult));
+      task.systemProperty(
+          ToppleJunit.EXPECTED_CONSUMPTION_ENFORCEMENT_PROPERTY,
+          Boolean.toString(configuration.expectedConsumptionEnabled()));
+      if (configuration.hiddenTestsEnabled()) {
+        task.dependsOn(reviewerDefinition);
+        task.systemProperty(
+            ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY,
+            reviewerDefinition
+                .get()
+                .getReviewerDefinitionFile()
+                .get()
+                .getAsFile()
+                .getAbsolutePath());
+      }
+    });
+    propertyTest.configure(task -> {
+      task.setEnabled(configuration.propertyBasedTestingEnabled());
+    });
+    report.configure(task -> {
+      task.getHiddenTestsEnabled().set(configuration.hiddenTestsEnabled());
+      task.getHiddenTestsDisabledReason().set(configuration.hiddenTestsDisabledReason());
+      task.getMutationEnabled().set(configuration.mutationEnabled());
+      task.getMutationDisabledReason().set(configuration.mutationDisabledReason());
+      task.getExpectedConsumptionEnabled().set(configuration.expectedConsumptionEnabled());
+      task.getExpectedConsumptionDisabledReason()
+          .set(configuration.expectedConsumptionDisabledReason());
+      task.getPropertyEnabled().set(configuration.propertyBasedTestingEnabled());
+      task.getPropertyDisabledReason().set(configuration.propertyDisabledReason());
+      boolean reviewerDefinitionRequired = configuration.hiddenTestsEnabled();
+      task.getReviewerDefinitionRequired().set(reviewerDefinitionRequired);
+      if (reviewerDefinitionRequired) {
+        task.getReviewerDefinitionFile()
+            .set(
+                reviewerDefinition.flatMap(
+                    ToppleCatReviewerDefinitionTask::getReviewerDefinitionFile));
+        task.mustRunAfter(reviewerDefinition);
+      }
+    });
     if (configuration.hiddenTestsEnabled()) {
       verify.configure(task -> task.dependsOn(hiddenTest));
     }
@@ -1006,9 +970,11 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     task.getApprovalMutationEnabled().convention(true);
   }
 
-  private static void configureScopeTask(ToppleCatScopedTask task, ToppleCatExtension extension) {
-    task.getSelectedSpecPaths().set(extension.getCommandLineSpecPaths());
-    task.getSpecOptionProvided().set(extension.getCommandLineSpecProvided());
+  private static void rejectRetiredSpec(ToppleCatScopedTask task, String migration) {
+    if (task.isRetiredSpecRequested()) {
+      throw new GradleException(
+          task.getName() + " no longer accepts Markdown --spec. " + migration);
+    }
   }
 
   private static void configureApprovalPolicy(

@@ -14,7 +14,6 @@ import io.github.samzhu.topplecat.core.ExpectedActualComparison;
 import io.github.samzhu.topplecat.core.ExpectedActualDifference;
 import io.github.samzhu.topplecat.core.NarrativeStep;
 import io.github.samzhu.topplecat.core.NarrativeStepStatus;
-import io.github.samzhu.topplecat.core.SelectedSpecDocument;
 import io.github.samzhu.topplecat.core.SelectedSpecScope;
 import io.github.samzhu.topplecat.core.ToppleCaseData;
 import io.github.samzhu.topplecat.pitest.PitMutationAssessment;
@@ -22,7 +21,6 @@ import io.github.samzhu.topplecat.pitest.PitMutationAttribution;
 import io.github.samzhu.topplecat.pitest.PitMutationEvidence;
 import io.github.samzhu.topplecat.pitest.PitOutcomeCount;
 import io.github.samzhu.topplecat.pitest.ToppleCatManagedMutationProfile;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -47,7 +45,119 @@ class ReportBundleDomTest {
   @TempDir Path tempDir;
 
   @Test
-  void specReviewRendersCompleteDocumentSemanticSyntaxAndNoExecutionConclusion() throws Exception {
+  void javaSpecReviewLinksIndependentClassPagesAndPreservesJavadocAsContext() throws Exception {
+    String source = "void checksStatus() { c.verify(\"status\", 401); }";
+    ReviewView checked =
+        new ReviewView(
+            ReviewView.SCHEMA_VERSION,
+            NOW,
+            List.of(
+                new ReviewAcceptanceCondition(
+                    "AC-ACCOUNT",
+                    "Reject anonymous calls",
+                    List.of(),
+                    new ReviewMethod(List.of(), source))));
+    JavaClassReview account =
+        new JavaClassReview(
+            "example.auth.AccountAcceptanceTest",
+            "Account access",
+            """
+            <p>Feature range for {@code GET /api/me}.</p>
+            <h3>Requests</h3><table><tr><th>Header</th><td>Accept</td></tr></table>
+            <ul><li>Anonymous callers</li></ul>
+            <a href="https://example.test/reference?x=1&amp;y=2">Reference</a>
+            <img src="https://example.test/reference.png" alt="Reference diagram">
+            """,
+            checked,
+            Map.of(
+                "AC-ACCOUNT",
+                "<p>Reference response</p><pre>{@code {\"detail\": \"Example\"}}</pre>"),
+            Map.of(
+                "AC-ACCOUNT",
+                Map.of(
+                    "example.Stage#checksStatus()V", source, "example.Stage#checksFields()V", "")));
+    JavaClassReview orders =
+        new JavaClassReview(
+            "example.orders.AccountAcceptanceTest",
+            "",
+            "",
+            new ReviewView(
+                ReviewView.SCHEMA_VERSION,
+                NOW,
+                List.of(
+                    new ReviewAcceptanceCondition(
+                        "AC-ORDER", "Creates an order", List.of(), null))),
+            Map.of(),
+            Map.of());
+    Path bundle = tempDir.resolve("java-review");
+    HtmlBundleWriter.reviewClasses(bundle, List.of(orders, account), ReportLanguage.EN);
+    Path ordersPage;
+    try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
+      client.getOptions().setThrowExceptionOnScriptError(true);
+      HtmlPage index = client.getPage(bundle.resolve("index.html").toUri().toURL());
+      client.waitForBackgroundJavaScript(100);
+      assertEquals(2, index.querySelectorAll(".review-class-list a").size());
+      assertEquals(
+          "Account access",
+          index.querySelector(".review-class-list li:first-child a").getTextContent());
+      assertEquals(
+          "AccountAcceptanceTest",
+          index.querySelector(".review-class-list li:last-child a").getTextContent());
+      assertFalse(index.asNormalizedText().contains("AC-ACCOUNT"));
+      String first =
+          ((HtmlElement) index.querySelector(".review-class-list li:first-child a"))
+              .getAttribute("href");
+      String second =
+          ((HtmlElement) index.querySelector(".review-class-list li:last-child a"))
+              .getAttribute("href");
+      assertFalse(first.equals(second));
+      ordersPage = bundle.resolve(second);
+      HtmlPage page =
+          ((HtmlElement) index.querySelector(".review-class-list li:first-child a")).click();
+      client.waitForBackgroundJavaScript(100);
+      assertEquals("Account access", page.getTitleText());
+      assertTrue(page.asNormalizedText().contains("example.auth.AccountAcceptanceTest"));
+      assertTrue(page.asNormalizedText().contains("Specification prepared, not executed"));
+      assertNotNull(page.querySelector("#summary .javadoc h3"));
+      assertNotNull(page.querySelector("#summary .javadoc ul li"));
+      assertEquals("Header", page.querySelector("#summary .javadoc th").getTextContent());
+      assertEquals("GET /api/me", page.querySelector("#summary .javadoc code").getTextContent());
+      assertEquals(
+          "https://example.test/reference?x=1&y=2",
+          ((HtmlElement) page.querySelector("#summary .javadoc a")).getAttribute("href"));
+      assertNull(page.querySelector(".javadoc img"));
+      assertTrue(page.querySelector("#summary .javadoc").getTextContent().contains("<img src="));
+      assertEquals(
+          "Scenario context and reference examples",
+          page.querySelector("#review-AC-ACCOUNT .javadoc-context h4").getTextContent());
+      assertEquals(
+          "{\"detail\": \"Example\"}",
+          page.querySelector("#review-AC-ACCOUNT .javadoc pre code").getTextContent());
+      assertTrue(
+          page.querySelectorAll(".review-step-source").stream()
+              .anyMatch(node -> node.getTextContent().contains(source)));
+      assertTrue(
+          page.querySelectorAll(".review-step-source").stream()
+              .anyMatch(node -> node.getTextContent().contains("Step source is unavailable.")));
+      assertFalse(page.asNormalizedText().contains("AC-ORDER"));
+      assertFalse(page.asNormalizedText().contains("Selected SDD"));
+      assertEquals(
+          "../../index.html",
+          ((HtmlElement) page.querySelector("#outline > a")).getAttribute("href"));
+    }
+    assertTrue(Files.isRegularFile(ordersPage));
+    HtmlBundleWriter.reviewClasses(bundle, List.of(account), ReportLanguage.ZH_TW);
+    assertFalse(Files.exists(ordersPage));
+    try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
+      client.getOptions().setThrowExceptionOnScriptError(true);
+      HtmlPage index = client.getPage(bundle.resolve("index.html").toUri().toURL());
+      assertEquals("規格審閱索引", index.getTitleText());
+      assertEquals(1, index.querySelectorAll(".review-class-list a").size());
+    }
+  }
+
+  @Test
+  void javaSpecReviewPreservesReviewerCasesEscapedSourceAndReportLanguage() throws Exception {
     String javaSource =
         """
         @DisplayName("套用 SAVE100 折抵訂單小計 <script> & \\"quoted\\"")
@@ -58,74 +168,14 @@ class ReportBundleDomTest {
           String receipt() { return "total\\\\value"; }
         }
         """;
-    ReviewDocument document =
-        new ReviewDocument(
-            "specs/checkout.md",
-            "a".repeat(64),
-            List.of(
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.HEADING, 1, "Checkout context", List.of()),
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.PARAGRAPH,
-                    0,
-                    "[AC-CHECKOUT](https://example.test/spec?x=1&amp;y=2 \"Terms &amp; limits\")"
-                        + " AC-CHECKOUT `AC-CHECKOUT`",
-                    List.of()),
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.ACCEPTANCE_MARKER,
-                    0,
-                    "",
-                    List.of(),
-                    "",
-                    "",
-                    "",
-                    List.of(),
-                    List.of(),
-                    "AC-CHECKOUT"),
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.TASK_LIST,
-                    0,
-                    "",
-                    List.of("[x] choose a coupon", "[ ] calculate the total"),
-                    "",
-                    "",
-                    "",
-                    List.of(),
-                    List.of(),
-                    ""),
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.CODE_FENCE,
-                    0,
-                    javaSource,
-                    List.of(),
-                    "java",
-                    "",
-                    "",
-                    List.of(),
-                    List.of(),
-                    ""),
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.MERMAID,
-                    0,
-                    "flowchart TD\nA[Cart] --> B[Receipt]",
-                    List.of(),
-                    "mermaid",
-                    "",
-                    "",
-                    List.of(),
-                    List.of(),
-                    "")),
-            List.of());
     ReviewView view =
         new ReviewView(
             ReviewView.SCHEMA_VERSION,
             NOW,
-            List.of(document),
             List.of(
                 new ReviewAcceptanceCondition(
                     "AC-CHECKOUT",
                     "套用 SAVE100 折抵訂單小計",
-                    new ReviewAcLocation("specs/checkout.md", 1),
                     List.of(
                         new ReviewCase(
                             CaseVisibility.HIDDEN,
@@ -145,196 +195,47 @@ class ReportBundleDomTest {
                     "expected.receipt",
                     1,
                     1)));
+    JavaClassReview review =
+        new JavaClassReview("example.CheckoutTest", "結帳驗收", "", view, Map.of(), Map.of());
     Path bundle = tempDir.resolve("review");
-    HtmlBundleWriter.review(bundle, view);
-
-    Path explicitEnglishBundle = tempDir.resolve("review-en");
-    HtmlBundleWriter.review(explicitEnglishBundle, view, ReportLanguage.EN);
-    assertEquals(
-        Files.readString(bundle.resolve("index.html")),
-        Files.readString(explicitEnglishBundle.resolve("index.html")));
+    Path traditionalChineseBundle = tempDir.resolve("review-zh-TW");
+    HtmlBundleWriter.reviewClasses(bundle, List.of(review), ReportLanguage.EN);
+    HtmlBundleWriter.reviewClasses(traditionalChineseBundle, List.of(review), ReportLanguage.ZH_TW);
 
     try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
       client.getOptions().setThrowExceptionOnScriptError(true);
-      HtmlPage page = client.getPage(bundle.resolve("index.html").toUri().toURL());
-      client.waitForBackgroundJavaScript(250);
-
-      assertEquals("Spec Review", page.getTitleText());
+      HtmlPage index = client.getPage(bundle.resolve("index.html").toUri().toURL());
+      String path =
+          ((HtmlElement) index.querySelector(".review-class-list a")).getAttribute("href");
+      HtmlPage page = ((HtmlElement) index.querySelector(".review-class-list a")).click();
+      client.waitForBackgroundJavaScript(100);
+      assertEquals("結帳驗收", page.getTitleText());
       assertTrue(page.asNormalizedText().contains("Specification prepared, not executed"));
-      assertTrue(page.asNormalizedText().contains("choose a coupon"));
-      assertTrue(page.querySelectorAll(".mermaid-diagram svg").getLength() == 1);
+      assertTrue(page.asNormalizedText().contains("Reviewer case"));
+      assertTrue(page.asNormalizedText().contains("reviewer-case"));
+      assertTrue(page.asNormalizedText().contains("Contract Quality Advisories"));
       assertNotNull(page.querySelector("a.skip-link"));
       assertNotNull(page.querySelector(".bdd-keyword"));
-      assertEquals(
-          javaSource, ((HtmlElement) page.querySelectorAll("pre code").item(0)).getTextContent());
-      assertEquals(
-          javaSource, ((HtmlElement) page.querySelectorAll("pre code").item(1)).getTextContent());
+      assertEquals(javaSource, page.querySelector("pre code").getTextContent());
       assertNotNull(page.querySelector(".tok-annotation"));
       assertNotNull(page.querySelector(".tok-escape"));
-      assertFalse(page.asNormalizedText().contains("class=\"tok-annotation\">"));
-      assertFalse(page.asXml().contains("<span <span="));
       assertFalse(page.asXml().contains("<script>"));
       assertFalse(page.asNormalizedText().contains("Delivery accepted"));
-      assertFalse(page.asNormalizedText().contains("Delivery rejected"));
-      assertTrue(page.asNormalizedText().contains("ToppleCat projection"));
-      assertNull(page.querySelector("#executable-material"));
-      assertFalse(page.asXml().contains("topplecat:acceptance"));
       assertEquals(1, page.querySelectorAll("#review-AC-CHECKOUT").getLength());
-      assertEquals(3, page.querySelectorAll("a[href=\"#review-AC-CHECKOUT\"]").getLength());
+
+      Path englishData = bundle.resolve(path).resolveSibling("data.json");
+      Path chinesePage = traditionalChineseBundle.resolve(path);
       assertEquals(
-          1,
-          page.querySelectorAll("a[href=\"https://example.test/spec?x=1&amp;y=2\"]").getLength());
+          Files.readString(englishData), Files.readString(chinesePage.resolveSibling("data.json")));
+      HtmlPage traditionalChinese = client.getPage(chinesePage.toUri().toURL());
+      client.waitForBackgroundJavaScript(100);
       assertEquals(
-          0,
-          page.querySelectorAll(
-                  "a[href=\"https://example.test/spec?x=1&amp;y=2\"]"
-                      + " a[href=\"#review-AC-CHECKOUT\"]")
-              .getLength());
-      assertEquals(
-          "Terms &amp; limits",
-          ((HtmlElement) page.querySelector("a[href=\"https://example.test/spec?x=1&amp;y=2\"]"))
-              .getAttribute("title"));
-      assertEquals(0, page.querySelectorAll("code a[href=\"#review-AC-CHECKOUT\"]").getLength());
-      assertTrue(page.asXml().contains("<code>AC-CHECKOUT</code>"));
+          "zh-TW", ((HtmlElement) traditionalChinese.querySelector("html")).getAttribute("lang"));
+      assertTrue(traditionalChinese.asNormalizedText().contains("規格已備妥，尚未執行"));
+      assertTrue(traditionalChinese.asNormalizedText().contains("跳至報告內容"));
+      assertTrue(traditionalChinese.asNormalizedText().contains("套用 SAVE100 折抵訂單小計"));
+      assertTrue(traditionalChinese.asNormalizedText().contains("準備可結帳的購物車"));
     }
-
-    Path traditionalChineseBundle = tempDir.resolve("review-zh-TW");
-    HtmlBundleWriter.review(traditionalChineseBundle, view, ReportLanguage.ZH_TW);
-    assertEquals(
-        Files.readString(bundle.resolve("data.json")),
-        Files.readString(traditionalChineseBundle.resolve("data.json")));
-
-    try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
-      client.getOptions().setThrowExceptionOnScriptError(true);
-      HtmlPage page =
-          client.getPage(traditionalChineseBundle.resolve("index.html").toUri().toURL());
-      client.waitForBackgroundJavaScript(250);
-
-      assertEquals("zh-TW", ((HtmlElement) page.querySelector("html")).getAttribute("lang"));
-      assertEquals("規格審閱", page.getTitleText());
-      assertTrue(page.asNormalizedText().contains("規格已備妥，尚未執行"));
-      assertTrue(page.asNormalizedText().contains("跳至報告內容"));
-      assertTrue(page.asNormalizedText().contains("套用 SAVE100 折抵訂單小計"));
-      assertTrue(page.asNormalizedText().contains("準備可結帳的購物車"));
-      assertFalse(page.asNormalizedText().contains("Specification prepared — not executed"));
-    }
-  }
-
-  @Test
-  void specReviewPreservesCommonMarkContainerSemanticsInSafeRecursiveProjection() throws Exception {
-    SpecMarkdownBlock nestedOrdered =
-        container(
-            SpecMarkdownBlock.Kind.ORDERED_LIST,
-            List.of(listItem("", List.of(paragraph("nested ordered item")))));
-    SpecMarkdownBlock outerList =
-        container(
-            SpecMarkdownBlock.Kind.LIST,
-            List.of(
-                listItem(
-                    "",
-                    List.of(
-                        paragraph("outer item"),
-                        nestedOrdered,
-                        paragraph("second paragraph in one item")))));
-    SpecMarkdownBlock taskList =
-        container(
-            SpecMarkdownBlock.Kind.TASK_LIST,
-            List.of(listItem("[x]", List.of(paragraph("completed task")))));
-    SpecMarkdownBlock quote =
-        container(
-            SpecMarkdownBlock.Kind.BLOCK_QUOTE,
-            List.of(
-                paragraph("quoted context"),
-                outerList,
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.TABLE,
-                    0,
-                    "",
-                    List.of(),
-                    "",
-                    "",
-                    "",
-                    List.of("Amount", "Result"),
-                    List.of(List.of("500", "accepted")),
-                    "",
-                    List.of())));
-    ReviewDocument document =
-        new ReviewDocument(
-            "specs/containers.md",
-            "b".repeat(64),
-            List.of(
-                quote,
-                taskList,
-                new SpecMarkdownBlock(
-                    SpecMarkdownBlock.Kind.FALLBACK,
-                    0,
-                    "<script>window.injected = true</script>",
-                    List.of(),
-                    "html",
-                    "",
-                    "",
-                    List.of(),
-                    List.of(),
-                    "",
-                    List.of())),
-            List.of());
-    ReviewView view =
-        new ReviewView(
-            ReviewView.SCHEMA_VERSION, NOW, List.of(document), List.of(), null, List.of());
-    Path bundle = tempDir.resolve("containers");
-    HtmlBundleWriter.review(bundle, view);
-
-    try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
-      client.getOptions().setThrowExceptionOnScriptError(true);
-      HtmlPage page = client.getPage(bundle.resolve("index.html").toUri().toURL());
-      client.waitForBackgroundJavaScript(250);
-      assertEquals(1, page.querySelectorAll("blockquote").getLength());
-      assertTrue(page.asNormalizedText().contains("quoted context"));
-      assertFalse(page.asNormalizedText().contains("> quoted context"));
-      assertEquals(1, page.querySelectorAll("blockquote ul").getLength());
-      assertEquals(2, page.querySelectorAll("ul").getLength());
-      assertEquals(1, page.querySelectorAll("blockquote ol").getLength());
-      assertTrue(page.asNormalizedText().contains("second paragraph in one item"));
-      assertTrue(page.asNormalizedText().contains("nested ordered item"));
-      assertEquals(1, page.querySelectorAll("input[type=checkbox][checked]").getLength());
-      assertEquals(1, page.querySelectorAll("table").getLength());
-      assertTrue(page.asNormalizedText().contains("500"));
-      assertFalse(page.asXml().contains("<script>window.injected"));
-      assertTrue(page.asNormalizedText().contains("window.injected"));
-    }
-  }
-
-  @Test
-  void reviewAssetDigestMismatchStopsBundleAndUnchangedAssetIsCopied() throws Exception {
-    Path source = tempDir.resolve("receipt.png");
-    byte[] original = "checked asset".getBytes(StandardCharsets.UTF_8);
-    Files.write(source, original);
-    String digest = io.github.samzhu.topplecat.core.Hashing.sha256(original);
-    ReviewDocument document =
-        new ReviewDocument(
-            "specs/checkout.md",
-            "a".repeat(64),
-            List.of(),
-            List.of(
-                new ReviewDocumentAsset(
-                    "receipt.png", "assets/spec/" + digest + ".png", "image/png")));
-    ReviewView view =
-        new ReviewView(
-            ReviewView.SCHEMA_VERSION, NOW, List.of(document), List.of(), null, List.of());
-    Path unchanged = tempDir.resolve("asset-ok");
-    HtmlBundleWriter.review(unchanged, view, tempDir);
-    assertEquals(
-        "checked asset", Files.readString(unchanged.resolve("assets/spec/" + digest + ".png")));
-
-    Files.writeString(source, "new asset", StandardCharsets.UTF_8);
-    Path changed = tempDir.resolve("asset-changed");
-    Files.createDirectories(changed.resolve("assets/spec"));
-    Files.writeString(changed.resolve("stale.txt"), "must be cleared");
-    var failure =
-        org.junit.jupiter.api.Assertions.assertThrows(
-            IllegalStateException.class, () -> HtmlBundleWriter.review(changed, view, tempDir));
-    assertTrue(failure.getMessage().contains("asset changed after Check"));
-    assertFalse(Files.exists(changed));
   }
 
   @Test
@@ -526,6 +427,34 @@ class ReportBundleDomTest {
           ((HtmlElement) page.querySelector("#summary"))
               .getTextContent()
               .contains("This PASS covers only the selected ACs"));
+    }
+  }
+
+  @Test
+  void classScopedVerificationNamesTheClassAndItsAcceptanceConditions() throws Exception {
+    DeliveryScope scope =
+        DeliveryScope.from(
+            SelectedSpecScope.forTestClass(
+                "example.CheckoutAcceptanceTest", List.of("AC-CHECKOUT")),
+            "SELECTED_ACCEPTANCE_CONDITIONS",
+            "SELECTED_ACCEPTANCE_CONDITIONS",
+            "SELECTED_ACCEPTANCE_CONDITIONS",
+            0,
+            0);
+    Path bundle = tempDir.resolve("class-verification");
+    HtmlBundleWriter.verification(bundle, verificationPassView(scope));
+    assertEquals(
+        "example.CheckoutAcceptanceTest",
+        ReportJson.readVerification(Files.readString(bundle.resolve("data.json")))
+            .deliveryScope()
+            .testClass());
+    try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
+      client.getOptions().setThrowExceptionOnScriptError(true);
+      HtmlPage page = client.getPage(bundle.resolve("index.html").toUri().toURL());
+      assertTrue(
+          page.querySelector("#summary")
+              .getTextContent()
+              .contains("Java acceptance class example.CheckoutAcceptanceTest: AC-CHECKOUT."));
     }
   }
 
@@ -1145,10 +1074,8 @@ class ReportBundleDomTest {
                     false,
                     false)),
             DeliveryScope.from(
-                SelectedSpecScope.create(
-                    List.of(
-                        new SelectedSpecDocument("specs/cart-pricing/spec.md", "a".repeat(64)),
-                        new SelectedSpecDocument("specs/checkout/spec.md", "b".repeat(64))),
+                SelectedSpecScope.forTestClass(
+                    "example.CheckoutAcceptanceTest",
                     List.of(
                         "AC-CONTROL-ONE",
                         "AC-CONTROL-TWO",
@@ -1465,25 +1392,6 @@ class ReportBundleDomTest {
                 List.of(),
                 hiddenFails ? "The reviewer example found a problem." : null));
     return new VerificationAcceptanceCondition(acId, title, CaseResultStatus.PASS, cases);
-  }
-
-  private static SpecMarkdownBlock paragraph(String text) {
-    return container(SpecMarkdownBlock.Kind.PARAGRAPH, text, List.of());
-  }
-
-  private static SpecMarkdownBlock listItem(String marker, List<SpecMarkdownBlock> children) {
-    return container(SpecMarkdownBlock.Kind.LIST_ITEM, marker, children);
-  }
-
-  private static SpecMarkdownBlock container(
-      SpecMarkdownBlock.Kind kind, List<SpecMarkdownBlock> children) {
-    return container(kind, "", children);
-  }
-
-  private static SpecMarkdownBlock container(
-      SpecMarkdownBlock.Kind kind, String text, List<SpecMarkdownBlock> children) {
-    return new SpecMarkdownBlock(
-        kind, 0, text, List.of(), "", "", "", List.of(), List.of(), "", children);
   }
 
   private static void assertOrder(String text, String... fragments) {

@@ -4,11 +4,15 @@ import io.github.samzhu.topplecat.core.Hashing;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Writes self-contained offline report bundles from resource-owned HTML, CSS, and JavaScript. */
 public final class HtmlBundleWriter {
@@ -19,33 +23,6 @@ public final class HtmlBundleWriter {
 
   private HtmlBundleWriter() {}
 
-  public static void review(Path output, ReviewView view) {
-    review(output, view, ReportLanguage.EN);
-  }
-
-  /** Writes a Spec Review in the selected Reviewer presentation language. */
-  public static void review(Path output, ReviewView view, ReportLanguage language) {
-    write(output, ReportJson.writeReview(view), language);
-  }
-
-  /** Writes a Spec Review and copies only parser-approved repository-local image assets. */
-  public static void review(Path output, ReviewView view, Path projectRoot) {
-    review(output, view, projectRoot, ReportLanguage.EN);
-  }
-
-  /** Writes a Spec Review in the selected language and copies approved local Spec assets. */
-  public static void review(
-      Path output, ReviewView view, Path projectRoot, ReportLanguage language) {
-    try {
-      List<ApprovedAsset> assets = approvedReviewAssets(view, projectRoot);
-      write(output, ReportJson.writeReview(view), language);
-      copyReviewAssets(output, assets);
-    } catch (RuntimeException exception) {
-      clearGeneratedBundle(output);
-      throw exception;
-    }
-  }
-
   public static void verification(Path output, VerificationView view) {
     verification(output, view, ReportLanguage.EN);
   }
@@ -55,24 +32,83 @@ public final class HtmlBundleWriter {
     write(output, ReportJson.writeVerification(view), language);
   }
 
+  /** Publishes an index and offline reviewer page for each checked Java test class. */
+  public static void reviewClasses(
+      Path output, List<JavaClassReview> classes, ReportLanguage language) {
+    if (classes.isEmpty()) {
+      throw new IllegalArgumentException("Spec Review has no Java acceptance classes.");
+    }
+    Path target = output.toAbsolutePath().normalize();
+    Path staging = null;
+    try {
+      Files.createDirectories(target.getParent());
+      staging = Files.createTempDirectory(target.getParent(), ".topplecat-review-");
+      writeJavaClassReviewBundle(staging, classes, language);
+      deleteGeneratedBundle(target);
+      try {
+        Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE);
+      } catch (AtomicMoveNotSupportedException exception) {
+        Files.move(staging, target);
+      }
+    } catch (IOException exception) {
+      throw new IllegalStateException(
+          "Cannot publish the Java Spec Review bundle " + target, exception);
+    } finally {
+      if (staging != null) clearGeneratedBundle(staging);
+    }
+  }
+
+  private static void writeJavaClassReviewBundle(
+      Path output, List<JavaClassReview> classes, ReportLanguage language) throws IOException {
+    Path assets = Files.createDirectories(output.resolve("assets"));
+    copy("assets/report.css", assets.resolve("report.css"));
+    copy("assets/report.js", assets.resolve("report.js"));
+    List<ReviewIndexEntry> index = new ArrayList<>();
+    Set<String> paths = new HashSet<>();
+    for (JavaClassReview view :
+        classes.stream().sorted(Comparator.comparing(JavaClassReview::className)).toList()) {
+      String directory =
+          "classes/" + Hashing.sha256(view.className().getBytes(StandardCharsets.UTF_8));
+      if (!paths.add(directory)) {
+        throw new IllegalArgumentException("Duplicate Java Spec Review class: " + view.className());
+      }
+      String json = ReportJson.writeJavaClassReview(view);
+      Path page = Files.createDirectories(output.resolve(directory));
+      writePage(page, json, language, "../../assets/");
+      Files.writeString(page.resolve("data.json"), json, StandardCharsets.UTF_8);
+      index.add(new ReviewIndexEntry(view.className(), view.title(), directory + "/index.html"));
+    }
+    writePage(output, ReportJson.writeJavaClassReviewIndex(index), language, "assets/");
+  }
+
+  record ReviewIndexEntry(String className, String title, String path) {}
+
   private static void write(Path output, String json, ReportLanguage language) {
     try {
       Files.createDirectories(output.resolve("assets"));
-      String shell =
-          resource("index.html")
-              .replace(DATA, safeScriptJson(json))
-              .replace(LANGUAGE, language.tag())
-              .replace(PRESENTATION, "{\"language\":\"" + language.tag() + "\"}");
-      Files.writeString(output.resolve("index.html"), shell, StandardCharsets.UTF_8);
+      writePage(output, json, language, null);
       Files.writeString(output.resolve("data.json"), json, StandardCharsets.UTF_8);
       copy("assets/report.css", output.resolve("assets/report.css"));
-      copy("assets/mermaid.js", output.resolve("assets/mermaid.js"));
       copy("assets/report.js", output.resolve("assets/report.js"));
     } catch (IOException exception) {
       throw new IllegalStateException(
           "Cannot write ToppleCat offline HTML bundle " + output + ": " + exception.getMessage(),
           exception);
     }
+  }
+
+  private static void writePage(Path output, String json, ReportLanguage language, String assetPath)
+      throws IOException {
+    String shell = resource("index.html");
+    if (assetPath != null) {
+      shell = shell.replace("\"assets/", "\"" + assetPath);
+    }
+    shell =
+        shell
+            .replace(LANGUAGE, language.tag())
+            .replace(PRESENTATION, "{\"language\":\"" + language.tag() + "\"}")
+            .replace(DATA, safeScriptJson(json));
+    Files.writeString(output.resolve("index.html"), shell, StandardCharsets.UTF_8);
   }
 
   private static String resource(String name) throws IOException {
@@ -93,88 +129,22 @@ public final class HtmlBundleWriter {
     }
   }
 
-  private static List<ApprovedAsset> approvedReviewAssets(ReviewView view, Path projectRoot) {
-    List<ApprovedAsset> approved = new ArrayList<>();
-    Path root = projectRoot.toAbsolutePath().normalize();
-    try {
-      Path realRoot = root.toRealPath();
-      for (ReviewDocument document : view.selectedSpecDocuments()) {
-        for (ReviewDocumentAsset asset : document.assets()) {
-          Path source = root.resolve(asset.sourcePath()).normalize();
-          if (!source.startsWith(root)
-              || !Files.isRegularFile(source)
-              || !source.toRealPath().startsWith(realRoot)
-              || containsSymbolicComponent(root, source)) {
-            throw new IOException("Review document asset escaped its approved bundle boundary.");
-          }
-          byte[] bytes = Files.readAllBytes(source);
-          String expectedDigest =
-              asset
-                  .bundlePath()
-                  .substring("assets/spec/".length(), asset.bundlePath().lastIndexOf('.'));
-          if (!Hashing.sha256(bytes).equals(expectedDigest)) {
-            throw new IOException(
-                "Selected Spec asset changed after Check ("
-                    + asset.sourcePath()
-                    + "). Rerun Check and then Review to refresh the checked projection.");
-          }
-          approved.add(new ApprovedAsset(asset, bytes));
-        }
-      }
-      return List.copyOf(approved);
-    } catch (IOException exception) {
-      throw new IllegalStateException(
-          "Cannot approve safe selected-Spec assets for the ToppleCat review bundle: "
-              + exception.getMessage(),
-          exception);
-    }
-  }
-
-  private static void copyReviewAssets(Path output, List<ApprovedAsset> assets) {
-    try {
-      for (ApprovedAsset approved : assets) {
-        Path target = output.resolve(approved.asset().bundlePath()).normalize();
-        if (!target.startsWith(output.normalize())) {
-          throw new IOException("Review document asset escaped its approved bundle boundary.");
-        }
-        Files.createDirectories(target.getParent());
-        Files.write(target, approved.bytes());
-      }
-    } catch (IOException exception) {
-      throw new IllegalStateException(
-          "Cannot copy safe selected-Spec assets into the ToppleCat review bundle: "
-              + exception.getMessage(),
-          exception);
-    }
-  }
-
-  private static boolean containsSymbolicComponent(Path root, Path candidate) {
-    Path current = root;
-    for (Path component : root.relativize(candidate.toAbsolutePath().normalize())) {
-      current = current.resolve(component);
-      if (Files.isSymbolicLink(current)) return true;
-    }
-    return false;
-  }
-
   private static void clearGeneratedBundle(Path output) {
-    if (!Files.exists(output)) return;
-    try (var paths = Files.walk(output)) {
-      paths
-          .sorted(java.util.Comparator.reverseOrder())
-          .forEach(
-              path -> {
-                try {
-                  Files.deleteIfExists(path);
-                } catch (IOException ignored) {
-                }
-              });
+    try {
+      deleteGeneratedBundle(output);
     } catch (IOException ignored) {
-      // Preserve the original asset-validation failure; stale output is best-effort cleanup.
+      // Preserve the original report write failure when temporary files cannot be removed.
     }
   }
 
-  private record ApprovedAsset(ReviewDocumentAsset asset, byte[] bytes) {}
+  private static void deleteGeneratedBundle(Path output) throws IOException {
+    if (!Files.exists(output, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+    try (var paths = Files.walk(output)) {
+      for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+        Files.deleteIfExists(path);
+      }
+    }
+  }
 
   private static String safeScriptJson(String json) {
     return json.replace("<", "\\u003c")

@@ -23,7 +23,15 @@ copied_label: Copied
 完整的歷史紀錄請讀 repository 的
 [0.2.1 release notes](https://github.com/samzhu/topplecat/blob/main/docs/releases/0.2.1.zh-TW.md)。
 
-## 目前的 release line {#current-release}
+## 目前 checkout 的變更
+
+從這個 checkout 建置後，Spec Review 會產生索引，並為每個 Java 驗收類別各產生一份
+離線頁面。Review 和 Verify 可用 `--test-class` 指定類別。Verify 也接受重複的 `--ac`。
+Check 和 Seal 處理完整 Java 契約。如果起點是人寫的 Markdown 草稿，可交給 acceptance
+skill 整理成 Java 檢查、Javadoc 和型別案例列。舊的 Gradle `--spec` 指令改用 Java 選取
+選項，或執行不帶範圍的指令。
+
+## 0.2.2 標籤版本 {#current-release}
 
 ## 在業務 Spec 指定的位置放入每個驗收投影
 
@@ -55,7 +63,7 @@ AC 已通過，不證明業務 Spec 完整，也不代表組織核准。
 
 ## 公開文件 {#documentation-surface}
 
-英文與繁體中文文件、samples 和 acceptance skill 都說明相同的 marker contract 與 local Maven
-導入邊界。
+若使用 0.2.2 標籤版本，請讀該標籤下的 Markdown 工作流程。現在的導入指南說明本 checkout
+的 Java 類別工作流程。
 
 要導入目前版本，請先[在本機建置並使用 0.2.2](getting-started.md#ai-assisted-authoring)。

@@ -90,18 +90,14 @@ constructor。每一行直接呼叫 `scenario.given|when|then|and(stage).step(..
 AI 收到的是公開契約。正式驗證之後執行的也是同一份公開內容，ToppleCat 不會在
 交付後偷換另一套公開規格。
 
-## Canonical Markdown Spec 選取 {#canonical-markdown-spec}
+## 準備 Java 審閱內容 {#java-review-context}
 
-Review 接受 repository-relative 的 `.md` 路徑。每條選定的 AC 都必須有精確、獨立一行的
-帶 ID marker，例如 `<!-- topplecat:acceptance:AC-CHECKOUT-001 -->`。marker 是唯一的
-機器 identity 與插入點；標題層級與文字只負責可讀性。一般文字或 fenced code 中的引用不會
-選取範圍。重複、格式錯誤、舊 generic 或容器內 directive 會產生可修復的
-`TC-SPEC-AC-*` 診斷。ToppleCat 不會讀取或翻譯 Gherkin `.feature` 檔案。
+acceptance skill 可以把你提供的原始 Spec 草稿整理成 Java 驗收方法、Javadoc 與型別案例列。
+保留已確認的規則與既有 AC ID。規則有歧義時，先請負責人確認。
 
-acceptance skill 只攜帶人類或 upstream workflow 提供的 exact repository-relative
-Markdown path 或 paths，不維護 registry、stable Spec identity、目前選取、簽核、
-status、歷程或審閱者資料。Absolute path 與路徑猜測都會被拒絕；請直接從 selected
-canonical Markdown 綁定，永遠不要讀取或翻譯 `.feature` 檔案。
+類別 Javadoc 說明共享背景與涵蓋範圍。方法 Javadoc 說明情境背景，並標示參考範例。
+類別上的 JUnit `@DisplayName` 可作為審閱頁標題。Java 實作可執行的斷言，JSON/YAML
+保存預期值。審閱者可在索引開啟各類別的頁面，也可指定要審閱的完整類別名稱。
 
 ## 確認預期結果真的有比較
 

@@ -1,5 +1,7 @@
 package io.github.samzhu.topplecat.report;
 
+import java.util.List;
+import java.util.Map;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Current JSON codecs for the reviewer-only Review and Verification projections. */
@@ -12,23 +14,22 @@ public final class ReportJson {
     return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(view) + "\n";
   }
 
-  public static String writeReview(ReviewView view) {
-    return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(view) + "\n";
-  }
-
   public static VerificationView readVerification(String source) {
     return JSON.readValue(source, VerificationView.class);
   }
 
-  public static ReviewView readReview(String source) {
-    return JSON.readValue(source, ReviewView.class);
+  public static JavaClassReview readJavaClassReview(String source) {
+    return JSON.readValue(source, JavaClassReview.class);
   }
 
-  public static String writeSelectedSpecProjection(SelectedSpecProjection projection) {
-    return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(projection) + "\n";
+  public static String writeJavaClassReview(JavaClassReview review) {
+    return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(review) + "\n";
   }
 
-  public static SelectedSpecProjection readSelectedSpecProjection(String source) {
-    return JSON.readValue(source, SelectedSpecProjection.class);
+  static String writeJavaClassReviewIndex(List<HtmlBundleWriter.ReviewIndexEntry> classes) {
+    return JSON.writerWithDefaultPrettyPrinter()
+            .writeValueAsString(
+                Map.of("schemaVersion", "topplecat.class-review-index.v1", "classes", classes))
+        + "\n";
   }
 }

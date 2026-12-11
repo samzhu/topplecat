@@ -8,13 +8,13 @@
   {
     "caseId": "payment-independent-boundary",
     "acId": "AC-CHECKOUT-003",
-    "inputs": {"payment": {"authorized": true}},
+    "inputs": {"payment": {"authorized": false}},
     "expected": {"paymentIdentityPresent": false}
   },
   {
     "caseId": "old-independent-boundary",
     "acId": "AC-OLD",
-    "inputs": {"legacy": {"available": true}},
+    "inputs": {"legacy": {"available": false}},
     "expected": {"oldContractAvailable": false}
   }
 ]

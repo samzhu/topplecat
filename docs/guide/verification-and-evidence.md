@@ -48,38 +48,25 @@ final decision.
 ## Reviewer workflow
 
 ```bash
-./gradlew toppleCatCheck --spec specs/023-checkout/spec.md
-./gradlew toppleCatReview --spec specs/023-checkout/spec.md
+./gradlew toppleCatCheck
+./gradlew toppleCatReview
 ./gradlew toppleCatSeal
 ./gradlew test
 ./gradlew toppleCatVerify
 ```
 
-`toppleCatReview` requires at least one canonical repository-relative Markdown
-`--spec` path. The selected documents are read, hashed, and structurally checked
-once by `toppleCatCheck`: each selected AC is loaded by one exact standalone
-ID-bearing marker such as `<!-- topplecat:acceptance:AC-CHECKOUT-001 -->`. Check persists a safe checked
-projection; Review consumes that projection and does not reread the Markdown.
-Ordinary AC references in prose, lists, tables, links, inline code, or fences do
-not select scope. Missing selection is rejected before the dependent Check
-starts. Once a path is selected, missing, duplicate, orphaned, or misplaced
-declarations and markers are found while Check reads and parses the selected
-Markdown; Check then fails with repairable `TC-SPEC-AC-*` diagnostics and Review
-does not produce a report.
+Plain Review writes a reviewer-only index with a page for every Java class
+that declares an Acceptance Method. Run
+`./gradlew toppleCatReview --test-class example.CheckoutAcceptanceTest`
+to produce one class page. The selector is the exact binary class name.
+Check validates the complete executable contract. Seal and Reseal always
+custody the complete reviewer source and cover the complete contract.
 
-Check and Review use repeatable `--spec` paths. Check verifies that every AC in
-the selected Markdown documents has an executable public binding; Review shows
-that prose with its Scenario and case rows at the authored marker. Seal and
-Reseal always custody the complete reviewer source and approve the complete
-executable contract. They do not take a Spec or AC selection.
-
-Verify without a selection is the normal full-contract command and the command
-for CI. A Reviewer who needs a quicker report for an implementation just
-completed can use either repeatable `--spec` paths or repeatable `--ac AC-...`
-values, never both:
+Verify without a selection is the normal full-contract command for CI.
+To focus on part of a delivery, use one `--test-class` or repeat `--ac`:
 
 ```bash
-./gradlew toppleCatVerify --spec specs/023-checkout/spec.md
+./gradlew toppleCatVerify --test-class example.CheckoutAcceptanceTest
 ./gradlew toppleCatVerify --ac AC-CHECKOUT-THRESHOLD --ac AC-CHECKOUT-VIP
 ```
 
@@ -255,7 +242,7 @@ recorded `INCOMPLETE`; no earlier artifact fills a gap.
 
 | Artifact | Purpose | Audience |
 | --- | --- | --- |
-| Spec Review | Complete selected Markdown document and bound executable material before handoff | Reviewer only |
+| Spec Review | Class Javadoc and bound executable material before handoff | Reviewer only |
 | Verification Report | Current formal-run conclusion, failure-first diagnostics, and private evidence | Reviewer only |
 
 Their stable paths are respectively:
@@ -388,9 +375,8 @@ Each run starts in `build/topplecat/runs/current/`, receives a fresh UUID when
 archived, and retains only a small recent archive set. Stable copies are for
 inspection, never inputs to a later verdict.
 
-Spec Review renders the complete selected Markdown document before executable
-material, replacing each exact acceptance marker with its bound AC card. It
-says that the specification is prepared but not executed. Verification Report starts
+Spec Review renders Javadoc and checked executable material one Java
+acceptance class per page and labels the contract as prepared for execution. Verification Report starts
 with pass, fail, or unavailable evidence, then lists the selected ACs needing
 attention before the complete AC list. Each AC keeps the fixed order Contract
 rule and result, Public Acceptance, Hidden Tests, Expected Result Check,
@@ -411,16 +397,13 @@ When it does not—or ToppleCat lacks trustworthy current integrity evidence—t
 summary says downstream AC work did not run; unexecuted ACs are not presented as
 functional failures.
 
-Both HTML bundles are offline, self-contained, and CSP-safe. Spec Review
-supports headings, paragraphs, lists, task lists, block quotes, tables, links,
-inline and fenced code, repository-local images, and Mermaid diagrams. Raw HTML
-and unsafe URLs never execute; missing assets and diagram failures keep visible
-fallback text. Reports fetch no external fonts, UI code, syntax highlighter,
-Mermaid runtime, analytics, or CDN assets.
+Both HTML bundles are offline and self-contained. Spec Review renders common
+Javadoc markup such as headings, paragraphs, lists, tables, code, and safe
+links. Unsupported markup has a visible fallback. Reports load bundled assets.
 
 Each bundle declares the selected `lang` value and localizes every
 ToppleCat-owned heading, control, accessibility label, explanation, empty
-state, and fallback. The selected Markdown, `@DisplayName`, `@As`, Property
+state, and fallback. The authored Javadoc, `@DisplayName`, `@As`, Property
 title, Typed Case Row values, Gate identifiers and verdicts, PIT status,
 mutator, selector, producer description, and raw failure remain verbatim.
 The presentation choice is absent from the report JSON, Current-run Evidence,

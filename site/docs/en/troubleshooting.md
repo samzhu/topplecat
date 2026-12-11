@@ -48,7 +48,7 @@ describe the complete contract.
 
 ## A rule has no public binding {#missing-public-binding}
 
-A selected Spec rule or case row names an AC ID that has no compilable public
+A selected AC or case row names an AC ID that has no compilable public
 `@ToppleAcceptanceTest` method. Correct the ID or add the missing method. A
 reviewer-controlled case can exercise an existing rule; it cannot create a new
 rule that the implementation agent never saw.

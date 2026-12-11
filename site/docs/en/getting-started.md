@@ -19,7 +19,7 @@ copied_label: Copied
 
 ToppleCat 0.2.2 is the current tagged release line, but it has not yet been
 published to Maven Central. Maven Central currently provides 0.2.0, which does
-not contain the selected-Spec Review behavior described here. Clone this
+not contain the Java class Review and Verify behavior described here. Clone this
 repository and run `./gradlew publishToMavenLocal` before using 0.2.2.
 
 ToppleCat runtime and Gradle/plugin execution require JDK 21 or 25. The
@@ -177,32 +177,17 @@ The next step is to read what the Java code will actually check.
 
 ### In the terminal: review the prepared checks
 
-Run this after the Spec and Java acceptance code are prepared:
+Run this after preparing the Java Acceptance Methods and Typed Case Rows:
 
 ```bash
-./gradlew toppleCatReview --spec specs/checkout/spec.md
+./gradlew toppleCatReview
 ```
 
-`toppleCatReview` is a Gradle command, not an agent skill. It writes a private
-Spec Review page. Read the selected Spec beside the Given/When/Then presentation
-compiled from the Java acceptance method and its case data. This page has no
-test result. It is where the Reviewer checks that the Java code says what the
-rule says.
-
-The `--spec` path must be a repository-relative Markdown file. Declare each AC
-with an exact standalone ID-bearing marker such as
-`<!-- topplecat:acceptance:AC-CHECKOUT-001 -->`; it is the machine identity and
-Review insertion point. Headings are readability only. Ordinary AC references
-in prose, lists, tables, links, inline code, or fenced code do not select scope.
-ToppleCat reads and hashes the
-selected document once during Check, persists a checked projection, and Review
-renders that projection at the marker. It does not read or translate `.feature`
-files.
-
-Review runs the Check it needs. You do not need to put `toppleCatCheck` in the
-main path. If you only want quick feedback on acceptance bindings and case
-data, you can run `./gradlew toppleCatCheck --spec specs/checkout/spec.md`
-directly.
+Open the private index at `build/topplecat/reports/review/index.html`.
+Each class page shows Javadoc, Scenario Steps, checked case values, and the
+source of the checks before execution. Use `--test-class` with a complete
+Java class name to review one class. If you only want feedback on bindings
+and case data, run `./gradlew toppleCatCheck`.
 
 ### In the agent conversation: split work only when needed
 
@@ -250,7 +235,8 @@ check, and writes a private Verification Report for the Reviewer. The
 machine-readable conclusion is `build/topplecat/evidence.json`. This is a
 Gradle command, not an agent skill.
 
-For a quick report on one delivery, a Reviewer can select Spec files or AC IDs.
+For a quick report on one delivery, use `--test-class` with an exact
+class name or repeat `--ac` with the desired AC IDs.
 The report labels that limited scope. CI should run `toppleCatVerify` without
 either selection so the complete contract is checked.
 
@@ -259,7 +245,7 @@ either selection so the complete contract is checked.
 `PASS` means every check required by the sealed policy passed in this run.
 `FAIL` means a completed check found a blocking problem. `INCOMPLETE` means
 ToppleCat could not obtain enough trustworthy evidence. A scoped `PASS` covers
-only the Spec or ACs named for that run.
+only the ACs selected for that run.
 
 None of those results decides whether the original business rules were
 complete. A human reads what ran and what happened, then decides whether to
