@@ -22,7 +22,7 @@ or business calls.
 `@DisplayName` is authored business prose, not ToppleCat interface copy. It
 may use Traditional Chinese or other Unicode text and is preserved exactly in
 the compiler descriptor, contract, runtime narrative, JSON projection, and
-Reviewer HTML. The same rule applies to the required JUnit `@DisplayName` on a
+Reviewer HTML. The same rule applies to the recommended JUnit `@DisplayName` on a
 `@ToppleProperty`: it is the Property title, never text to be translated.
 
 ```java
@@ -152,47 +152,26 @@ mixed carts, idempotency, conflicts, validation errors, or nested response
 shape—not merely a changed visible literal. Passing hidden rows does not prove
 all shortcuts are impossible; it is evidence for Hidden Tests only.
 
-An external workflow supplies optional Markdown context with repeated `--spec`
-paths. Each selected marker-loaded `AC-...` needs an executable public binding. Check and
-Review use those paths to validate and read the complete Markdown Spec. Seal
-always approves the complete executable contract. Verify normally runs that
-complete contract, but a Reviewer may ask for quick scoped evidence with either
-`--spec` paths or repeated `--ac AC-...` IDs; the two forms cannot be combined.
-Markdown is reading context, not another authoring language or source of
-executable truth.
+### Prepare Java review context
 
-### Canonical Markdown Spec format
+If you start from a human-supplied Spec draft, use the acceptance skill to
+transfer confirmed rules and existing AC IDs. Write feature purpose, scope,
+shared context, and references in class Javadoc. Write Scenario rationale and
+clearly labeled reference examples in method Javadoc. Use the optional
+class-level JUnit `@DisplayName` to give the class page a reader-friendly name.
+Without it, the page uses the simple Java class name. The complete binary class
+name selects the page. Review still shows the acceptance methods and cases when
+Javadoc is absent.
 
-Selected Spec Review requires at least one canonical repository-relative `.md`
-path. The complete document is rendered once. Place one exact standalone
-ID-bearing marker such as
-`<!-- topplecat:acceptance:AC-CHECKOUT-001 -->` for each selected AC. The marker
-is the sole machine identity and Review insertion point. Heading level and
-wording follow the document hierarchy and are readability only; ordinary AC
-references in paragraphs, lists, tables, links, inline code, fences, or raw HTML
-do not select scope. The same marker may appear only once across selected
-documents; duplicate, malformed, legacy, and container-nested directives receive
-repairable `TC-SPEC-AC-*` diagnostics and never fall back to heading pairing.
+Write executable checks in Stage methods and their runnable examples in
+JSON/YAML Typed Case Rows. The Reviewer sees these beside Javadoc before any
+test runs. A field-presence check uses Java assertions. An illustrative JSON
+value belongs in the Javadoc example.
 
-The active SDD workflow or human owns the exact repository-relative path handoff.
-ToppleCat does not maintain a registry, stable Spec identity, current-document
-pointer, or lifecycle record, and its Java runtime receives only the explicit
-`--spec` paths. Bind directly from canonical Markdown to Java/JUnit and typed
-rows; do not read or translate `.feature` files. An absolute path, missing path,
-ambiguous selection, missing file, invalid structure, insufficient business
-detail, or thin wrapper must be returned to that owner before a selected
-handoff is formed.
-
-When an upstream SDD writer hands a canonical `docs/specs/.../spec.md` to this
-skill, its exit step must leave exact ID-bearing markers, complete business
-rules, and readable headings in that Markdown. BDD `.feature` files and API design
-documents stay upstream; they are not ToppleCat inputs and are never translated
-into Java acceptance work.
-
-Run `./gradlew toppleCatCheck --spec specs/023-checkout/spec.md` before handoff.
-An authorized reviewer then runs
-`./gradlew toppleCatReview --spec specs/023-checkout/spec.md`; its output contains reviewer material and must not
-be given to an implementation agent.
+Run `./gradlew toppleCatCheck` to validate the contract. Run
+`./gradlew toppleCatReview` for the reviewer-only index. Use
+`--test-class example.CheckoutAcceptanceTest` to focus Review or Verify.
+The implementation agent receives the public Java contract and rows.
 
 Check can emit a reviewer-only Contract Quality Advisory when a hidden row has
 an expected-output shape unlike every public variant, or when public and hidden

@@ -67,7 +67,7 @@ import javax.tools.StandardLocation;
   "io.github.samzhu.topplecat.junit.ToppleAcceptanceTest",
   "io.github.samzhu.topplecat.junit.property.ToppleProperty"
 })
-@SupportedOptions("org.gradle.annotation.processing.isolating")
+@SupportedOptions({"org.gradle.annotation.processing.isolating", CompilerReviewSources.OPTION})
 public final class ToppleAcceptanceProcessor extends AbstractProcessor {
   private static final String DESCRIPTOR_DIRECTORY = "META-INF/topplecat/contracts/";
   private static final String INDEX = DESCRIPTOR_DIRECTORY + "index";
@@ -81,6 +81,7 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
   private TypeMirror toppleCase;
   private TypeMirror toppleScenario;
   private TypeMirror propertyTrial;
+  private CompilerReviewSourceWriter reviewSources;
   private final Set<String> handledMethods = new LinkedHashSet<>();
   private final Set<String> descriptorFiles = new LinkedHashSet<>();
   private final Set<String> propertyDescriptorFiles = new LinkedHashSet<>();
@@ -106,6 +107,9 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
     toppleCase = typeOf(ToppleCase.class.getCanonicalName());
     toppleScenario = typeOf(ToppleScenario.class.getCanonicalName());
     propertyTrial = typeOf(PropertyTrials.class.getCanonicalName());
+    if (Boolean.parseBoolean(environment.getOptions().get(CompilerReviewSources.OPTION))) {
+      reviewSources = new CompilerReviewSourceWriter(environment);
+    }
   }
 
   @Override
@@ -125,6 +129,9 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
       }
     } else if (!wroteIndex && !round.errorRaised()) {
       writeIndex();
+      if (reviewSources != null) {
+        reviewSources.write();
+      }
     }
     return false;
   }
@@ -174,6 +181,9 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
             maxShrinks,
             sourceDigest(methodPath, methodTree));
     writePropertyDescriptor(output);
+    if (reviewSources != null) {
+      reviewSources.addMethod(output.methodIdentity(), method);
+    }
   }
 
   private void processMethod(ExecutableElement method) {
@@ -241,6 +251,14 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
             scenarioParameters.scenarioParameterIndex(),
             scenarioParameters.stageParameters());
     writeDescriptor(output);
+    if (reviewSources != null) {
+      String classTitle = annotationValue(owner, "org.junit.jupiter.api.DisplayName", "value");
+      reviewSources.addClass(
+          ownerBinary,
+          owner,
+          classTitle == null || classTitle.isBlank() ? owner.getSimpleName().toString() : classTitle);
+      reviewSources.addMethod(ownerBinary + "#" + method.getSimpleName() + descriptor, method);
+    }
   }
 
   private ScenarioParameters scenarioParameters(
@@ -497,6 +515,9 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
     }
     String stepId =
         stage.binaryName() + "#" + stepMethod.getSimpleName() + methodDescriptor(stepMethod);
+    if (reviewSources != null) {
+      reviewSources.addMethod(stepId, stepMethod);
+    }
     return new StepTemplate(
         stepId,
         phase,
@@ -1207,7 +1228,7 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
     output.append('\n');
   }
 
-  private static String jsonEscape(String value) {
+  static String jsonEscape(String value) {
     StringBuilder escaped = new StringBuilder();
     for (int index = 0; index < value.length(); index++) {
       char character = value.charAt(index);

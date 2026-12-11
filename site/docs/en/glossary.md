@@ -96,15 +96,13 @@ business rule was written down.
 
 ## Spec Review and Verification Report
 
-**Spec Review** is the private page used before the AI starts, so a person can
-confirm the selected canonical Markdown Spec and prepared checks. Check reads
-and hashes each selected document once and Review consumes its checked
-projection, inserting each bound acceptance card at the exact marker.
+**Spec Review** is the private index and class pages used before implementation.
+The Reviewer reads Javadoc beside the Java Steps and case data that will run.
 **Verification Report** is the
 private page used after the AI says done; it explains the current verification
 result and the problems that need investigation.
 
 For the complete canonical vocabulary, see
-[CONTEXT.md](https://github.com/samzhu/topplecat/blob/main/CONTEXT.md). For the
+[GLOSSARY.md](https://github.com/samzhu/topplecat/blob/main/GLOSSARY.md). For the
 information flow behind these terms, read
 [From rules to results](architecture.md#information-boundary).

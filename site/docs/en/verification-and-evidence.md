@@ -61,22 +61,15 @@ Before handoff, the Reviewer checks what will be executed and seals the complete
 contract:
 
 ```bash
-./gradlew toppleCatCheck --spec specs/checkout/spec.md
-./gradlew toppleCatReview --spec specs/checkout/spec.md
+./gradlew toppleCatCheck
+./gradlew toppleCatReview
 ./gradlew toppleCatSeal
 ```
 
-Check requires each selected Markdown Spec to use one exact standalone
-ID-bearing marker such as `<!-- topplecat:acceptance:AC-CHECKOUT-001 -->`.
-Headings are readability only.
-Missing selection is rejected before the dependent Check starts. Structural
-marker errors are reported by Check after a path is selected, and a
-failed Check produces no Review report.
-It reads, hashes, and validates the document once, then writes the checked
-projection consumed by Review. Missing, duplicate, orphaned, or misplaced
-markers fail during that Check read/parse with a repairable
-`TC-SPEC-AC-*` diagnostic; Review is not produced. Prose references do not
-select an AC, and `.feature` files are not read or translated.
+Check validates the complete Java contract. Review writes one page per
+acceptance class, linked from `build/topplecat/reports/review/index.html`.
+Add `--test-class` with an exact class name to focus Review. A scoped Verify
+can use that same option or repeated `--ac` values.
 
 The agent implements with ordinary `./gradlew test` feedback. After its done
 claim, run:
@@ -119,7 +112,7 @@ An individual check may also be explicitly disabled or not applicable. Neither
 is silently presented as a pass.
 
 The normal CI command verifies the complete contract. A Reviewer can request a
-faster report for selected Spec files or AC IDs, but not both at once. A scoped
+faster report for one Java acceptance class or explicit AC IDs. A scoped
 `PASS` says only that the named scope passed; it does not claim that the whole
 project passed.
 

@@ -14,11 +14,8 @@ public abstract class ToppleCatExtension {
   /** Complete reviewer-only source set moved by {@code toppleCatSeal}. */
   public abstract DirectoryProperty getHiddenSourceRoot();
 
-  /** Invocation-only list supplied through {@code --spec}; there is no persistent Spec DSL. */
-  public abstract ListProperty<String> getCommandLineSpecPaths();
-
-  /** True only when the current Gradle invocation explicitly supplied {@code --spec}. */
-  public abstract Property<Boolean> getCommandLineSpecProvided();
+  /** Invocation-only Verify class selector. */
+  public abstract ListProperty<String> getCommandLineVerifyClasses();
 
   /** Invocation-only AC IDs supplied through {@code toppleCatVerify --ac}. */
   public abstract ListProperty<String> getCommandLineAcceptanceConditionIds();

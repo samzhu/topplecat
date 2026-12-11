@@ -24,7 +24,17 @@ capabilities, environment requirements, and limits.
 For the full historical record, use the repository's
 [0.2.1 release notes](https://github.com/samzhu/topplecat/blob/main/docs/releases/0.2.1.md).
 
-## Current release line {#current-release}
+## Current checkout
+
+The code built from the current checkout creates a Spec Review index and one
+offline page per Java acceptance class. A Reviewer can use `--test-class`
+with Review or Verify. Verify also accepts repeated `--ac` values. Check and
+Seal use the complete Java contract. To move a human-supplied Markdown draft
+into this workflow, use the acceptance skill to write the Java checks,
+Javadoc, and Typed Case Rows. Replace older Gradle `--spec` invocations with
+a Java selector or a whole-contract command.
+
+## Tagged 0.2.2 release {#current-release}
 
 ## Put each acceptance projection exactly where the business Spec says
 
@@ -62,7 +72,7 @@ is complete or grant organizational approval.
 
 ## Documentation surface {#documentation-surface}
 
-The English and Traditional-Chinese documentation, samples, and acceptance
-skill describe the same marker contract and local-Maven adoption boundary.
+Use the documentation shipped with tag 0.2.2 for its historical Markdown
+workflow. The current guides describe the Java class workflow in this checkout.
 
 To adopt the current release line, [build 0.2.2 locally and add `mavenLocal()`](getting-started.md#ai-assisted-authoring).

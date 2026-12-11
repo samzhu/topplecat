@@ -11,7 +11,7 @@ defines the design process, not product facts.
 
 ## 1. Reconstruct the current product
 
-Read `DEVELOPMENT.md`, `CONTEXT.md`, and
+Read `DEVELOPMENT.md`, `GLOSSARY.md`, and
 `docs/product.md` completely, then follow the relevant task-map rows. The
 Product definition is canonical for product fit, audience, use moments, and
 responsibility boundaries.

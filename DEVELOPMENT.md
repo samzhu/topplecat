@@ -4,7 +4,7 @@ This is the shared development map for people and AI agents working inside the
 repository. Start here to find the source of truth, the relevant design
 documents, and the checks required for a change.
 
-Read [`CONTEXT.md`](CONTEXT.md) after this map. It is the canonical glossary
+Read [`GLOSSARY.md`](GLOSSARY.md) after this map. It is the canonical glossary
 for ToppleCat-specific product terms.
 
 This document does not replace:

@@ -8,8 +8,6 @@ dependencies {
     implementation(project(":topplecat-core"))
     implementation(project(":topplecat-junit"))
     implementation(project(":topplecat-report"))
-    implementation(libs.commonmark)
-    implementation(libs.commonmark.tables)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.htmlunit)
     testImplementation(libs.byte.buddy)

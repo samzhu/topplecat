@@ -55,8 +55,8 @@ evidence.
 
 ## Contract integrity and expected consumption
 
-Contract integrity lets an external workflow detect changes to selected Spec
-context, compiler-derived acceptance source closure, public rows, Properties,
+Contract integrity lets an external workflow detect changes to the
+compiler-derived acceptance source closure, public rows, Properties,
 Gradle logic, compiler semantics, or verification policy after sealing.
 
 Expected consumption catches every declared expected value that was not

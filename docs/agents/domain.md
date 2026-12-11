@@ -1,9 +1,9 @@
 # Domain docs
 
-ToppleCat is a single-context repository. Read the root `CONTEXT.md` before
+ToppleCat is a single-context repository. Read the root `GLOSSARY.md` before
 exploring or writing specifications, tickets, tests, or implementation plans.
 
-Use the formal terms from `CONTEXT.md` consistently. If a needed concept is not
+Use the formal terms from `GLOSSARY.md` consistently. If a needed concept is not
 defined there, first decide whether the existing vocabulary already covers it.
 Only propose a glossary change when the product has genuinely introduced a new
 formal term.

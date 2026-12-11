@@ -18,7 +18,7 @@ copied_label: Copied
 # 把 ToppleCat 加進 Java 專案
 
 ToppleCat 0.2.2 是目前的 tagged release line，但尚未發布到 Maven Central。Maven Central
-目前提供的 0.2.0 不包含本頁描述的 selected-Spec Review 行為。請先 clone 本
+目前提供的 0.2.0 不包含本頁描述的 以 Java 類別選取審閱與驗證範圍的行為。請先 clone 本
 repository 並執行 `./gradlew publishToMavenLocal`，再使用 0.2.2。
 
 ToppleCat 的 runtime 與 Gradle/plugin 執行需要 JDK 21 或 25。發布的 artifact
@@ -166,27 +166,15 @@ $to-spec + $topplecat-acceptance
 
 ### 在終端機裡：檢視準備好的驗收內容
 
-Spec 和 Java 驗收程式準備好後，執行：
+Java 驗收方法與型別案例列準備好後，執行：
 
 ```bash
-./gradlew toppleCatReview --spec specs/checkout/spec.md
+./gradlew toppleCatReview
 ```
 
-`toppleCatReview` 是 Gradle 指令，不是 agent skill。它會產生只給審閱者看的 Spec Review
-頁面。你可以把選定的 Spec、Java 驗收方法編譯出的 Given/When/Then 呈現，以及案例放在
-一起閱讀。這份頁面沒有測試結果；它要回答的是「Java 程式寫的驗收內容，是否就是原本的
-規則？」
-
-`--spec` 必須是 repository-relative 的 Markdown 檔案。每條 AC 都要有精確、獨立一行的帶
-ID marker，例如 `<!-- topplecat:acceptance:AC-CHECKOUT-001 -->`；它是機器 identity 與
-插入點，標題只負責可讀性。段落、清單、表格、連結、inline code 或 fenced code 中單純提到
-AC ID，不會選取範圍。ToppleCat 在 Check 時只讀取並
-雜湊選定文件一次，保存安全的 checked projection，Review 在 marker 位置呈現它；不會
-讀取或翻譯 `.feature` 檔案。
-
-Review 會執行它需要的 Check，所以主流程不用再列 `toppleCatCheck`。如果只想快速檢查
-驗收方法和案例有沒有綁好，可以另外執行
-`./gradlew toppleCatCheck --spec specs/checkout/spec.md`。
+開啟審閱者的私人索引 `build/topplecat/reports/review/index.html`。每個類別各有一頁，
+呈現 Javadoc、情境步驟、已檢查的案例資料及斷言原始碼。可用 `--test-class` 指定完整
+Java 類別名稱。若只想檢查驗收方法與案例是否綁定，可執行 `./gradlew toppleCatCheck`。
 
 ### 在 agent 對話裡：需要時才拆票
 
@@ -227,7 +215,8 @@ AI 說完成後，回到終端機進行正式驗證。
 看的 Verification Report。機器可讀的結論在 `build/topplecat/evidence.json`。這是 Gradle
 指令，不是 agent skill。
 
-審閱者若只想快速看這次交付，可以指定 Spec 或 AC ID；報告會清楚標示範圍。CI
+審閱者若只想快速看這次交付，可以用 `--test-class` 指定完整類別名稱，或重複使用 `--ac`
+指定 AC ID。報告會清楚標示範圍。CI
 應該使用不帶範圍的 `toppleCatVerify`，檢查完整契約。
 
 ## 根據證據做決定 {#human-decision}
@@ -235,7 +224,7 @@ AI 說完成後，回到終端機進行正式驗證。
 `PASS` 表示封存政策要求的每一道檢查都在這次執行中通過。`FAIL` 表示某道完成的
 檢查找到阻擋問題。`INCOMPLETE` 表示 ToppleCat 沒有取得足夠、可信的當次證據。
 
-如果是指定 Spec 或 AC 的有限範圍驗證，`PASS` 只涵蓋那次指定的範圍。這些結果都不會替人
+指定類別或 AC 的驗證，`PASS` 只涵蓋當次選取的 AC。這些結果都不會替人
 判斷原始業務規則是否完整。人要讀清楚跑了什麼、發生什麼，再決定是否接受交付。
 
 準備導入專案時，接著讀[把規則寫成可執行檢查](authoring-contracts.md#contract-example)。

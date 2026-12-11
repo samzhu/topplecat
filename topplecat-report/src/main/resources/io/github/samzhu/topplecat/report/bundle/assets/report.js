@@ -1,5 +1,7 @@
 (() => {
-  const data = JSON.parse(document.getElementById('topplecat-report-data').textContent);
+  const page = JSON.parse(document.getElementById('topplecat-report-data').textContent);
+  const data = page.view || page;
+  const reviewIndex = page.schemaVersion === 'topplecat.class-review-index.v1';
   const presentation = JSON.parse(document.getElementById('topplecat-report-presentation').textContent);
   const catalogs = {
     en: {
@@ -8,16 +10,14 @@
       'technical.heading': 'Technical evidence', 'technical.description': 'Canonical Gate names, run metadata, and producer details remain here for audit. They do not replace the AC explanations above.', 'verification.needsAttention': 'Needs attention', 'verification.allAcs': 'All ACs', 'verification.acResult': 'Verification result', 'verification.incompleteAc': 'This AC could not be fully assessed.', 'verification.failedAc': 'Verification found a problem for this AC.', 'verification.passedAc': 'Verification passed for this AC.', 'verification.readingToolbar': 'AC reading controls', 'verification.expandAll': 'Expand all ACs', 'verification.collapseAll': 'All ACs: key results only', 'verification.expandThis': 'Expand this AC', 'verification.collapseThis': 'This AC: key result only', 'verification.stopBulk': 'Stop and show key results', 'verification.expanding': 'Expanding {0} of {1}', 'verification.expandedAll': 'All AC reader details are open.', 'verification.keyResultsOnly': 'All ACs show key results only.', 'verification.expansionInterrupted': 'Expansion stopped after {0} of {1} ACs.', 'verification.readerDetails': 'Reader details for {0}',
       'phase.GIVEN': 'Given', 'phase.WHEN': 'When', 'phase.THEN': 'Then', 'phase.AND': 'And',
       'scenario.unavailable': 'Scenario source is unavailable.', 'scenario.aria': 'Given When Then scenario',
-      'image.openRemote': 'Open remote image', 'image.unavailable': 'Image unavailable.', 'image.noAlt': 'No alternative text was authored.',
-      'mermaid.source': 'View Mermaid source', 'mermaid.error': 'Diagram could not be rendered. The escaped original Mermaid source is available below.',
-      'markdown.unrenderable': 'Content could not be rendered as Markdown. Its escaped source is preserved below.',
       'visibility.hidden': 'Reviewer case', 'visibility.public': 'Public case',
-      'method.source': 'Acceptance Method source', 'method.description': 'Only the AC-bound acceptance method is shown. Stage, helper, and production source are excluded.', 'method.unavailable': 'Acceptance Method source is unavailable.',
+      'method.source': 'Acceptance Method source', 'method.unavailable': 'Acceptance Method source is unavailable.',
       'inputs': 'Inputs', 'expectedResult': 'Expected result', 'case.valuesSummary': 'Show complete input and expected values', 'common.none': 'None',
       'property.declarations': 'Property declarations', 'property.tries': '{0} tries, at most {1} discards and {2} shrinks.', 'property.details': 'Property source and technical details',
       'advisory.heading': 'Contract Quality Advisories', 'advisory.description': 'These reviewer-only observations are non-blocking. They do not add a business rule, change an execution result, or alter a Gate.', 'advisory.for': 'for', 'advisory.publicRows': 'Public rows: {0}.', 'advisory.reviewerRows': 'Reviewer rows: {0}.',
-      'review.selectedSdd': 'Selected SDD', 'review.documentPosition': 'document position {0}.', 'review.noSpec': 'No external Spec document was selected for this full-contract review.', 'review.material': 'Executable Scenario and typed cases', 'review.projection': 'ToppleCat projection', 'review.projectionDescription': 'The checked Java/JUnit Acceptance Method, compiler-described Scenarios, Typed Case Rows, and applicable Properties are inserted at this ID-bearing marker. This projection adds no business rule.', 'review.noRows': 'No typed case rows were recorded.', 'review.techSummary': 'Technical and policy metadata', 'review.techMeta': 'This report projects the checked executable contract. Its details do not add a rule or execution result.',
-      'review.title': 'Spec Review', 'review.notice': 'Specification prepared, not executed', 'review.withDocs': 'The complete selected SDD documents appear once. The checked Java/JUnit contract is inserted at each declared acceptance marker.', 'review.withoutDocs': 'No external Spec document was selected. This is the complete executable contract, not an invented Markdown document.', 'review.selectedDocuments': 'Selected SDD documents', 'review.outline': 'On this page', 'review.advisories': 'Advisories',
+      'review.material': 'Executable Scenario and typed cases', 'review.noRows': 'No typed case rows were recorded.',
+      'review.notice': 'Specification prepared, not executed', 'review.outline': 'On this page', 'review.advisories': 'Advisories',
+      'review.classes': 'Java acceptance classes', 'review.classIndex': 'Spec Review index', 'review.classContext': 'Feature context', 'review.methodContext': 'Scenario context and reference examples', 'review.stepSource': 'Step source', 'review.stepUnavailable': 'Step source is unavailable.', 'review.classMethodDescription': 'Source of the Acceptance Method for this AC.', 'verification.scopeFromClass': 'Java acceptance class {0}',
       'gate.evidenceUnavailable': 'Current-run evidence is unavailable.', 'gate.canonicalReason': '{0}',
       'comparison.heading': 'Expected compared with actual', 'comparison.scope': 'Only fields actually compared by the acceptance code appear here. ToppleCat cannot conclude that a rule was checked when it is not represented in this comparison.', 'comparison.boundTo': 'Comparison recorded by Step', 'comparison.expected': 'Expected', 'comparison.path': 'Checked field', 'comparison.difference': 'Difference type', 'comparison.actual': 'Actual', 'comparison.kind.CHANGED': 'Values differ', 'comparison.kind.MISSING_EXPECTED': 'Expected field is missing from actual result', 'comparison.kind.UNEXPECTED_ACTUAL': 'Actual result contains an unexpected field',
       'stepData.heading': 'Values passed to Steps', 'stepData.arguments': 'Technical values passed to',
@@ -26,7 +26,7 @@
       'acResults.publicAcceptance': 'Public Acceptance', 'acResults.hiddenTests': 'Hidden Tests', 'acResults.expectedResult': 'Expected Result Check', 'acResults.propertyTesting': 'Property-Based Testing', 'acResults.mutationTesting': 'Mutation Testing', 'acResults.passed': 'Passed', 'acResults.failed': 'Problem found', 'acResults.incomplete': 'Unable to assess', 'acResults.disabled': 'Disabled', 'acResults.notApplicable': 'Not applicable', 'acResults.comparisonCompleted': 'Comparison completed', 'acResults.recordedReason': 'Recorded reason: {0}', 'acResults.publicCases': 'Public Acceptance cases', 'acResults.hiddenCases': 'Hidden Test cases',
       'safeguard.reason.CASE_FAILED': 'At least one recorded case produced a result different from the acceptance expectation.', 'safeguard.reason.ALL_CASES_PASSED': 'All recorded cases produced the accepted result.', 'safeguard.reason.NO_CASE_EVIDENCE': 'No current-run case result was available for this AC.', 'safeguard.reason.EXPECTED_COMPARISON_MISSING': 'The run did not record whether the authored expected result was compared with the actual result.', 'safeguard.reason.EXPECTED_NOT_COMPARED': 'An authored expected result was available, but the acceptance code did not compare it with the actual result.', 'safeguard.reason.EXPECTED_COMPARISON_COMPLETED': 'All authored expected results were compared with actual results. This means the comparisons ran, not that the values matched. See Public Acceptance and the differences below for equality.', 'safeguard.reason.NO_EXPECTED_RESULT': 'This AC has no authored expected result to compare.', 'safeguard.reason.PROPERTY_COUNTEREXAMPLE': 'A generated input violated the authored Property rule.', 'safeguard.reason.PROPERTY_EVIDENCE_INCOMPLETE': 'Property-Based Testing did not produce complete current-run evidence.', 'safeguard.reason.PROPERTY_COMPLETED': 'All completed generated inputs satisfied the authored Property rule.', 'safeguard.reason.NO_PROPERTY': 'This AC has no Property declaration in the current scope.', 'safeguard.reason.MUTATION_BASELINE_FAILED': 'Public Acceptance already found a problem in the original program. Without a passing baseline, this run cannot tell whether the same acceptance would detect a simulated fault.', 'safeguard.reason.MUTATION_EVIDENCE_UNAVAILABLE': 'The current run did not provide a trustworthy basis for assessing this AC with Mutation Testing.', 'safeguard.reason.NO_MUTATION_ATTRIBUTED': 'No mutation was exactly attributed to this AC in the current run.', 'safeguard.reason.MUTATION_ATTRIBUTION_GAP': 'No mutation was exactly attributed to this Acceptance Method in the current run.', 'safeguard.reason.MUTATION_SURVIVED': "At least one attributed altered program still passed this AC's public acceptance.", 'safeguard.reason.MUTATION_DETECTED': "Every attributed altered program made this AC's public acceptance fail as expected.", 'safeguard.reason.GATE_RECORDED': 'This safeguard cannot be assessed from trustworthy current-run evidence.',
       'mutation.intro': "Mutation Testing evaluates whether the public acceptance can detect simulated faults in production code. ToppleCat keeps this AC's public acceptance unchanged, alters only production code, and runs the acceptance again.", 'mutation.detectedAll': 'Every attributed altered program made the public acceptance fail as expected.', 'mutation.survived': '{0} altered programs failed as expected, but {1} still passed. The public acceptance did not find those simulated errors, so this function may have a problem that the current acceptance does not reveal.', 'mutation.noAttributed': 'No mutation was exactly attributed to this AC in the current run.', 'mutation.technicalDetails': 'Mutation technical evidence', 'mutation.pitStatus': 'PIT status', 'mutation.detected': 'Detected', 'mutation.mutants': 'Mutants', 'mutation.profile': 'PIT {0}, managed profile {1}.', 'mutation.global': 'PIT producer outcome', 'mutation.detectedCount': '{0} producer mutations were detected by at least one test.', 'mutation.globalMeaning': 'This PIT-wide observation does not mean that every Acceptance Method detected every mutation.', 'mutation.producerCounts': '{0} producer mutations. {1} uniquely attributed. {2} unattributed.', 'mutation.operatorIds': 'Managed operator IDs', 'mutation.perAc': 'Per-AC attributed mutation assessment', 'mutation.perAcMeaning': 'Each selected AC is assessed only through its own public Acceptance Method. A different AC cannot supply detection credit.', 'mutation.ac': 'AC', 'mutation.covered': 'Attributed', 'mutation.detectedByMethod': 'Failed as expected', 'mutation.rawOutcomes': 'Raw producer outcomes', 'mutation.rawFindings': 'Raw PIT findings', 'mutation.mutant': 'Mutation {0}', 'mutation.mutator': 'Mutator {0}. Detected: {1}.', 'mutation.coveringTests': 'coveringTests', 'mutation.killingTests': 'killingTests', 'mutation.succeedingTests': 'succeedingTests',
-      'technical.heading': 'Technical evidence', 'technical.description': 'Canonical Gate names, run metadata, and producer details remain here for audit. They do not replace the AC explanations above.', 'problems.heading': 'Needs attention', 'problems.noEvidence': 'This run did not provide enough information to complete verification.', 'verification.title': 'Verification Report', 'verification.pass': 'Verification passed', 'verification.fail': 'Verification found a problem', 'verification.incomplete': 'Verification incomplete', 'verification.aggregate': '{0} selected ACs: {1} passed, {2} have a problem, {3} could not be fully assessed.', 'verification.needsAttention': 'Needs attention', 'verification.allAcs': 'All ACs', 'verification.acResult': 'Verification result', 'verification.incompleteAc': 'This AC could not be fully assessed.', 'verification.failedAc': 'Verification found a problem for this AC.', 'verification.passedAc': 'Verification passed for this AC.', 'verification.unavailable': 'unavailable', 'verification.run': 'Run ID: {0}. Started: {1}. Finished: {2}.', 'verification.fullContract': 'Full executable contract', 'verification.scopeFromSpec': 'Selected from Spec documents', 'verification.scopeFromAc': 'Selected by explicit AC IDs', 'verification.scope': '{0}: {1}. Hidden rows: {2}. Properties: {3}.', 'verification.scopedPass': 'This PASS covers only the selected ACs; it does not mean the complete executable contract passed.', 'verification.filters': 'Verification report filters', 'verification.find': 'Find AC or case', 'verification.contractMatchesSeal': 'Contract Integrity passed: the complete executable contract matches its Mechanical Seal.', 'verification.contractMismatch': 'Contract Integrity failed: the complete executable contract no longer matches its Mechanical Seal, so downstream AC work did not run.', 'verification.contractUnverified': 'Contract Integrity lacks trustworthy current-run evidence, so downstream AC work did not run.', 'verification.contractIntegrity': 'Contract Integrity', 'verification.publicAcceptance': 'Public Acceptance', 'verification.hiddenTests': 'Hidden Tests', 'verification.propertyTesting': 'Property-Based Testing', 'verification.mutationTesting': 'Mutation Testing', 'verification.outline': 'Verification',
+      'technical.heading': 'Technical evidence', 'technical.description': 'Canonical Gate names, run metadata, and producer details remain here for audit. They do not replace the AC explanations above.', 'problems.heading': 'Needs attention', 'problems.noEvidence': 'This run did not provide enough information to complete verification.', 'verification.title': 'Verification Report', 'verification.pass': 'Verification passed', 'verification.fail': 'Verification found a problem', 'verification.incomplete': 'Verification incomplete', 'verification.aggregate': '{0} selected ACs: {1} passed, {2} have a problem, {3} could not be fully assessed.', 'verification.needsAttention': 'Needs attention', 'verification.allAcs': 'All ACs', 'verification.acResult': 'Verification result', 'verification.incompleteAc': 'This AC could not be fully assessed.', 'verification.failedAc': 'Verification found a problem for this AC.', 'verification.passedAc': 'Verification passed for this AC.', 'verification.unavailable': 'unavailable', 'verification.run': 'Run ID: {0}. Started: {1}. Finished: {2}.', 'verification.fullContract': 'Full executable contract', 'verification.scopeFromAc': 'Selected by explicit AC IDs', 'verification.scope': '{0}: {1}. Hidden rows: {2}. Properties: {3}.', 'verification.scopedPass': 'This PASS covers only the selected ACs; it does not mean the complete executable contract passed.', 'verification.filters': 'Verification report filters', 'verification.find': 'Find AC or case', 'verification.contractMatchesSeal': 'Contract Integrity passed: the complete executable contract matches its Mechanical Seal.', 'verification.contractMismatch': 'Contract Integrity failed: the complete executable contract no longer matches its Mechanical Seal, so downstream AC work did not run.', 'verification.contractUnverified': 'Contract Integrity lacks trustworthy current-run evidence, so downstream AC work did not run.', 'verification.contractIntegrity': 'Contract Integrity', 'verification.publicAcceptance': 'Public Acceptance', 'verification.hiddenTests': 'Hidden Tests', 'verification.propertyTesting': 'Property-Based Testing', 'verification.mutationTesting': 'Mutation Testing', 'verification.outline': 'Verification',
       'shell.skipLink': 'Skip to report content', 'shell.outline': 'Report outline'
     },
     'zh-TW': {
@@ -36,16 +36,14 @@
       'verification.pass': '驗證通過', 'verification.fail': '驗證發現問題', 'verification.incomplete': '驗證資料不完整', 'verification.aggregate': '{0} 個選定 AC：{1} 個通過、{2} 個發現問題、{3} 個無法完成評估。',
       'phase.GIVEN': '假設', 'phase.WHEN': '當', 'phase.THEN': '那麼', 'phase.AND': '且',
       'scenario.unavailable': '情境來源無法使用。', 'scenario.aria': '假設、當、那麼情境',
-      'image.openRemote': '開啟遠端圖片', 'image.unavailable': '圖片無法使用。', 'image.noAlt': '沒有撰寫替代文字。',
-      'mermaid.source': '查看 Mermaid 原始碼', 'mermaid.error': '無法繪製圖表。下方保留了已跳脫的原始 Mermaid 原始碼。',
-      'markdown.unrenderable': '無法將內容算繪為 Markdown。下方保留了已跳脫的原始內容。',
       'visibility.hidden': '審閱者案例', 'visibility.public': '公開案例',
-      'method.source': '驗收方法原始碼', 'method.description': '此處只顯示綁定 AC 的驗收方法；不會顯示 Stage、輔助程式或產品原始碼。', 'method.unavailable': '驗收方法原始碼無法使用。',
+      'method.source': '驗收方法原始碼', 'method.unavailable': '驗收方法原始碼無法使用。',
       'inputs': '輸入', 'expectedResult': '預期結果', 'case.valuesSummary': '查看完整輸入與預期值', 'common.none': '無',
       'property.declarations': 'Property 宣告', 'property.tries': '{0} 次嘗試，最多 {1} 次捨棄與 {2} 次縮減。', 'property.details': 'Property 原始碼與技術細節',
       'advisory.heading': '契約品質提醒', 'advisory.description': '這些僅供審閱者閱讀的觀察不會阻擋流程。它們不會新增業務規則、改變執行結果或修改 Gate。', 'advisory.for': '適用於', 'advisory.publicRows': '公開資料列：{0}。', 'advisory.reviewerRows': '審閱者資料列：{0}。',
-      'review.selectedSdd': '已選 SDD', 'review.documentPosition': '文件位置 {0}。', 'review.noSpec': '這次完整契約審閱沒有選擇外部 Spec 文件。', 'review.material': '可執行的情境與型別案例', 'review.projection': 'ToppleCat 投影', 'review.projectionDescription': '已檢查的 Java/JUnit 驗收方法、編譯器描述的情境、型別案例資料列與適用的 Property 會插入這個宣告的載入點。這個投影不會新增業務規則。', 'review.noRows': '沒有記錄型別案例資料列。', 'review.techSummary': '技術與政策中繼資料', 'review.techMeta': '本報告投影已檢查的可執行契約；其中細節不會新增規則或執行結果。',
-      'review.title': '規格審閱', 'review.notice': '規格已備妥，尚未執行', 'review.withDocs': '完整的已選 SDD 文件只呈現一次；已檢查的 Java/JUnit 契約會插入每個帶 ID marker。', 'review.withoutDocs': '沒有選擇外部 Spec 文件。這是完整的可執行契約，不是 ToppleCat 臆造的 Markdown 文件。', 'review.selectedDocuments': '已選 SDD 文件', 'review.outline': '本頁內容', 'review.advisories': '提醒',
+      'review.material': '可執行的情境與型別案例', 'review.noRows': '沒有記錄型別案例資料列。',
+      'review.notice': '規格已備妥，尚未執行', 'review.outline': '本頁內容', 'review.advisories': '提醒',
+      'review.classes': 'Java 驗收類別', 'review.classIndex': '規格審閱索引', 'review.classContext': '功能背景', 'review.methodContext': '情境背景與參考範例', 'review.stepSource': '步驟原始碼', 'review.stepUnavailable': '步驟原始碼無法使用。', 'review.classMethodDescription': '這個驗收條件的驗收方法原始碼。', 'verification.scopeFromClass': 'Java 驗收類別 {0}',
       'gate.evidenceUnavailable': '本次執行證據無法使用。', 'gate.canonicalReason': '本次執行證據記錄的原始原因：{0}',
       'comparison.heading': '預期與實際的比對結果', 'comparison.scope': '這裡只列出驗收程式實際比對的欄位。未出現在比對中的規則，ToppleCat 無法判定是否已檢查。', 'comparison.boundTo': '由下列步驟記錄比對', 'comparison.expected': '預期', 'comparison.path': '檢查欄位', 'comparison.difference': '差異類型', 'comparison.actual': '實際', 'comparison.kind.CHANGED': '兩邊的值不同', 'comparison.kind.MISSING_EXPECTED': '實際結果缺少預期欄位', 'comparison.kind.UNEXPECTED_ACTUAL': '實際結果多出未預期欄位',
       'stepData.heading': '傳入步驟的值', 'stepData.arguments': '傳入下列步驟的技術資料：',
@@ -55,7 +53,7 @@
       'safeguard.reason.CASE_FAILED': '至少一個案例的實際結果不符合驗收預期。', 'safeguard.reason.ALL_CASES_PASSED': '所有已記錄案例的結果都符合驗收預期。', 'safeguard.reason.NO_CASE_EVIDENCE': '本次執行沒有這個 AC 的案例結果。', 'safeguard.reason.EXPECTED_COMPARISON_MISSING': '本次執行未記錄已撰寫的預期結果是否與實際結果進行比對。', 'safeguard.reason.EXPECTED_NOT_COMPARED': '驗收程式取得了已撰寫的預期結果，但沒有拿它與實際結果比對。', 'safeguard.reason.EXPECTED_COMPARISON_COMPLETED': '所有已撰寫的預期結果都已與實際結果比對。這只表示有執行比對，不代表兩者相同；是否相同請看「公開驗收」與下方差異。', 'safeguard.reason.NO_EXPECTED_RESULT': '這個 AC 沒有已撰寫的預期結果可供比對。', 'safeguard.reason.PROPERTY_COUNTEREXAMPLE': '有一個產生的輸入違反已撰寫的 Property 規則。', 'safeguard.reason.PROPERTY_EVIDENCE_INCOMPLETE': '性質導向測試沒有產生完整的本次執行證據。', 'safeguard.reason.PROPERTY_COMPLETED': '所有已完成的產生輸入都符合已撰寫的 Property 規則。', 'safeguard.reason.NO_PROPERTY': '這個 AC 在目前範圍內沒有 Property 宣告。', 'safeguard.reason.MUTATION_BASELINE_FAILED': '原始程式的公開驗收已經發現問題。缺少通過的比較基準，本次無法判斷同一項驗收能否辨識模擬錯誤。', 'safeguard.reason.MUTATION_EVIDENCE_UNAVAILABLE': '本次執行沒有提供可用來評估這個 AC 的可信突變測試基礎。', 'safeguard.reason.NO_MUTATION_ATTRIBUTED': '本次執行沒有突變被精確歸因到這個 AC。', 'safeguard.reason.MUTATION_ATTRIBUTION_GAP': '本次執行沒有突變被精確歸因到這個驗收方法。', 'safeguard.reason.MUTATION_SURVIVED': '至少一個歸因到這個 AC 的改動程式仍通過公開驗收。', 'safeguard.reason.MUTATION_DETECTED': '每個歸因到這個 AC 的改動程式都讓公開驗收如預期失敗。', 'safeguard.reason.GATE_RECORDED': '依據可信的本次執行證據，目前無法評估這項防護。',
       'mutation.intro': '突變測試用於評估公開驗收能否辨識正式程式中的模擬錯誤。ToppleCat 會保持這個 AC 的公開驗收不變，只改動正式程式後重新執行驗收。', 'mutation.technicalDetails': '突變測試技術證據', 'mutation.pitStatus': 'PIT 狀態', 'mutation.detected': '已偵測', 'mutation.mutants': '突變體', 'mutation.profile': 'PIT {0}，受管理設定檔 {1}。', 'mutation.global': 'PIT producer 結果', 'mutation.detectedCount': '{0} 個 producer 突變體至少被一項測試偵測到。', 'mutation.globalMeaning': '這個 PIT 全域觀察不代表每個驗收方法都偵測到每個突變體。', 'mutation.producerCounts': '{0} 個 producer 突變體；{1} 個獲得唯一歸因；{2} 個未歸因。', 'mutation.operatorIds': '受管理運算子 ID', 'mutation.rawOutcomes': '原始 producer 結果', 'mutation.perAc': '每個 AC 的歸因突變評估', 'mutation.perAcMeaning': '每個選定 AC 只透過自己的公開驗收方法評估；其他 AC 不能提供偵測信用。', 'mutation.ac': 'AC', 'mutation.covered': '已歸因', 'mutation.detectedByMethod': '如預期失敗', 'mutation.rawFindings': '原始 PIT 發現', 'mutation.mutant': '突變體 {0}', 'mutation.mutator': 'Mutator {0}。已偵測：{1}。', 'mutation.coveringTests': 'coveringTests', 'mutation.killingTests': 'killingTests', 'mutation.succeedingTests': 'succeedingTests',
       'problems.defaultGate': '這個 Gate 在這次執行記錄為 {0}。', 'problems.hiddenCase': '這個審閱者案例在執行情境時發現問題。', 'problems.publicCase': '這個公開案例在執行情境時發現問題。', 'problems.heading': '問題摘要', 'problems.noEvidence': '本次執行沒有足夠資料完成驗證。',
-      'verification.title': '驗證報告', 'verification.pass': '驗證通過', 'verification.fail': '驗證發現問題', 'verification.incomplete': '驗證資料不完整', 'verification.aggregate': '{0} 個選定 AC：{1} 個通過、{2} 個發現問題、{3} 個無法完成評估。', 'verification.unavailable': '無法使用', 'verification.run': '執行 ID：{0}。開始：{1}。完成：{2}。', 'verification.fullContract': '完整可執行契約', 'verification.scopeFromSpec': '由 Spec 文件選取', 'verification.scopeFromAc': '由明確 AC ID 選取', 'verification.scope': '{0}：{1}。隱藏資料列：{2}。Property：{3}。', 'verification.scopedPass': '這個 PASS 只代表選定的 AC 通過，不代表完整可執行契約通過。', 'verification.filters': '驗證報告篩選器', 'verification.find': '尋找 AC 或案例', 'verification.contractMatchesSeal': '契約完整性已通過：完整可執行契約符合機械封印。', 'verification.contractMismatch': '契約完整性失敗：完整可執行契約已不符合機械封印，因此未執行下游 AC 工作。', 'verification.contractUnverified': '契約完整性缺少可信的本次執行證據，因此未執行下游 AC 工作。', 'verification.contractIntegrity': '契約完整性', 'verification.publicAcceptance': '公開驗收', 'verification.hiddenTests': '隱藏測試', 'verification.propertyTesting': '性質導向測試', 'verification.mutationTesting': '突變測試', 'verification.outline': '驗證',
+      'verification.title': '驗證報告', 'verification.pass': '驗證通過', 'verification.fail': '驗證發現問題', 'verification.incomplete': '驗證資料不完整', 'verification.aggregate': '{0} 個選定 AC：{1} 個通過、{2} 個發現問題、{3} 個無法完成評估。', 'verification.unavailable': '無法使用', 'verification.run': '執行 ID：{0}。開始：{1}。完成：{2}。', 'verification.fullContract': '完整可執行契約', 'verification.scopeFromAc': '由明確 AC ID 選取', 'verification.scope': '{0}：{1}。隱藏資料列：{2}。Property：{3}。', 'verification.scopedPass': '這個 PASS 只代表選定的 AC 通過，不代表完整可執行契約通過。', 'verification.filters': '驗證報告篩選器', 'verification.find': '尋找 AC 或案例', 'verification.contractMatchesSeal': '契約完整性已通過：完整可執行契約符合機械封印。', 'verification.contractMismatch': '契約完整性失敗：完整可執行契約已不符合機械封印，因此未執行下游 AC 工作。', 'verification.contractUnverified': '契約完整性缺少可信的本次執行證據，因此未執行下游 AC 工作。', 'verification.contractIntegrity': '契約完整性', 'verification.publicAcceptance': '公開驗收', 'verification.hiddenTests': '隱藏測試', 'verification.propertyTesting': '性質導向測試', 'verification.mutationTesting': '突變測試', 'verification.outline': '驗證',
       'shell.skipLink': '跳至報告內容', 'shell.outline': '報告大綱'
     }
   };
@@ -348,62 +346,94 @@
     if (lang === 'java') return javaTokens(raw).map(tokenHtml).join('');
     if (lang === 'json') return sourceTokens(raw, /"(?:\\.|[^"\\])*"(?=\s*:)|-?\b\d+(?:\.\d+)?\b/g, value => value.startsWith('"') ? 'json-key' : 'number').map(tokenHtml).join('');
     if (lang === 'yaml' || lang === 'yml') return sourceTokens(raw, /(^|\n)\s*[\w.-]+:/g, 'yaml-key').map(tokenHtml).join('');
-    if (lang === 'markdown' || lang === 'md') return sourceTokens(raw, /(^|\n)(#{1,6}|[-*+] |\d+\. )/g, 'markdown').map(tokenHtml).join('');
-    if (lang === 'mermaid') return `<span class="tok-mermaid">${e(raw)}</span>`;
     return e(raw);
   };
   const code = (language, source) => `<pre><code>${highlight(language, source)}</code></pre>`;
-  const markdownBlock = block => {
-    const anchor = block.anchorId ? ` id="ac-${id(block.anchorId)}"` : '';
-    const children = block.children || [];
-    const renderChildren = () => children.map(markdownBlock).join('');
-    const legacyItems = (block.items || []).map(item => `<li>${inline(item)}</li>`).join('');
-    const legacyTaskItems = (block.items || []).map(item => { const checked = /^\[x]/i.test(item); return `<li><input type="checkbox" disabled ${checked ? 'checked' : ''}>${inline(item.replace(/^\[[ xX]]\s*/, ''))}</li>`; }).join('');
-    const listItems = children.length ? renderChildren() : block.kind === 'TASK_LIST' ? legacyTaskItems : legacyItems;
-    switch (block.kind) {
-      case 'HEADING': { const level = Math.min(Math.max((block.headingLevel || 1) + 1, 2), 6); return `<h${level}${anchor}>${inline(block.text)}</h${level}>`; }
-      case 'PARAGRAPH': return `<p${anchor}>${inline(block.text)}</p>`;
-      case 'LIST': return `<ul${anchor}>${listItems}</ul>`;
-      case 'ORDERED_LIST': return `<ol${anchor}>${listItems}</ol>`;
-      case 'TASK_LIST': return `<ul class="task-list"${anchor}>${listItems}</ul>`;
-      case 'LIST_ITEM': {
-        const marker = /^\[[ xX]\]$/.test(String(block.text || '')) ? String(block.text).toLowerCase() : '';
-        const checkbox = marker ? `<input type="checkbox" disabled ${marker === '[x]' ? 'checked' : ''}>` : '';
-        return `<li>${checkbox}${children.length ? renderChildren() : inline(block.text || '')}</li>`;
-      }
-      case 'BLOCK_QUOTE': return `<blockquote${anchor}>${children.length ? renderChildren() : inline(block.text || '')}</blockquote>`;
-      case 'HORIZONTAL_RULE': return '<hr>';
-      case 'TABLE': return `<div class="table-wrap"${anchor}><table><thead><tr>${(block.tableHeaders || []).map(head => `<th>${inline(head)}</th>`).join('')}</tr></thead><tbody>${(block.tableRows || []).map(row => `<tr>${row.map(cell => `<td>${inline(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-      case 'IMAGE': {
-        const destination = String(block.destination || ''); const source = /^assets\/spec\/[a-f0-9]{64}\.[a-z0-9]+$/.test(destination);
-        if (source) return `<figure${anchor}><img src="${e(destination)}" alt="${e(block.text)}"${block.title ? ` title="${e(block.title)}"` : ''}><figcaption>${inline(block.text)}</figcaption></figure>`;
-        const safe = safeHref(destination); const link = safe ? ` <a href="${e(safe)}" target="_blank" rel="noopener">${t('image.openRemote')}</a>` : '';
-        return `<div class="image-placeholder"${anchor}><strong>${t('image.unavailable')}</strong> ${inline(block.text || t('image.noAlt'))} ${e(block.title || '')}${link}</div>`;
-      }
-      case 'MERMAID': return `<section class="mermaid-panel"${anchor}><div class="mermaid-diagram"><div class="mermaid-source" hidden>${e(block.text)}</div></div><details><summary>${t('mermaid.source')}</summary>${code('mermaid', block.text)}</details></section>`;
-      case 'CODE_FENCE': return `<section${anchor}>${code(block.language, block.text)}</section>`;
-      case 'ACCEPTANCE_MARKER': {
-        const condition = (data.acceptanceConditions || []).find(item => item.acId === block.anchorId);
-        return condition ? reviewAc(condition, true) : '';
-      }
-      default: return `<section${anchor}><p class="meta">${t('markdown.unrenderable')}</p>${code(block.language || 'markdown', block.text)}</section>`;
-    }
+  const javadocTags = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'pre', 'code', 'a', 'em', 'strong', 'b', 'i', 'blockquote', 'br', 'hr']);
+  const javadocText = text => e(text).replace(/&amp;(?=(?:#[0-9]+|#x[0-9a-f]+|[A-Za-z][A-Za-z0-9]*);)/gi, '&');
+  const javadocInlineTag = (name, value) => {
+    if (name === 'code') return `<code>${e(value)}</code>`;
+    if (name === 'literal') return e(value);
+    const link = value.trim().match(/^(\S+)\s*([\s\S]*)$/);
+    const label = link?.[2] || link?.[1] || '';
+    return name === 'link' ? `<code>${e(label)}</code>` : e(label);
   };
-  const documentView = document => `<article class="document" id="document-${id(document.path)}"><p class="document-identity"><code>${e(document.path)}</code></p>${(document.blocks || []).map(markdownBlock).join('')}</article>`;
+  const javadoc = source => {
+    const tokens = /\{@(code|literal|link|linkplain)\s+|<(\/?)([a-z][a-z0-9]*)(?=[\s/>])((?:[^<>"']|"[^"<>]*"|'[^'<>]*')*)>/gi;
+    const open = [];
+    let position = 0;
+    let html = '';
+    for (let token = tokens.exec(source); token; token = tokens.exec(source)) {
+      html += javadocText(source.slice(position, token.index));
+      position = tokens.lastIndex;
+      if (token[1]) {
+        let depth = 1;
+        let end = position;
+        while (end < source.length && depth) {
+          const character = source[end++];
+          if (character === '{') depth += 1;
+          if (character === '}') depth -= 1;
+        }
+        if (depth) return html + javadocText(source.slice(token.index)) + open.reverse().map(tag => `</${tag}>`).join('');
+        html += javadocInlineTag(token[1].toLowerCase(), source.slice(position, end - 1));
+        tokens.lastIndex = position = end;
+        continue;
+      }
+      const tag = token[3].toLowerCase();
+      if (!javadocTags.has(tag)) {
+        html += e(token[0]);
+      } else if (token[2]) {
+        const start = open.lastIndexOf(tag);
+        if (start >= 0) html += open.splice(start).reverse().map(tag => `</${tag}>`).join('');
+      } else if (tag === 'a') {
+        const destination = token[4].match(/^\s+href\s*=\s*(?:"([^"]*)"|'([^']*)')\s*$/i);
+        const href = (destination?.[1] ?? destination?.[2] ?? '').replaceAll('&amp;', '&');
+        if (safeHref(href) && !/[\s\u0000-\u001f]/.test(href)) {
+          html += `<a href="${e(href)}" rel="noopener">`;
+          open.push(tag);
+        } else {
+          html += e(token[0]);
+        }
+      } else {
+        html += `<${tag}>`;
+        if (tag !== 'br' && tag !== 'hr') open.push(tag);
+      }
+    }
+    return html + javadocText(source.slice(position)) + open.reverse().map(tag => `</${tag}>`).join('');
+  };
+  const javadocSection = (label, source, heading) => source?.trim()
+    ? `<section class="javadoc-context"><h${heading}>${t(label)}</h${heading}><div class="javadoc">${javadoc(source)}</div></section>`
+    : '';
   const visibility = value => value === 'HIDDEN' ? `<span class="badge HIDDEN">${t('visibility.hidden')}</span>` : `<span class="badge PUBLIC">${t('visibility.public')}</span>`;
-  const method = item => item?.sourceCode ? `<details><summary>${t('method.source')}</summary><p class="meta">${t('method.description')}</p>${item.methodIdentity ? `<p class="technical-meta"><code>${e(item.methodIdentity)}</code>${item.sourceFile ? `, ${e(item.sourceFile)}:${e(item.sourceLine)}` : ''}</p>` : ''}${code('java', item.sourceCode)}</details>` : `<p class="meta">${t('method.unavailable')}</p>`;
+  const method = item => item?.sourceCode ? `<details><summary>${t('method.source')}</summary><p class="meta">${t('review.classMethodDescription')}</p>${item.methodIdentity ? `<p class="technical-meta"><code>${e(item.methodIdentity)}</code>${item.sourceFile ? `, ${e(item.sourceFile)}:${e(item.sourceLine)}` : ''}</p>` : ''}${code('java', item.sourceCode)}</details>` : `<p class="meta">${t('method.unavailable')}</p>`;
   const reviewCase = item => `<article class="case-card"><p>${visibility(item.visibility)} <strong>${e(item.caseId)}</strong></p>${scenario(item.scenario?.length ? item.scenario : [], false)}<details class="case-values"><summary>${t('case.valuesSummary')}</summary><div class="case-grid"><section><h4>${t('inputs')}</h4>${values(item.inputs)}</section><section><h4>${t('expectedResult')}</h4>${values(item.expected)}</section></div></details></article>`;
   const reviewProperties = properties => !(properties || []).length ? '' : `<section><h4>${t('property.declarations')}</h4>${properties.map(property => `<article class="case-card"><strong>${e(property.title)}</strong><p class="meta"><code>${e(property.methodIdentity)}</code>. ${t('property.tries', e(property.tries), e(property.maxDiscards), e(property.maxShrinks))}</p><details><summary>${t('property.details')}</summary><p class="technical-meta">${e(property.sourceFile)}:${e(property.sourceLine)}</p>${code('java', property.sourceCode)}</details></article>`).join('')}</section>`;
   const advisories = () => !(data.contractQualityAdvisories || []).length ? '' : `<section class="report-section" id="contract-quality-advisories"><h2>${t('advisory.heading')}</h2><p>${t('advisory.description')}</p>${data.contractQualityAdvisories.map(advisory => `<div class="advisory"><p><strong>${e(advisory.ruleCode)}</strong> ${t('advisory.for')} <a href="#review-${id(advisory.acId)}">${e(advisory.acId)}</a></p><p>${e(advisory.expectedPath)}. ${t('advisory.publicRows', e(advisory.publicCount))} ${t('advisory.reviewerRows', e(advisory.hiddenCount))}</p></div>`).join('')}</section>`;
-  const reviewAc = (item, inlineProjection = false) => `<article class="ac-review topplecat-projection" id="review-${id(item.acId)}"><div class="projection-label"><strong>${t('review.projection')}</strong><span>${t('review.projectionDescription')}</span></div><div class="ac-heading"><span class="ac-id">${e(item.acId)}</span><h3>${e(item.title)}</h3></div>${item.location?.documentPath ? `<p class="meta">${t('review.selectedSdd')}: <code>${e(item.location.documentPath)}</code>, ${t('review.documentPosition', e(item.location.documentPosition))}</p>` : `<p class="meta">${t('review.noSpec')}</p>`}<h4>${t('review.material')}</h4>${(item.cases || []).map(reviewCase).join('') || `<p class="meta">${t('review.noRows')}</p>`}${reviewProperties(item.properties)}${method(item.method)}<details><summary>${t('review.techSummary')}</summary><p class="technical-meta">${t('review.techMeta')}</p></details></article>`;
+  const reviewStepSources = (sources = {}) => Object.entries(sources).map(([identity, source]) =>
+    `<details class="review-step-source"><summary>${t('review.stepSource')} <code>${e(identity)}</code></summary>${source ? code('java', source) : `<p class="meta">${t('review.stepUnavailable')}</p>`}</details>`
+  ).join('');
+  const reviewAc = item => {
+    const heading = `<div class="ac-heading"><span class="ac-id">${e(item.acId)}</span><h3>${e(item.title)}</h3></div>`;
+    const rows = (item.cases || []).map(reviewCase).join('') || `<p class="meta">${t('review.noRows')}</p>`;
+    const context = javadocSection('review.methodContext', page.acceptanceJavadocs?.[item.acId], 4);
+    const steps = reviewStepSources(page.stepSources?.[item.acId]);
+    return `<article class="ac-review" id="review-${id(item.acId)}">${heading}${context}<h4>${t('review.material')}</h4>${rows}${reviewProperties(item.properties)}${method(item.method)}${steps}</article>`;
+  };
   const reviewPage = () => {
-    document.title = t('review.title'); document.getElementById('title').textContent = t('review.title'); document.getElementById('notice').textContent = t('review.notice');
-    const docs = data.selectedSpecDocuments || [];
-    const docIntro = docs.length ? t('review.withDocs') : t('review.withoutDocs');
-    document.getElementById('summary').innerHTML = `<section class="report-intro"><h2>${t('review.notice')}</h2><p>${docIntro}</p></section>`;
-    const documentHtml = docs.length ? `<section class="report-section" id="selected-documents"><h2>${t('review.selectedDocuments')}</h2>${docs.map(documentView).join('')}</section>` : `<section class="report-section" id="executable-material"><h2>${t('review.material')}</h2>${(data.acceptanceConditions || []).map(item => reviewAc(item, false)).join('')}</section>`;
-    document.getElementById('report').innerHTML = `${documentHtml}${advisories()}`;
-    document.getElementById('outline').innerHTML = `<h2>${t('review.outline')}</h2>${docs.map(doc => `<a href="#document-${id(doc.path)}">${e(doc.path)}</a>`).join('')}${(data.acceptanceConditions || []).map(ac => `<a href="#review-${id(ac.acId)}">${e(ac.acId)}</a>`).join('')}${(data.contractQualityAdvisories || []).length ? `<a href="#contract-quality-advisories">${t('review.advisories')}</a>` : ''}`;
+    const title = reviewIndex ? t('review.classIndex') : page.title;
+    document.title = title;
+    document.getElementById('title').textContent = title;
+    document.getElementById('notice').textContent = t('review.notice');
+    if (reviewIndex) {
+      const classes = (data.classes || []).map(item => `<li><a href="${e(item.path)}">${e(item.title)}</a> <code>${e(item.className)}</code></li>`).join('');
+      document.getElementById('report').innerHTML = `<section class="report-section"><h2>${t('review.classes')}</h2><ul class="review-class-list">${classes}</ul></section>`;
+      document.getElementById('outline').hidden = true;
+      document.getElementById('main-content').classList.add('review-index');
+      return;
+    }
+    document.getElementById('summary').innerHTML = `<section class="report-intro"><p><code>${e(page.className)}</code></p>${javadocSection('review.classContext', page.classJavadoc, 2)}</section>`;
+    document.getElementById('report').innerHTML = `<section class="report-section" id="executable-material"><h2>${t('review.material')}</h2>${(data.acceptanceConditions || []).map(reviewAc).join('')}</section>${advisories()}`;
+    document.getElementById('outline').innerHTML = `<a href="../../index.html">${t('review.classIndex')}</a><h2>${t('review.outline')}</h2>${(data.acceptanceConditions || []).map(ac => `<a href="#review-${id(ac.acId)}">${e(ac.acId)}</a>`).join('')}${(data.contractQualityAdvisories || []).length ? `<a href="#contract-quality-advisories">${t('review.advisories')}</a>` : ''}`;
   };
   const gate = name => (data.gates || []).find(item => item.name === name) || { name, verdict: 'INCOMPLETE', reason: t('gate.evidenceUnavailable') };
   const gateCard = item => `<div class="gate-card ${e(item.verdict)}"><p>${badge(item.verdict)} <strong>${e(item.name)}</strong></p>${item.reason ? `<p>${t('gate.canonicalReason', `<code>${e(item.reason)}</code>`)}</p>` : ''}</div>`;
@@ -608,7 +638,7 @@
     document.title = t('verification.title'); document.getElementById('title').textContent = t('verification.title');
     const conclusion = data.verdict === 'PASS' ? t('verification.pass') : data.verdict === 'FAIL' ? t('verification.fail') : t('verification.incomplete');
     document.getElementById('notice').textContent = conclusion;
-    const run = data.run || {}; const scope = data.deliveryScope || {}; const selectedIds = scope.acceptanceConditionIds || []; const selected = selectedIds.join(', ') || t('verification.fullContract'); const scopeSource = !selectedIds.length ? t('verification.fullContract') : (scope.specDocuments || []).length ? t('verification.scopeFromSpec') : t('verification.scopeFromAc'); const scopedPassExplanation = data.verdict === 'PASS' && selectedIds.length ? `<p class="meta scoped-pass">${e(t('verification.scopedPass'))}</p>` : '';
+    const run = data.run || {}; const scope = data.deliveryScope || {}; const selectedIds = scope.acceptanceConditionIds || []; const selected = selectedIds.join(', ') || t('verification.fullContract'); const scopeSource = scope.testClass ? t('verification.scopeFromClass', scope.testClass) : !selectedIds.length ? t('verification.fullContract') : t('verification.scopeFromAc'); const scopedPassExplanation = data.verdict === 'PASS' && selectedIds.length ? `<p class="meta scoped-pass">${e(t('verification.scopedPass'))}</p>` : '';
     const acs = data.acceptanceConditions || [];
     const passed = run.passedAcceptanceConditionCount ?? acs.filter(ac => ac.status === 'PASS').length;
     const failed = run.failedAcceptanceConditionCount ?? acs.filter(ac => ac.status === 'FAIL').length;
@@ -998,8 +1028,4 @@
     });
   }
   installInformationControls();
-  document.querySelectorAll('.mermaid-diagram').forEach(container => {
-    const source = container.querySelector('.mermaid-source')?.textContent || '';
-    try { container.innerHTML = window.ToppleCatMermaid.render(source); } catch (_error) { container.innerHTML = `<p class="mermaid-error">${t('mermaid.error')}</p>`; }
-  });
 })();

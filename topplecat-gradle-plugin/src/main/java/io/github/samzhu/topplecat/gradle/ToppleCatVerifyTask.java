@@ -10,13 +10,24 @@ public abstract class ToppleCatVerifyTask extends ToppleCatScopedTask {
       option = "ac",
       description =
           "Acceptance Condition to verify; may be supplied more than once. Cannot be combined with"
-              + " --spec.")
+              + " --test-class.")
   public void setAcceptanceConditions(List<String> acIds) {
     ToppleCatExtension extension = getProject().getExtensions().getByType(ToppleCatExtension.class);
     extension
         .getCommandLineAcceptanceConditionIds()
         .set(acIds == null ? List.of() : List.copyOf(acIds));
     extension.getCommandLineAcceptanceConditionsProvided().set(true);
+  }
+
+  @Option(
+      option = "test-class",
+      description = "Verify one Java acceptance test class by full binary name.")
+  public void setTestClasses(List<String> names) {
+    getProject()
+        .getExtensions()
+        .getByType(ToppleCatExtension.class)
+        .getCommandLineVerifyClasses()
+        .set(List.copyOf(names));
   }
 
   @Option(

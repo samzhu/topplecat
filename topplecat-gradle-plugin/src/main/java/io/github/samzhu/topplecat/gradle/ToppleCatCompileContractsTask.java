@@ -1,10 +1,13 @@
 package io.github.samzhu.topplecat.gradle;
 
 import io.github.samzhu.topplecat.core.CompilerScenarioDescriptor;
+import io.github.samzhu.topplecat.core.Hashing;
+import io.github.samzhu.topplecat.junit.CompilerReviewSources;
 import io.github.samzhu.topplecat.junit.ToppleAcceptanceProcessor;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -19,6 +22,8 @@ import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.provider.Property;
+import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.PathSensitive;
@@ -41,6 +46,13 @@ public abstract class ToppleCatCompileContractsTask extends DefaultTask {
   @InputFiles
   @PathSensitive(PathSensitivity.RELATIVE)
   public abstract ConfigurableFileCollection getCompileClasspath();
+
+  @Input
+  public abstract Property<Boolean> getReviewSources();
+
+  public ToppleCatCompileContractsTask() {
+    getReviewSources().convention(false);
+  }
 
   @OutputDirectory
   public abstract DirectoryProperty getDescriptorClassesDirectory();
@@ -76,20 +88,26 @@ public abstract class ToppleCatCompileContractsTask extends DefaultTask {
     // the archive file systems needed by the Seal-time javac source-closure pass.
     StandardJavaFileManager files = compiler.getStandardFileManager(diagnostics, null, null);
     List<String> options =
-        List.of(
-            "-proc:only",
-            "-classpath",
-            classpath(
-                getCompileClasspath().getFiles().stream().map(file -> file.toPath()).toList()),
-            "-processorpath",
-            classpath(
-                List.of(
-                    codeSource(ToppleAcceptanceProcessor.class),
-                    codeSource(CompilerScenarioDescriptor.class))),
-            "-processor",
-            ToppleAcceptanceProcessor.class.getName(),
-            "-d",
-            output.toString());
+        new ArrayList<>(
+            List.of(
+                "-proc:only",
+                "-classpath",
+                classpath(
+                    getCompileClasspath().getFiles().stream().map(file -> file.toPath()).toList()),
+                "-processorpath",
+                classpath(
+                    List.of(
+                        codeSource(ToppleAcceptanceProcessor.class),
+                        codeSource(CompilerScenarioDescriptor.class))),
+                "-processor",
+                ToppleAcceptanceProcessor.class.getName(),
+                "-d",
+                output.toString()));
+    boolean review = getReviewSources().get();
+    List<String> sourceDigests = review ? sourceDigests(sources) : List.of();
+    if (review) {
+      options.add("-A" + CompilerReviewSources.OPTION + "=true");
+    }
     boolean success =
         Boolean.TRUE.equals(
             compiler
@@ -105,6 +123,23 @@ public abstract class ToppleCatCompileContractsTask extends DefaultTask {
       throw new GradleException(
           "ToppleCat compiler validation failed:\n" + diagnostics(diagnostics));
     }
+    if (review && !sourceDigests.equals(sourceDigests(sources))) {
+      clean(output);
+      throw new GradleException(
+          "Java test sources changed during Spec Review compilation. Retry Review.");
+    }
+  }
+
+  private static List<String> sourceDigests(List<Path> sources) {
+    List<String> digests = new ArrayList<>();
+    for (Path source : sources) {
+      try {
+        digests.add(Hashing.sha256(Files.readAllBytes(source)));
+      } catch (IOException exception) {
+        throw new GradleException("Cannot read Java test source " + source, exception);
+      }
+    }
+    return digests;
   }
 
   private static String classpath(List<Path> files) {

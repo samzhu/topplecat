@@ -1,97 +1,68 @@
 ---
 name: topplecat-acceptance
-description: Bind selected Spec Acceptance Conditions to ToppleCat Java/JUnit executable contracts. Use when authoring Acceptance Methods, public or reviewer-owned Typed Case Rows, or optional Property-Based Testing declarations for a Java delivery.
+description: Bind human-confirmed Acceptance Conditions to ToppleCat Java/JUnit executable contracts. Use when turning a supplied Spec draft into Java, or authoring Acceptance Methods, public or reviewer-owned Typed Case Rows, and optional Property-Based Testing declarations.
 metadata:
   topplecat-version: "0.2.2"
 ---
 
 # ToppleCat acceptance
 
-Read `CONTEXT.md`. Build one Executable Contract for the human-selected Java
-delivery; the active SDD tool owns upstream Spec structure and lifecycle.
+Read `GLOSSARY.md` for terminology when the repository provides it. The human
+or External Workflow owns the rules, delivery scope, and original Spec.
+
+ToppleCat is a Gradle plugin and JUnit library for executable acceptance tests.
+One Acceptance Condition (AC) names one confirmed business rule. One Java
+Acceptance Method binds that ID to a Given/When/Then Scenario and runs it for
+each matching JSON/YAML Typed Case Row. Review generates HTML before execution.
+Verify runs the sealed contract and produces evidence for the Reviewer.
 
 ## 1. Ground the selected contract
 
-Human or upstream SDD supplies one or more exact repository-relative canonical Markdown
-paths. Never guess, search, follow links, select implicitly, normalize
-an absolute path, or choose a current document from repository state. A selected
-path names the complete document; the product CommonMark parser derives its AC
-inventory only from the exact standalone `<!-- topplecat:acceptance:AC-ID -->` marker,
-the selected Spec's exact standalone ID-bearing marker. Examples include
-`<!-- topplecat:acceptance:AC-CHECKOUT-001 -->`. A visible heading is not an AC declaration:
-headings, ordinary mentions, and marker proximity are authored Markdown
-readability only.
+If the human provides a Spec draft, read the supplied document in full as
+authoring input. An ordinary `spec.md` is enough. Preserve approved meaning
+and existing AC IDs. Return unclear rules or proposed new AC IDs to their human
+owner for confirmation before binding them. Use existing production and test
+sources to locate integration points; the human confirms requirements.
 
-Pass the same exact relative path set to Check, Review, and scoped Verify. An
-absolute, absent, ambiguous, missing, missing-file, structurally invalid, insufficient, or
-thin-wrapper selection stops before commands, scope, narratives, or either
-handoff. Route only the responsible human or upstream SDD owner and the
-smallest repair. Never fall back to whole-contract material and never expose a
-machine-specific path or wrapper destination.
-
-Read every Selected Spec Document in full. A path selects the whole document;
-its AC inventory is the ordered set of valid ID-bearing markers, not the first
-`AC-...` mention. Each marker ID occurs exactly once across the selected
-documents. The marker order is preserved; different IDs may be before/after prose or
-consecutive. Duplicate, malformed, legacy generic, or container-nested
-directives produce repairable product diagnostics and never fall back to heading
-pairing.
-With no selected paths (no `--spec` selection), inventory every bound AC and
-prepare whole-contract Check/Verify/Seal only; do not claim that a Spec Review
-is ready.
-Whole-contract scope has no selected documents or AC IDs; bound IDs describe
-the complete executable contract, never selected scope.
-
-Keep selected failures separate from whole-contract maintenance: stop before
-commands, scope, narratives, or either handoff; route only owner and repair
-action. Do not guess paths, follow wrapper links, or expose diagnostics.
-Use upstream rules and human clarifications as authoritative; production and
-tests only locate integration seams.
-
-Return missing AC identity or ambiguous rules for authoritative correction.
-Place a marker near its related business prose when that improves readability,
-but never treat proximity or heading shape as validity.
-For each AC establish a stable identity, state/action/result, success/rejection/
-boundary/combination behavior, public examples, and independent reviewer rows.
-Ask one to three concrete questions when rules allow different implementations.
-
-Complete this step when the selected documents and every parser-derived AC are
-accounted for, or every bound AC is accounted for in the whole-contract branch.
+For Java-first work, use the confirmed rules and existing executable contract.
+For each AC, establish its stable identity, precondition, action, outcome,
+public examples, and independent reviewer rows. Preserve authored
+Gherkin-style Given/When/Then/And/But narratives, including wording and group
+order. Never read or translate .feature files.
 
 ## 2. Bind every AC
 
-Read [the authoring reference](references/authoring.md) before editing Java or
-case data. Bind each AC to one public `@ToppleAcceptanceTest` method and
-confirmed public rows; add independent reviewer rows and bounded
-`@ToppleProperty` only for recorded invariants. Use business-readable
-`@DisplayName`, `@As` Step sentences, and `c.verify(...)`; discarded generator
-inputs remain neutral evidence, not rows or new rules.
+Read the [complete Java and YAML example](references/authoring.md#complete-checkout-example)
+before editing Java or case data. Bind each AC to one public `@ToppleAcceptanceTest` method and
+confirmed public rows. Use class Javadoc for feature context and method Javadoc
+for Scenario background and labeled reference examples. Use `@DisplayName`
+and `@As` Step sentences for readable labels, and `c.verify(...)` for checked
+expectations. Add independent reviewer rows. Add `@ToppleProperty` for
+recorded invariants. Discarded generator inputs are Current-run Evidence.
 
-Complete this step only when every AC maps one-to-one to Java, rows and expected
-values have assertion opportunities, Properties name subject/invariant, and
-Steps have business-readable `@As` prose.
+After authoring, the Java contract and JSON/YAML rows are what the team
+maintains and what ToppleCat checks. The human decides whether to retain the
+original draft.
 
 ## 3. Design the safeguards
 
-Read [the safeguards reference](references/safeguards.md). Keep each safeguard
-independent: state its challenge, authored evidence, and missing coverage.
+Read the [safeguards reference](references/safeguards.md). For each independent
+safeguard, identify its challenge, authored evidence, and unresolved gaps.
 
 ## 4. Prepare a reviewable handoff
 
-Read [the reports reference](references/reports.md). Its `commands` field is
-the user-facing Gradle task handoff, never a read or inspection log. Map selected Spec paths—or
-the all-bound-AC scope—to AC IDs, methods, public rows, reviewer rows,
-Properties, safeguard choices, and unresolved gaps. Create separate public handoff
-and reviewer handoff; Reviewer-only values, identifiers, paths, and source names
-stay in the reviewer handoff. Read existing handoff JSON artifacts and copy
-their entries verbatim; do not reconstruct them from Java or case sources.
-Successful handoffs leave failure routing empty.
+Read the [reports reference](references/reports.md). For a class selection, use
+the exact binary class name explicitly supplied or confirmed by the human.
+Verify may instead take explicit Java-declared AC IDs. For whole-contract work,
+inventory every bound AC. Never replace an invalid explicit selection with
+the whole-contract branch. Return the owner and smallest repair.
 
-Give the Implementation Agent only public material. External Workflow receives
-the exact Spec selection and Current-run Evidence. The Reviewer reads both HTML
-reports and alone decides whether to accept the delivery.
+Provide commands for the selected scope. Map the ACs to methods, public rows,
+reviewer rows, Properties, safeguard choices, and unresolved gaps. Keep the
+public handoff and reviewer handoff separate. Where handoff JSON artifacts
+already exist, preserve their authored entries verbatim.
 
-Preserve authored Gherkin-style Given/When/Then/And/But narratives verbatim, including keywords,
-wording, order, and separate groups. Never read or translate .feature files;
-never register, generate, or execute them. Return insufficient rules to the
-canonical Spec owner.
+Give the Implementation Agent only public material and safe Gate-level
+feedback. The Reviewer reads both HTML reports and alone decides whether to
+accept the delivery. External Workflow may execute the tasks and consume
+Current-run Evidence.

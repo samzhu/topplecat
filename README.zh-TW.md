@@ -82,12 +82,12 @@ agent feedback。報告也會在 Mutation Testing 與容易陌生的卡片術語
 ## 快速開始
 
 ToppleCat 0.2.2 是目前的 tagged release line，但這次 release 尚未發布到 Maven Central。
-本 checkout 的 selected-Spec Review 行為不在已發布的 0.2.0 中。若要現在使用
+已發布的 0.2.0 沒有本 checkout 的 Java 類別審閱與驗證功能。若要現在使用
 0.2.2，請先 clone 本 repository 並執行 `./gradlew publishToMavenLocal`，
 再在使用端的 plugin 與 dependency repository 中把 `mavenLocal()` 放在
 `mavenCentral()` 前面。已發布的 0.2.0 artifact 仍可從
 [Maven Central](https://central.sonatype.com/namespace/io.github.samzhu.topplecat)
-取得，但不提供以下 selected-Spec 行為。使用端專案可以 target Java 17、21 或 25；
+取得。以下指令使用本 checkout 建置的套件。使用端專案可以 target Java 17、21 或 25；
 Gradle/plugin 的執行環境必須是 JDK 21 或 25，只使用 JDK 17 執行 ToppleCat 不受支援。
 
 `settings.gradle.kts`：
@@ -129,28 +129,25 @@ tasks.test { useJUnitPlatform() }
 實作前先準備並檢視功能 Spec，再封印完整契約。AI 宣稱完成後，正常流程會驗證整個專案：
 
 ```bash
-./gradlew toppleCatCheck --spec specs/checkout/spec.md
-./gradlew toppleCatReview --spec specs/checkout/spec.md
+./gradlew toppleCatCheck
+./gradlew toppleCatReview
 ./gradlew toppleCatSeal
 
 ./gradlew test
 ./gradlew toppleCatVerify
 ```
 
-若 AI 剛完成一段工作，Reviewer 想先快速確認那次範圍，可以用一份或多份 Spec，或重複
-指定 AC ID 來執行 Verify；兩種選法不能混用：
+若想先驗證這次交付，請指定一個完整 Java 類別名，或重複指定 AC ID。每次執行選一種方式。
 
 ```bash
-./gradlew toppleCatVerify --spec specs/checkout/spec.md
+./gradlew toppleCatVerify --test-class example.CheckoutAcceptanceTest
 ./gradlew toppleCatVerify --ac AC-CHECKOUT-THRESHOLD --ac AC-CHECKOUT-VIP
 ```
 
-`toppleCatCheck` 與 `toppleCatReview` 的每個 `--spec` 都必須是 repository-relative 的
-Markdown 檔案。完整選定文件使用精確、獨立一行的帶 ID marker，例如
-`<!-- topplecat:acceptance:AC-CHECKOUT-001 -->`，它是唯一的 AC identity 與 Review 插入點。
-標題可以是任意層級與文字；一般文字、清單、表格、連結、inline code 或 fenced code 中的
-引用不會選取 AC。重複、格式錯誤、舊 generic 或容器內 directive 會以可修復診斷失敗；
-`.feature` 檔案不會被讀取或翻譯。
+`toppleCatCheck` 會檢查完整可執行契約。`toppleCatReview` 預設在索引列出所有驗收測試類別。
+加上 `--test-class example.CheckoutAcceptanceTest` 可審閱一個類別。各頁呈現 Javadoc、
+情境步驟、案例輸入與預期結果，以及斷言的 Java 原始碼。若已有 Markdown 草稿，可交給
+acceptance skill 整理成 Java 測試、Javadoc 與 JSON/YAML 案例，之後在這些檔案中維護契約。
 
 範圍驗證報告會明說這種 `PASS` 只代表列出的 AC 通過，不代表完整可執行契約通過。CI
 應使用不帶選項的 `toppleCatVerify`。
@@ -243,7 +240,7 @@ ToppleCat 從可執行驗收邊界開始：
 - [驗證與證據](docs/guide/verification-and-evidence.md)
 - [產品定義](docs/product.md)
 - [架構](docs/architecture.md)
-- [共同語言](CONTEXT.md)
+- [詞彙表](GLOSSARY.md)
 - [文件索引](docs/README.md)
 - [0.2.2 release notes](docs/releases/0.2.2.zh-TW.md)
 - [0.2.0 release notes](docs/releases/0.2.0.zh-TW.md)

@@ -5,7 +5,7 @@ It is a handoff workspace, not a permanent archive.
 
 Current product facts belong in the [Product definition](../product.md),
 [Architecture](../architecture.md), [guides](../README.md), and
-[context glossary](../../CONTEXT.md).
+[glossary](../../GLOSSARY.md).
 
 ## Active designs
 
@@ -23,7 +23,7 @@ lasting part to the document that owns that kind of information:
 | Audience, product promise, use moments, responsibility boundary, product-fit test | `docs/product.md` |
 | Current modules, execution model, data flow, integrity, custody, information boundary | `docs/architecture.md` |
 | Current commands, authoring, configuration, result interpretation, troubleshooting | `docs/guide/` |
-| Precise product terms | `CONTEXT.md` |
+| Precise product terms | `GLOSSARY.md` |
 | Published version changes | `docs/releases/` |
 | Accepted behavior not implemented yet, with alternatives and acceptance evidence | `docs/design/` |
 | Completed task plan, technical spike, temporary research, duplicated explanation | Delete after its conclusion reaches the owner above |

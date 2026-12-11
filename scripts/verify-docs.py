@@ -24,7 +24,7 @@ ACTIVE_TERMINOLOGY_PATHS = (
     "docs/product.md",
     "docs/architecture.md",
     "docs/guide",
-    "CONTEXT.md",
+    "GLOSSARY.md",
     "docs/design",
     "docs/releases/0.2.0.md",
     "docs/releases/0.2.0.zh-TW.md",
@@ -65,7 +65,7 @@ REQUIRED_GUIDES = (
 )
 EXPECTED_ROOT_MARKDOWN_FILES = {
     "AGENTS.md",
-    "CONTEXT.md",
+    "GLOSSARY.md",
     "CONTRIBUTING.md",
     "DEVELOPMENT.md",
     "README.md",
@@ -82,7 +82,7 @@ REQUIRED_DOC_INDEX_LINKS = (
     "guide/troubleshooting.md",
     "architecture.md",
     "design/README.md",
-    "../CONTEXT.md",
+    "../GLOSSARY.md",
     "releases/0.2.0.md",
     "releases/0.2.0.zh-TW.md",
     "releases/0.2.2.md",
@@ -109,7 +109,7 @@ EXPECTED_RELEASE_FILES = {
 }
 RELEASE_NOTE = re.compile(r"^(\d+\.\d+\.\d+)(\.zh-TW)?\.md$")
 SEMVER_TAG = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
-CONTEXT_TERMS = (
+GLOSSARY_TERMS = (
     "Executable Contract",
     "Acceptance Condition",
     "Acceptance Method",
@@ -125,7 +125,6 @@ CONTEXT_TERMS = (
     "Property-Based Testing",
     "Independent Safeguard",
     "Spec Review",
-    "Selected Spec Document",
     "Verification Report",
     "Evidence Fidelity",
     "Delivery Scope",
@@ -148,7 +147,7 @@ SDK_REFERENCE_DOCUMENTS = (
     "site/docs/en/authoring-contracts.md",
     "site/docs/zh-TW/authoring-contracts.md",
 )
-MARKER_GUIDE_DOCUMENTS = (
+JAVA_WORKFLOW_DOCUMENTS = (
     "README.md",
     "README.zh-TW.md",
     "docs/guide/authoring.md",
@@ -320,13 +319,12 @@ def main() -> int:
     site_release_zh = (ROOT / "site/docs/zh-TW/release-notes.md").read_text(encoding="utf-8")
     if "Maven Central" not in site_release or "Maven Central" not in site_release_zh:
         failures.append("site current release notes must state the Maven Central publication boundary")
-    for relative in MARKER_GUIDE_DOCUMENTS:
-        marker_doc = ROOT / relative
-        marker_text = marker_doc.read_text(encoding="utf-8")
-        if "<!-- topplecat:acceptance -->" in marker_text:
-            failures.append(f"{relative}: current guidance must not teach the generic acceptance marker")
-        if "<!-- topplecat:acceptance:AC-ID -->" not in marker_text and "<!-- topplecat:acceptance:AC-" not in marker_text:
-            failures.append(f"{relative}: current guidance must show an ID-bearing acceptance marker")
+    for relative in JAVA_WORKFLOW_DOCUMENTS:
+        workflow_text = (ROOT / relative).read_text(encoding="utf-8")
+        if "<!-- topplecat:acceptance" in workflow_text:
+            failures.append(f"{relative}: current guidance must not teach Markdown acceptance markers")
+        if re.search(r"toppleCat(?:Check|Review|Verify) +--spec\b", workflow_text):
+            failures.append(f"{relative}: current workflow selects Java classes or ACs")
     for readme, required_unreleased in (
         (ROOT / "README.md", "not been published to Maven Central"),
         (ROOT / "README.zh-TW.md", "尚未發布到 Maven Central"),
@@ -361,16 +359,16 @@ def main() -> int:
     for required in REQUIRED_GUIDES:
         if not (ROOT / required).is_file():
             failures.append(f"required public guide is missing: {required}")
-    context = ROOT / "CONTEXT.md"
-    if not context.is_file():
-        failures.append("required root glossary is missing: CONTEXT.md")
+    glossary = ROOT / "GLOSSARY.md"
+    if not glossary.is_file():
+        failures.append("required root glossary is missing: GLOSSARY.md")
     else:
-        context_text = context.read_text(encoding="utf-8")
-        for term in CONTEXT_TERMS:
-            if term not in context_text:
-                failures.append(f"CONTEXT.md: missing canonical term {term}")
-        if "```" in context_text or "implementation plan" in context_text.lower():
-            failures.append("CONTEXT.md: must remain a glossary without code or implementation plans")
+        glossary_text = glossary.read_text(encoding="utf-8")
+        for term in GLOSSARY_TERMS:
+            if term not in glossary_text:
+                failures.append(f"GLOSSARY.md: missing canonical term {term}")
+        if "```" in glossary_text or "implementation plan" in glossary_text.lower():
+            failures.append("GLOSSARY.md: must remain a glossary without code or implementation plans")
     docs_index = ROOT / "docs/README.md"
     if not docs_index.is_file():
         failures.append("required documentation index is missing: docs/README.md")

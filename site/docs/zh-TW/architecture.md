@@ -41,10 +41,8 @@ copied_label: Copied
 （Mechanical Seal），再執行公開驗收和每一道已啟用的獨立檢查。最後寫出本次證據、
 私人報告與一個整體結果。
 
-Spec Review 的 Gradle Check 只讀取並雜湊每份選定的 canonical Markdown 文件一次，保存安全的
-選定文件 projection 與 AC marker 位置；Review 使用這份 checked projection，不會重新讀取
-來源。文件必須有精確的獨立帶 ID marker；標題只負責可讀性。一般文字引用與 `.feature`
-檔案不在這個邊界內。
+Spec Review 使用檢查過的 Java 資料。編譯器解析驗收方法與步驟，並擷取對應的 Javadoc
+與原始碼。Review 按類別各產生一份規格審閱頁。
 
 ## 哪些內容決定「做對了」 {#contract-authority}
 

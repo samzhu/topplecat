@@ -21,6 +21,17 @@ reusable `ToppleStage`. Its final `verify()` call compares the complete expected
 receipt. The report is the learning surface: it shows the failure-first result
 and the corresponding Gate for that synthetic delivery.
 
+## Review the Java contract
+
+The [synthetic Spec draft](specs/cart-orders.md) shows the rules that were
+transferred into the acceptance class and case rows. Review works from those
+checked artifacts.
+
+From the sample directory, run `./gradlew toppleCatReview` before sealing the
+contract. Open `build/topplecat/reports/review/index.html` and follow the link
+to `sample.cartorders.CouponAcceptanceTest`. To generate only its page, add
+`--test-class sample.cartorders.CouponAcceptanceTest`.
+
 ## What each lesson proves
 
 - **Public Acceptance** changes the service so visible Typed Case Rows fail.

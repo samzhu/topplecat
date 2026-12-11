@@ -1,5 +1,8 @@
 {
-  "reviewerRows": ["checkout-independent-boundary", "payment-independent-boundary"],
+  "reviewerRows": [
+    "checkout-independent-boundary",
+    "payment-independent-boundary"
+  ],
   "reviewerOnlyValue": "reviewer-secret-example",
-  "source": "src/hiddenTest/java/example/CheckoutHiddenTest.java"
+  "source": "src/hiddenTest/resources/topplecat/cases/checkout-reviewer.json"
 }

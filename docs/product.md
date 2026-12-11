@@ -45,28 +45,25 @@ coding agents while a human remains accountable for acceptance.
 
 ## Two core use moments
 
-1. **Before implementation handoff:** the human or External Workflow supplies
-   the canonical Markdown Spec selection. Spec Review renders each complete
-   selected document once and inserts the bound executable material at each
-   exact ID-bearing marker, so the business rule and checked examples share one
-   reading path. It contains no execution verdict.
+1. **Before implementation handoff:** Spec Review shows one page per Java
+   acceptance class. The Reviewer sees Javadoc beside the Scenario, expected
+   results, and source of the checks before the agent starts work.
 2. **After the agent's done claim:** formal Verify produces Current-run Evidence
    and Verification Report so the human can judge the delivery before accepting
    it or submitting a PR.
 
 The normal Verify command is the full-project command used in CI. A Reviewer
 may instead request a fast report for a just-finished feature by selecting its
-ACs through either Spec documents or explicit AC IDs. That report says exactly
+ACs through one Java acceptance class or explicit AC IDs. That report says exactly
 which ACs ran and, beside a scoped `PASS`, says it does not mean the complete
 executable contract passed. Sealing is never scoped: it always protects the
 complete executable contract and policy.
 
 Both HTML reports are human, reviewer-only reading surfaces. Java/JUnit
 Acceptance Methods and Typed Case Rows remain the Executable Contract;
-generated JSON and HTML are projections. The human or upstream workflow chooses
-the exact repository-relative canonical Markdown path or paths, and
-`topplecat-acceptance` carries that explicit selection into the product tasks.
-ToppleCat does not maintain a Spec registry or lifecycle record.
+generated JSON and HTML are projections. The acceptance skill can transfer a
+human-supplied Spec draft into Java, Javadoc, and Typed Case Rows. The human
+or upstream workflow decides which work to pursue and whether to keep the draft.
 
 ## Java adoption boundary
 
@@ -261,7 +258,7 @@ ToppleCat around it.
 | Product definition | Audience, product promise, use moments, ownership boundary, and product-fit test |
 | Architecture and guides | Current supported behavior, data flow, commands, diagnostics, and safety rules |
 | Design workspace | Accepted but not-yet-implemented decisions only |
-| Context glossary | One precise meaning for each ToppleCat domain term |
+| ToppleCat glossary | One precise meaning for each ToppleCat domain term |
 | Repository skills | Repeatable agent process and pointers to authoritative facts |
 
 The README remains an entrance rather than a reference manual. Exact operators,

@@ -14,6 +14,17 @@ The script uses an isolated reviewer state, seals reviewer material, expects
 the deliberately broken service to fail Verify through hidden typed rows, then
 applies the fixed service and verifies again.
 
+## Review the Java contract
+
+From the sample directory, run:
+
+```bash
+./gradlew toppleCatReview --test-class sample.cartorders.SpringCouponAcceptanceTest
+```
+
+Open `build/topplecat/reports/review/index.html` to read the prepared contract
+for that class. The verification report is produced separately after Verify.
+
 ## What to inspect
 
 Public acceptance and PBT run separately from reviewer-owned hidden rows.
@@ -21,6 +32,5 @@ The receipt is projected and verified once with `c.verify("receipt", receipt)`
 so one complete receipt is one Expected Consumption obligation. When a contract
 must verify independent top-level values, use JUnit `assertAll` so each
 `verify` gets an attempt.
-Inspect `evidence.json`, safe feedback, the reviewer-only Spec Review under
-`reports/review/index.html`, and the reviewer-only Verification Report under
-`reports/verification/index.html`.
+After Verify, inspect `evidence.json`, safe feedback, and the reviewer-only
+Verification Report at `build/topplecat/reports/verification/index.html`.

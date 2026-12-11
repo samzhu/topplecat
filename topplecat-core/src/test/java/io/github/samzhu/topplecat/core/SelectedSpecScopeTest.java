@@ -34,6 +34,16 @@ class SelectedSpecScopeTest {
   }
 
   @Test
+  void recordsClassSelectionAndRejectsAChangedClassIdentity() {
+    var scope = SelectedSpecScope.forTestClass("example.AuthTest", List.of("AC-A", "AC-B"));
+    String serialized = SelectedSpecScopeJson.write(scope);
+    assertEquals(scope, SelectedSpecScopeJson.read(serialized));
+    assertThrows(
+        RuntimeException.class,
+        () -> SelectedSpecScopeJson.read(serialized.replace("example.AuthTest", "example.OrderTest")));
+  }
+
+  @Test
   void rejectsADigestThatDoesNotMatchTheSelectedAcceptanceConditions() {
     assertThrows(
         ToppleCatException.class,

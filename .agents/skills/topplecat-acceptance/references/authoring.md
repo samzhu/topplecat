@@ -3,12 +3,9 @@
 ## Acceptance binding
 
 Put public acceptance source under `src/test/java`. Bind each AC in the
-human-selected delivery scope to exactly one literal method. When External
-Workflow supplies Selected Spec Document paths, include every AC loaded by an
-exact standalone ID-bearing marker in each complete document. With no
-`--spec` selection, every bound AC is in scope. The marker—not a heading,
-nearby prose, or ordinary AC reference—is the machine identity and Review
-insertion point.
+human-selected delivery scope to exactly one public Acceptance Method with a
+literal `AC-...` ID. For class-based delivery, the declaring class's exact
+binary name selects its ACs. With no selection, every bound AC is in scope.
 
 ```java
 @ToppleAcceptanceTest("AC-CHECKOUT-001")
@@ -51,6 +48,135 @@ be chosen per invocation with `--language en` or `--language zh-TW`; that
 localizes only ToppleCat-owned report prose, not authored values or canonical
 machine outcomes.
 
+## BDD acceptance scenarios
+
+Start with a human-confirmed behavior and stable AC ID. Preserve approved
+Scenario wording. Use class Javadoc for feature purpose, shared prerequisites,
+and references. Use method Javadoc for the reason behind an individual Scenario
+or a clearly labelled reference example. Put each runnable input and expected
+result in its Typed Case Row. Express what the test checks in its Step sentences
+and Java assertions.
+
+- **Given** states the business precondition, such as an unauthenticated caller
+  or an existing order.
+- **When** names the action. Include the API method, path or operation, and only
+  the inputs and headers that affect the outcome.
+- **Then** states the expected HTTP status and response checks. Specify whether
+  a field must exist, have a given type, or equal a given value. For a protocol
+  with a response-level error, check it separately from the HTTP status.
+- **And** states an additional observable outcome. When the AC covers persisted
+  state, read back the record after the request using its returned ID or business
+  key. Check the stated values or absence in a separate Step.
+
+For an unauthenticated `GET /api/me`, the approved rule might require status
+`401` and the presence of `title`, `status`, `detail`, `instance`, and `code`.
+For those checks, use `c.verify(...)` on the actual status and presence checks
+derived from the response. Allow extra fields unless the confirmed rule limits
+the field set. Keep illustrative strings in a labelled Javadoc example. For
+order creation, add a database readback Step if the approved rule requires
+that the persisted order has status `CREATED`.
+
+## Annotations and Javadoc
+
+| Where | What to write | How ToppleCat uses it |
+| --- | --- | --- |
+| Acceptance Method | `@ToppleAcceptanceTest("AC-…")` with a literal approved ID | Joins the method to its Typed Case Rows and Properties. The Given/When/Then calls define the Step order. |
+| Test class and Acceptance Method | JUnit `@DisplayName` | Supplies the page or AC title. Without the annotation, ToppleCat uses the simple class name or a title derived from the method name. `--test-class` uses the full binary class name. |
+| Stage method | `@As("Prepare a cart")` | Supplies the Step sentence. Named placeholders such as `{cart.subtotal}` refer to a Step parameter or its property. The Java method still performs the action or assertion. |
+| Optional Property method | `@ToppleProperty("AC-…")` and a readable `@DisplayName` | Binds a separately executed invariant to the same AC. |
+| Class Javadoc | Purpose, scope, and shared prerequisites | Appears once at the top of the class page. |
+| Acceptance Method Javadoc | Scenario rationale and clearly labelled examples | Appears alongside that method's Steps and cases. |
+
+Use ordinary `/** ... */` Javadoc immediately before the declaration and its
+annotations. Use `{@code ...}` for inline identifiers, `<pre>{@code ...}</pre>`
+for example code, and paragraphs, lists, tables, or safe links as needed.
+Ordinary `//` or `/* ... */` comments stay with the source. Put expected values
+in Typed Case Rows and enforce them in executable Step code. Review displays
+Javadoc as context and uses the checked Java bindings for the executable material.
+
+## Complete checkout example
+
+The confirmed behavior is that SAVE100 deducts 100 from an eligible cart. This
+example uses the sample project's `Cart`, `OrderService`, and `OrderReceipt`.
+In an adopting project, replace those types and the service call with the
+project's own public API. Write the test in `src/test/java/sample/cartorders/CouponAcceptanceTest.java`.
+
+```java
+package sample.cartorders;
+
+import io.github.samzhu.topplecat.junit.As;
+import io.github.samzhu.topplecat.junit.ToppleAcceptanceTest;
+import io.github.samzhu.topplecat.junit.ToppleCase;
+import io.github.samzhu.topplecat.junit.ToppleScenario;
+import io.github.samzhu.topplecat.junit.ToppleStage;
+import org.junit.jupiter.api.DisplayName;
+
+/** Reviews coupon behavior at checkout. Each cart contains at least one item. */
+@DisplayName("Checkout discounts")
+class CouponAcceptanceTest {
+  /**
+   * Checks the discount shown on the receipt for an eligible cart.
+   *
+   * <p>Illustrative receipt for a subtotal of 750:
+   * <pre>{@code {"discount": 100, "discountedSubtotal": 650}}</pre>
+   */
+  @ToppleAcceptanceTest("AC-CART-COUPON")
+  @DisplayName("SAVE100 reduces the order subtotal by 100")
+  void appliesCoupon(ToppleCase c, ToppleScenario scenario, CouponStage checkout) {
+    scenario.given(checkout).prepareCart(c.input("cart", Cart.class));
+    scenario.when(checkout).checkOut();
+    scenario.then(checkout).checkReceipt(c);
+  }
+
+  static class CouponStage extends ToppleStage {
+    private final OrderService orders = new OrderService();
+    private Cart cart;
+    private OrderReceipt receipt;
+
+    @As("Prepare a cart with subtotal {cart.subtotal}")
+    void prepareCart(Cart cart) {
+      this.cart = cart;
+    }
+
+    @As("Check out the cart")
+    void checkOut() {
+      receipt = orders.createOrder(cart);
+    }
+
+    @As("Compare the discount and discounted subtotal on the receipt")
+    void checkReceipt(ToppleCase c) {
+      c.verify("receipt", receipt);
+    }
+  }
+}
+```
+
+Put the runnable public example in `src/test/resources/topplecat/cases/coupon.yml`.
+
+```yaml
+- caseId: coupon-public-500
+  acId: AC-CART-COUPON
+  inputs:
+    cart:
+      customerId: customer-1
+      lines: [{sku: BOOK, quantity: 2, unitPrice: 250}]
+      subtotal: 500
+      coupon: SAVE100
+  expected:
+    receipt: {discount: 100, discountedSubtotal: 400}
+```
+
+The runnable case uses 500 and expects 400 after the discount. The 750 in the
+Javadoc is a reference example displayed by Review. For an independent reviewer
+case, use the same AC ID and schema under `src/hiddenTest/resources/topplecat/cases/`.
+For example, a reviewer might use an eligible cart with a subtotal of 800 and
+assert a receipt with a discount of 100 and a discounted subtotal of 700.
+Keep that case out of the Implementation Agent's handoff.
+
+The [report commands](reports.md#prepare-commands) explain Check, Review, Seal,
+and Verify. For this example, the class selector is
+`sample.cartorders.CouponAcceptanceTest`.
+
 ## Typed case rows
 
 Put public JSON or YAML rows under
@@ -82,17 +208,15 @@ A reviewer row reuses an existing public AC and exercises a different value,
 boundary, or rule combination. It never creates a rule absent from the public
 Spec.
 
-## Canonical Markdown selection
+## Transfer a supplied Spec draft to Java
 
-The external workflow supplies one or more exact repository-relative `.md` paths
-for selected work. The complete selected document is read; its AC inventory
-comes only from the product CommonMark parser's exact standalone ID-bearing
-markers (`<!-- topplecat:acceptance:AC-ID -->`). Do not search for
-a current Spec, follow a wrapper, normalize an absolute path, or use a `.feature`
-file as a substitute. Carry the same paths through Check, Review, and scoped
-Verify. Missing, ambiguous, absolute, missing-file, structurally invalid,
-duplicate/malformed/legacy marker, structurally invalid, insufficient, and thin-wrapper selections return to the human or upstream Spec
-owner before a selected handoff is formed.
+Read the human-provided draft as prose. Keep its approved rule meaning and
+AC IDs. Confirm ambiguous outcomes and proposed IDs with the human before
+binding them. Put feature purpose, shared prerequisites, and references in
+class Javadoc. Use the optional class-level JUnit `@DisplayName` to title
+the Spec Review page. Put Scenario rationale and labeled illustrative
+examples in method Javadoc. Give each checked input and expected result a
+Typed Case Row and a Java assertion. Pass the Java selection to Gradle.
 
 ## Property declarations
 
@@ -107,7 +231,7 @@ void payableTotalNeverBecomesNegative(PropertyTrials trials) {
 }
 ```
 
-Every Property must declare a JUnit `@DisplayName`. State both:
+Give each Property a business-readable JUnit `@DisplayName`. State both:
 
 - the generated input or repeated situation, such as legal carts or replaying
   one checkout request with the same idempotency key; and
@@ -133,7 +257,7 @@ ordered values and enums, explicit-alphabet strings, lists, optionals, `oneOf`,
 `flatMap`, custom engines, and custom shrinkers are outside the supported API.
 
 A Property states a recorded invariant. Generated trials are Current-run
-Evidence, not Typed Case Rows. ToppleCat preserves the required `@DisplayName`
+Evidence, not Typed Case Rows. ToppleCat preserves the supplied `@DisplayName`
 as its Reviewer-facing title so the report can combine that authored meaning
 with runtime counts without inferring business meaning from generator code.
 Every discarded generator input is retained as canonical JSON Property evidence

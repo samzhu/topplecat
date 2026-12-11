@@ -202,32 +202,11 @@ class ReportBundleScaleTest {
   }
 
   @Test
-  void selectedSpecReviewKeepsOneHundredProjectionsAndNestedRowsBehindAccessibleDetails()
+  void javaSpecReviewKeepsOneHundredProjectionsAndNestedRowsBehindAccessibleDetails()
       throws Exception {
-    List<ReviewDocument> documents = new ArrayList<>();
     List<ReviewAcceptanceCondition> conditions = new ArrayList<>();
     for (int index = 0; index < 100; index++) {
       String acId = "AC-REVIEW-SCALE-%03d".formatted(index);
-      String path = "specs/checkout-%03d.md".formatted(index);
-      documents.add(
-          new ReviewDocument(
-              path,
-              "a".repeat(64),
-              List.of(
-                  new SpecMarkdownBlock(
-                      SpecMarkdownBlock.Kind.HEADING, 2, "Rule " + index, List.of()),
-                  new SpecMarkdownBlock(
-                      SpecMarkdownBlock.Kind.ACCEPTANCE_MARKER,
-                      0,
-                      "",
-                      List.of(),
-                      "",
-                      "",
-                      "",
-                      List.of(),
-                      List.of(),
-                      acId)),
-              List.of()));
       List<ReviewCase> cases = new ArrayList<>();
       for (int row = 0; row < 2; row++) {
         cases.add(
@@ -242,31 +221,33 @@ class ReportBundleScaleTest {
           new ReviewAcceptanceCondition(
               acId,
               "A long selected review title " + acId,
-              new ReviewAcLocation(path, 2, path + "#review-" + acId),
               cases,
               new ReviewMethod(List.of(), "")));
     }
     ReviewView view =
         new ReviewView(
-            ReviewView.SCHEMA_VERSION,
-            Instant.parse("2026-08-01T00:00:00Z"),
-            documents,
-            conditions,
-            null,
-            List.of());
+            ReviewView.SCHEMA_VERSION, Instant.parse("2026-08-01T00:00:00Z"), conditions);
     Path bundle = tempDir.resolve("review-scale");
     long started = System.nanoTime();
-    HtmlBundleWriter.review(bundle, view);
+    HtmlBundleWriter.reviewClasses(
+        bundle,
+        List.of(
+            new JavaClassReview(
+                "sample.CheckoutAcceptanceTest", "Checkout", "", view, Map.of(), Map.of())),
+        ReportLanguage.EN);
     assertTrue(Duration.ofNanos(System.nanoTime() - started).compareTo(Duration.ofSeconds(2)) < 0);
-    assertTrue(Files.size(bundle.resolve("data.json")) > 100_000);
     try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
       client.getOptions().setThrowExceptionOnScriptError(true);
       client.getOptions().setScreenWidth(360);
       client.getOptions().setScreenHeight(800);
-      HtmlPage page = client.getPage(bundle.resolve("index.html").toUri().toURL());
+      HtmlPage index = client.getPage(bundle.resolve("index.html").toUri().toURL());
+      HtmlElement classLink = index.querySelector(".review-class-list a");
+      Path classPage = bundle.resolve(classLink.getAttribute("href"));
+      assertTrue(Files.size(classPage.resolveSibling("data.json")) > 100_000);
+      HtmlPage page = classLink.click();
       client.waitForBackgroundJavaScript(100);
-      assertEquals(1, page.querySelectorAll("#selected-documents").getLength());
-      assertEquals(100, page.querySelectorAll("#selected-documents article.ac-review").getLength());
+      assertEquals(
+          100, page.querySelectorAll("#executable-material article.ac-review").getLength());
       assertEquals(200, page.querySelectorAll("details.case-values").getLength());
       assertEquals(0, page.querySelectorAll("details.case-values[open]").getLength());
       assertFalse(

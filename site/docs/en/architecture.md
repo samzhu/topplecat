@@ -45,12 +45,9 @@ still match the Mechanical Seal. It then runs public acceptance and every
 enabled independent safeguard, writes the current evidence and reports, and
 returns one aggregate result.
 
-For Spec Review, the Gradle Check reads and hashes each selected canonical
-Markdown document once. It persists the safe selected-document projection and
-AC marker locations; Review consumes that checked projection without rereading
-the source. An exact standalone ID-bearing acceptance marker is required;
-headings are readability only. Ordinary prose references and `.feature` files
-are outside this boundary.
+Spec Review reads a checked Java projection. The compiler resolves the
+Acceptance Methods and Steps and captures their documentation and source.
+Review renders the bound Javadoc and contract material one class per page.
 
 ## What is authoritative {#contract-authority}
 

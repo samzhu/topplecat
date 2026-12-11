@@ -6,9 +6,9 @@ JSON and HTML are evidence.
 
 ## Start Here
 
-Read `DEVELOPMENT.md` and `CONTEXT.md` first. Use the task map to find the
+Read `DEVELOPMENT.md` and `GLOSSARY.md` first. Use the task map to find the
 relevant implementation documents and verification commands, and use the
-context glossary's formal terms consistently.
+glossary's formal terms consistently.
 
 Before proposing, comparing, reviewing, scoping, or delegating a new or changed
 product behavior, use the repository `topplecat-product-design` skill and
@@ -31,7 +31,7 @@ See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 
-This is a single-context repository rooted at `CONTEXT.md`. See
+This is a single-context repository rooted at `GLOSSARY.md`. See
 `docs/agents/domain.md`.
 
 ## Design Records And Documentation
