@@ -126,6 +126,11 @@ to that commit, then push the verified tag with `git push origin X.Y.Z` and
 resolve its dereferenced remote ref to the same commit. GitHub Release
 publication is maintainer-owned.
 
-Complete this step when the remote tag resolves to the verified candidate commit
-and the handoff identifies the manual Maven Central and GitHub Release actions
-without performing either one.
+After verifying the remote tag, include the
+[manual Maven Central upload command and Portal steps](references/maintainer-publishing.md#maintainer-follow-up)
+in the final reply. Explicitly remind the maintainer to run the upload command
+and publish the validated deployment themselves. Include the GitHub Release
+title and the path to its notes in the same handoff.
+
+Complete this step when the remote tag resolves to the verified candidate
+commit and the maintainer has both publication instructions.

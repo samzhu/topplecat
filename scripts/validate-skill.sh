@@ -238,8 +238,17 @@ for marker in \
   last_line="$marker_line"
 done
 
-! grep -R -Fq 'scripts/publish-central.sh' "$release_root" \
-  || fail "$release_skill must leave Maven Central publication to the maintainer."
+grep -Fq 'Explicitly remind the maintainer to run the upload command' "$release_path" \
+  || fail "$release_skill must remind the maintainer to upload to Maven Central manually."
+release_publishing="$release_root/references/maintainer-publishing.md"
+for required in \
+  'manually run `bash scripts/publish-central.sh`' \
+  'https://central.sonatype.com/publishing/deployments' \
+  '`VALIDATED`' \
+  'click **Publish**'; do
+  grep -Fq -- "$required" "$release_publishing" \
+    || fail "$release_skill is missing a manual Maven Central step: $required"
+done
 ! grep -R -Fq 'gh release create' "$release_root" \
   || fail "$release_skill must leave GitHub Release creation to the maintainer."
 ! grep -REiq 'wait[^[:cntrl:]]*(CI|GitHub[^[:cntrl:]]*check)' "$release_root" \

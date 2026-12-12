@@ -47,7 +47,15 @@ Stop when either remote ref differs from the candidate commit.
 
 ## Maintainer follow-up
 
-Maven Central publication and GitHub Release drafting or publication are manual
-maintainer actions. This skill leaves their release title and body in the
-committed English release note and makes no external artifact or GitHub Release
-change.
+Give the maintainer these Maven Central steps in the final reply:
+
+1. From a clean checkout of the release tag, use JDK 25 in an interactive
+   terminal and manually run `bash scripts/publish-central.sh`. The script
+   runs the release gate, signs the artifacts with GPG, and uploads a
+   user-managed deployment.
+2. Refresh [Central Portal Deployments](https://central.sonatype.com/publishing/deployments)
+   after a successful upload. When the deployment reaches `VALIDATED`,
+   review it and click **Publish**.
+
+For the GitHub Release handoff, give the maintainer the title `ToppleCat X.Y.Z`
+and the committed English notes at `docs/releases/X.Y.Z.md`.
