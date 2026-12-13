@@ -26,10 +26,11 @@ Set the consuming project's Java toolchain and compilation target to 25.
 The four modules ship Java 25 bytecode. Changing only the test toolchain
 leaves the Gradle daemon on its previous JVM.
 
-To use this checkout before Maven Central publication, run
-`./gradlew publishToMavenLocal` and add `mavenLocal()` to the consuming
-project's plugin and dependency repositories. Use version `0.4.0` for both
-the Gradle plugin and `topplecat-junit`.
+Install the Gradle plugin and `topplecat-junit` from Maven Central. Both use
+version `0.4.0`. Add Maven Central to `pluginManagement.repositories` and
+`dependencyResolutionManagement.repositories` in the consumer's settings.
+See the [consumer setup reference](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)
+for Groovy, Kotlin, and multi-module examples.
 
 ## Write the explanation once
 

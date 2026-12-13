@@ -1,0 +1,12 @@
+[
+  {
+    "caseId": "consumer-smoke-increment-one",
+    "acId": "AC-CONSUMER-SMOKE",
+    "inputs": {
+      "value": 1
+    },
+    "expected": {
+      "value": 2
+    }
+  }
+]

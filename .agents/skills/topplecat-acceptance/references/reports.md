@@ -2,39 +2,12 @@
 
 ## Project setup
 
-Check `./gradlew --version` and inspect the consuming module before suggesting
-edits. Use JDK 25 for the Gradle daemon and Java 25 for compilation. The
-contract compiler uses the daemon's system compiler. Keep plugin and library
-versions aligned. This skill targets the 0.4.0 checkout.
-
-For that checkout, prepare `./gradlew publishToMavenLocal` in the framework
-root. In the consumer's `settings.gradle.kts`, add `mavenLocal()` to both
-`pluginManagement.repositories` and `dependencyResolutionManagement.repositories`.
-Keep the existing plugin portal and Maven Central repositories. Merge these
-settings into the consuming module's `build.gradle.kts` as needed. Preserve
-its existing tests, source sets and project-specific dependency management.
-
-```kotlin
-plugins {
-    java
-    id("io.github.samzhu.topplecat") version "0.4.0"
-}
-
-java { toolchain { languageVersion.set(JavaLanguageVersion.of(25)) } }
-tasks.withType<JavaCompile>().configureEach { options.release.set(25) }
-
-dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
-    testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
-}
-
-tasks.test { useJUnitPlatform() }
-```
-
-In a configured project, reuse its setup. In a multi-project build, qualify
-tasks with the module path and look for reports under that module's build
-directory. For a fresh module, `toppleCatInit` can supply a starter.
+Use the [consumer setup reference](setup.md) for Groovy and Kotlin DSL,
+multi-module upgrades, JDK and repository diagnostics, and the contributor-only
+Maven Local path. Run the commands there from the consumer project. In a
+multi-project build, qualify each task with its module path and read reports
+from that module's `build` directory. For a fresh module,
+`toppleCatInit` can supply a starter.
 
 ## Prepare commands
 

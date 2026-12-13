@@ -12,6 +12,7 @@ from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
 CURRENT_RELEASE_VERSION = "0.4.0"
+MAVEN_CENTRAL_VERSION = "0.4.0"
 PRIVATE_SECTIONS = {"grimo", "history", "decisions", "deepwiki", "maintainers"}
 SECRET_TOKENS = ("coupon-hidden-800", "customer-2", "ReviewerBoundary")
 LEGACY_REPORT_NAMES = ("spec.html", "review.html")
@@ -265,7 +266,7 @@ def has_balanced_fences(text: str) -> bool:
     return fence is None
 
 
-def current_maven_central_claim_is_safe(text: str) -> bool:
+def unpublished_claim_is_safe(text: str) -> bool:
     """Reject a sentence that presents the current release as a Maven Central artifact."""
     sentences = re.split(r"(?<=[.!?。！？])\s+", text)
     positive = re.compile(
@@ -367,13 +368,29 @@ def main() -> int:
         normalized_readme = " ".join(readme_text.split())
         if CURRENT_RELEASE_VERSION not in readme_text:
             failures.append(f"{readme.name}: missing current release {CURRENT_RELEASE_VERSION}")
-        if required_unreleased not in normalized_readme or not current_maven_central_claim_is_safe(readme_text):
+        if CURRENT_RELEASE_VERSION == MAVEN_CENTRAL_VERSION:
+            if required_unreleased in normalized_readme or "mavenLocal()" in readme_text or "publishToMavenLocal" in readme_text:
+                failures.append(f"{readme.name}: remove obsolete local publication steps")
+            for block in ("pluginManagement", "dependencyResolutionManagement"):
+                if not re.search(rf"{block}\s*{{\s*repositories\s*{{[^}}]*mavenCentral\(\)", readme_text):
+                    failures.append(f"{readme.name}: {block} must include Maven Central")
+            continue
+        if required_unreleased not in normalized_readme or not unpublished_claim_is_safe(readme_text):
             failures.append(f"{readme.name}: {CURRENT_RELEASE_VERSION} must not be described as published to Maven Central")
         if "publishToMavenLocal" not in readme_text or "mavenLocal()" not in readme_text:
             failures.append(f"{readme.name}: candidate setup must show publishToMavenLocal and mavenLocal()")
     false_claim = f"ToppleCat {CURRENT_RELEASE_VERSION} has been published to Maven Central."
-    if current_maven_central_claim_is_safe(false_claim):
+    if unpublished_claim_is_safe(false_claim):
         failures.append(f"README guard self-test did not reject a {CURRENT_RELEASE_VERSION} Maven Central claim")
+    for relative in ("README.md", "README.zh-TW.md", "docs/guide/getting-started.md",
+                     "docs/guide/agent-prompts.zh-TW.md", "site/docs/en/getting-started.md",
+                     "site/docs/zh-TW/getting-started.md"):
+        guide = (ROOT / relative).read_text(encoding="utf-8")
+        if not re.search(r"^npx .* add samzhu/topplecat --skill topplecat-acceptance --agent codex -y$", guide, re.M):
+            failures.append(f"{relative}: expected a project-local Codex install command")
+        for marker in (".agents/skills/topplecat-acceptance/", "skills-lock.json", "$topplecat-acceptance"):
+            if marker not in guide:
+                failures.append(f"{relative}: missing {marker}")
     public_documents = [path for path in source_markdown() if is_public_document(path)]
     root_markdown_files = {path.name for path in ROOT.glob("*.md")}
     if root_markdown_files != EXPECTED_ROOT_MARKDOWN_FILES:
