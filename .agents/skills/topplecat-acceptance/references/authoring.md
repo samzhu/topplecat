@@ -205,7 +205,11 @@ Use separate Java Steps with `c.verify("response", response)` and
 `c.verify("stored", readback)`. Read state through an independent lookup.
 Reusing the response for both checks would miss a failed write. In a
 standalone teaching example a synthetic store can demonstrate the lookup.
-For a real contract use the project's agreed observation point.
+Adopting projects choose their storage technology and access style, or use no
+database. ToppleCat prescribes none; it runs Java/JUnit checks and compares
+values with the authored expectations. When a confirmed AC requires
+persistence, add a separate observation through the project's chosen access
+point.
 
 ## Structured model documentation
 
