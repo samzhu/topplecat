@@ -13,7 +13,7 @@ import zipfile
 
 root = pathlib.Path(os.environ["TOPPLECAT_RELEASE_ROOT"])
 modules = ("topplecat-core", "topplecat-junit", "topplecat-report", "topplecat-gradle-plugin")
-expected_major = 65
+expected_major = 69
 class_count = 0
 
 for module in modules:
@@ -56,16 +56,16 @@ for path in metadata:
             "org.gradle.usage"
         ) in {"java-api", "java-runtime"}:
             actual = attributes.get("org.gradle.jvm.version")
-            if actual != 21:
+            if actual != 25:
                 raise SystemExit(
                     f"Release gate failed: {path} variant {variant.get('name')} advertises "
-                    f"JVM {actual}, expected 21"
+                    f"JVM {actual}, expected 25"
                 )
 
 if class_count == 0:
     raise SystemExit("Release gate failed: no ToppleCat class files were scanned")
 print(
     f"Release verification: scanned {class_count} ToppleCat class files; "
-    "all use Java 21 major version 65 with no preview flag and publication metadata agrees."
+    "all use Java 25 major version 69 with no preview flag and publication metadata agrees."
 )
 PY

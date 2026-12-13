@@ -18,15 +18,14 @@ final class ReviewScenarioResolver {
     root.set("inputs", inputs);
     root.set("expected", expected);
     return templates.stream()
-        .map(
-            template ->
-                new ReviewScenarioStep(
-                    template.phase(),
-                    ScenarioTemplateRenderer.renderSentence(
-                        template,
-                        template.argumentBindings().stream()
-                            .map(binding -> display(root, binding))
-                            .toList())))
+        .map(template ->
+            new ReviewScenarioStep(
+                template.phase(),
+                ScenarioTemplateRenderer.renderSentence(
+                    template,
+                    template.argumentBindings().stream()
+                        .map(binding -> display(root, binding))
+                        .toList())))
         .toList();
   }
 

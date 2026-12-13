@@ -17,23 +17,9 @@ copied_label: Copied
 
 # Add ToppleCat to a Java project
 
-ToppleCat 0.3.0 is the current tagged release line, but it has not yet been
-published to Maven Central. Clone this repository and run
-`./gradlew publishToMavenLocal` to use the Java class Review and Verify workflow.
-
-ToppleCat runtime and Gradle/plugin execution require JDK 21 or 25. The
-published artifacts target Java 21 and the maintainer release build uses JDK
-25. A consumer project may target Java 17, 21, or 25 source when its execution
-JDK is 21 or 25; JDK 17-only ToppleCat execution is unsupported.
-
-The initial support promise does not cover a different Gradle daemon JDK and
-consumer contract compiler JDK. The custom contract compiler uses the daemon's
-system compiler until a separate tested compiler seam expands that promise.
-
-When a newer LTS is added, it enters CI first and the oldest supported runtime
-is deprecated before removal. Removal waits for a documented migration window
-and release boundary; dependency upgrades that raise the Java floor follow the
-same compatibility-change rule.
+ToppleCat 0.4.0 uses the Gradle daemon's JDK 25 compiler. Target Java 25 in
+the adopting project. The instructions below use a local build so you can
+start before Maven Central publication.
 
 By the end of this page, you will have installed ToppleCat, given your AI a
 clear way to turn approved rules into runnable checks, and know which command
@@ -69,11 +55,9 @@ To use ToppleCat with an implementation agent, install two things:
 - The `topplecat-acceptance` skill teaches an AI how to turn rules you have
   chosen into Java/JUnit acceptance code and case data.
 
-Build the local Maven artifact from the 0.3.0 tag:
+Build the local 0.4.0 artifact from this checkout:
 
 ```bash
-git clone --branch 0.3.0 https://github.com/samzhu/topplecat.git
-cd topplecat
 ./gradlew publishToMavenLocal
 ```
 
@@ -102,11 +86,11 @@ Then add the plugin and JUnit dependencies in `build.gradle.kts`:
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.3.0"
+    id("io.github.samzhu.topplecat") version "0.4.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }

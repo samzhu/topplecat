@@ -9,9 +9,9 @@ and [Traditional Chinese documentation](https://topplecat.samzhu.dev/docs/zh-TW/
 
 ## Install ToppleCat
 
-ToppleCat 0.3.0 is the current tagged release line, but it has not yet been
-published to Maven Central. To use the Java class Review and Verify workflow,
-clone the `0.3.0` tag and run `./gradlew publishToMavenLocal`.
+Run the Gradle daemon on JDK 25 and target Java 25 in the adopting project.
+Before Maven Central publication, build ToppleCat 0.4.0 from this checkout
+with `./gradlew publishToMavenLocal`. See the [upgrade notes](../releases/0.4.0.md).
 
 In `settings.gradle.kts`, make the local plugin marker and libraries available
 to the consumer project:
@@ -38,11 +38,11 @@ Then configure `build.gradle.kts`:
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.3.0"
+    id("io.github.samzhu.topplecat") version "0.4.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -50,30 +50,17 @@ dependencies {
 tasks.test { useJUnitPlatform() }
 ```
 
-ToppleCat runtime and Gradle/plugin execution require JDK 21 or 25. The
-published artifacts target Java 21 and the maintainer release build uses JDK
-25. Your consumer project may still compile its own source with a Java 17,
-21, or 25 target when the execution JDK is 21 or 25. A JDK 17-only Gradle
-environment cannot run ToppleCat. `toppleCatInit` can add a non-destructive
-starter to an empty consumer project.
-
-These are separate choices:
+ToppleCat 0.4.0 runs on JDK 25 and uses Java 25 bytecode.
+Consumer acceptance source also targets Java 25. `toppleCatInit` can add a
+non-destructive starter to an empty consumer project.
 
 | Concern | Supported policy |
 | --- | --- |
-| ToppleCat maintainer/release build JDK | JDK 25 primary; JDK 21 is the minimum tested build line |
-| ToppleCat library, plugin, report, and formal runtime | JDK 21 and JDK 25 |
-| Consumer project source target | Java 17, 21, or 25 when executed by JDK 21 or 25 |
+| ToppleCat runtime and build | JDK 25; Java 25 bytecode |
+| Consumer project source target | Java 25 under JDK 25 |
 
-The initial support promise does not cover a JDK 21 Gradle daemon compiling
-consumer contract source with a separate JDK 25 toolchain, or the reverse. The
-custom contract compiler uses the daemon's system compiler until a separate
-tested compiler seam expands that promise.
-
-Support-floor changes are announced before removal: a newer LTS first enters
-CI, the oldest supported runtime is marked deprecated, and removal waits for a
-documented migration window and release boundary. A dependency upgrade that
-raises the Java floor follows the same compatibility-change rule.
+The custom contract compiler uses the Gradle daemon's system compiler. Run
+that daemon on JDK 25.
 
 ## Prepare acceptance work with an AI
 

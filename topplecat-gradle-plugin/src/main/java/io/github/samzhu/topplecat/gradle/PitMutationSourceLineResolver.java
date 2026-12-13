@@ -64,12 +64,10 @@ final class PitMutationSourceLineResolver {
         paths
             .filter(Files::isRegularFile)
             .filter(path -> path.getFileName().toString().endsWith(".java"))
-            .forEach(
-                path ->
-                    result
-                        .computeIfAbsent(
-                            path.getFileName().toString(), ignored -> new ArrayList<>())
-                        .add(path.toAbsolutePath().normalize()));
+            .forEach(path ->
+                result
+                    .computeIfAbsent(path.getFileName().toString(), ignored -> new ArrayList<>())
+                    .add(path.toAbsolutePath().normalize()));
       } catch (IOException ignored) {
         // Missing or unreadable source context is reported as unavailable, never guessed.
       }

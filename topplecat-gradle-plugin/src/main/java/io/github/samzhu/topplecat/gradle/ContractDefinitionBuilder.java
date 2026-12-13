@@ -65,69 +65,57 @@ final class ContractDefinitionBuilder {
     }
     List<AcceptanceContract> contracts =
         descriptors.stream()
-            .map(
-                descriptor -> {
-                  List<ToppleCaseData> boundCases =
-                      cases.stream()
-                          .filter(testCase -> descriptor.acId().equals(testCase.acId()))
-                          .toList();
-                  boundCases.forEach(
-                      testCase ->
-                          descriptor
-                              .steps()
-                              .forEach(
-                                  step ->
-                                      step.argumentBindings().stream()
-                                          .filter(binding -> !binding.jsonPointer().isBlank())
-                                          .filter(
-                                              binding ->
-                                                  testCase
-                                                          .inputs()
-                                                          .at(
-                                                              binding
-                                                                  .jsonPointer()
-                                                                  .replaceFirst("^/inputs", ""))
-                                                          .isMissingNode()
-                                                      && testCase
-                                                          .expected()
-                                                          .at(
-                                                              binding
-                                                                  .jsonPointer()
-                                                                  .replaceFirst("^/expected", ""))
-                                                          .isMissingNode())
-                                          .findFirst()
-                                          .ifPresent(
-                                              binding -> {
-                                                throw new ToppleCatException(
-                                                    "Case "
-                                                        + testCase.caseId()
-                                                        + " in "
-                                                        + testCase.source()
-                                                        + " has no value at compiler binding "
-                                                        + binding.jsonPointer()
-                                                        + " for AC "
-                                                        + descriptor.acId()
-                                                        + ". Add that input/expected path or"
-                                                        + " correct the Stage argument.");
-                                              })));
-                  List<PropertyDefinition> properties =
-                      propertyDefinitions(descriptor, propertyDescriptors);
-                  return new AcceptanceContract(
-                      descriptor.acId(),
-                      descriptor.title(),
-                      descriptor.scenario(),
-                      boundCases.stream()
-                          .map(
-                              testCase ->
-                                  new CaseDefinition(
-                                      testCase.caseId(),
-                                      testCase.acId(),
-                                      testCase.visibility(),
-                                      testCase.inputs(),
-                                      testCase.expected()))
-                          .toList(),
-                      properties);
-                })
+            .map(descriptor -> {
+              List<ToppleCaseData> boundCases =
+                  cases.stream()
+                      .filter(testCase -> descriptor.acId().equals(testCase.acId()))
+                      .toList();
+              boundCases.forEach(testCase ->
+                  descriptor
+                      .steps()
+                      .forEach(step ->
+                          step.argumentBindings().stream()
+                              .filter(binding -> !binding.jsonPointer().isBlank())
+                              .filter(binding ->
+                                  testCase
+                                          .inputs()
+                                          .at(binding.jsonPointer().replaceFirst("^/inputs", ""))
+                                          .isMissingNode()
+                                      && testCase
+                                          .expected()
+                                          .at(binding.jsonPointer().replaceFirst("^/expected", ""))
+                                          .isMissingNode())
+                              .findFirst()
+                              .ifPresent(binding -> {
+                                throw new ToppleCatException(
+                                    "Case "
+                                        + testCase.caseId()
+                                        + " in "
+                                        + testCase.source()
+                                        + " has no value at compiler binding "
+                                        + binding.jsonPointer()
+                                        + " for AC "
+                                        + descriptor.acId()
+                                        + ". Add that input/expected path or"
+                                        + " correct the Stage argument.");
+                              })));
+              List<PropertyDefinition> properties =
+                  propertyDefinitions(descriptor, propertyDescriptors);
+              return new AcceptanceContract(
+                  descriptor.acId(),
+                  descriptor.title(),
+                  descriptor.scenario(),
+                  boundCases.stream()
+                      .map(testCase ->
+                          new CaseDefinition(
+                              testCase.caseId(),
+                              testCase.acId(),
+                              testCase.visibility(),
+                              testCase.inputs(),
+                              testCase.expected()))
+                      .toList(),
+                  properties);
+            })
             .toList();
     return ContractDefinition.withComputedDigest(contracts);
   }
@@ -136,17 +124,16 @@ final class ContractDefinitionBuilder {
       CompilerScenarioDescriptor descriptor, List<CompilerPropertyDescriptor> properties) {
     return properties.stream()
         .filter(property -> descriptor.acId().equals(property.acId()))
-        .map(
-            property ->
-                new PropertyDefinition(
-                    property.acId(),
-                    property.methodIdentity(),
-                    property.title(),
-                    property.tries(),
-                    property.maxDiscards(),
-                    property.maxShrinks(),
-                    property.sourceRef(),
-                    property.sourceDigest()))
+        .map(property ->
+            new PropertyDefinition(
+                property.acId(),
+                property.methodIdentity(),
+                property.title(),
+                property.tries(),
+                property.maxDiscards(),
+                property.maxShrinks(),
+                property.sourceRef(),
+                property.sourceDigest()))
         .toList();
   }
 }

@@ -11,9 +11,7 @@ from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parent.parent
-PREVIOUS_RELEASE_VERSION = "0.2.0"
-CURRENT_RELEASE_VERSION = "0.3.0"
-MAVEN_CENTRAL_VERSION = "0.2.0"
+CURRENT_RELEASE_VERSION = "0.4.0"
 PRIVATE_SECTIONS = {"grimo", "history", "decisions", "deepwiki", "maintainers"}
 SECRET_TOKENS = ("coupon-hidden-800", "customer-2", "ReviewerBoundary")
 LEGACY_REPORT_NAMES = ("spec.html", "review.html")
@@ -106,6 +104,8 @@ EXPECTED_RELEASE_FILES = {
     "0.2.1.zh-TW.md",
     "0.2.2.md",
     "0.2.2.zh-TW.md",
+    "0.3.0.md",
+    "0.3.0.zh-TW.md",
     *CURRENT_RELEASE_FILES,
 }
 RELEASE_NOTE = re.compile(r"^(\d+\.\d+\.\d+)(\.zh-TW)?\.md$")
@@ -190,6 +190,9 @@ def source_markdown() -> list[Path]:
 
 def is_public_document(path: Path) -> bool:
     relative = path.relative_to(ROOT)
+    # Vendored guides contain example URLs and preserve upstream Markdown formatting.
+    if relative.is_relative_to(".agents/skills/modern-web-guidance/guides"):
+        return False
     return not (len(relative.parts) > 1 and relative.parts[0] == "docs" and relative.parts[1] in PRIVATE_SECTIONS)
 
 
@@ -317,18 +320,43 @@ def main() -> int:
                     f"the highest available release tag {highest[0]}.{highest[1]}.{highest[2]}, "
                     f"not {CURRENT_RELEASE_VERSION}"
                 )
-    historical = (ROOT / f"docs/releases/{PREVIOUS_RELEASE_VERSION}.md").read_text(encoding="utf-8")
-    for feature_phrase in ("selected Spec Review", "topplecat:acceptance"):
-        if feature_phrase in historical:
-            failures.append(f"historical {PREVIOUS_RELEASE_VERSION} release note contains current feature phrase: {feature_phrase}")
     site_release = (ROOT / "site/docs/en/release-notes.md").read_text(encoding="utf-8")
     site_release_zh = (ROOT / "site/docs/zh-TW/release-notes.md").read_text(encoding="utf-8")
     if "Maven Central" not in site_release or "Maven Central" not in site_release_zh:
         failures.append("site current release notes must state the Maven Central publication boundary")
+    current_policy_documents = (
+        "README.md",
+        "README.zh-TW.md",
+        "DEVELOPMENT.md",
+        "CONTRIBUTING.md",
+        ".agents/skills/topplecat-acceptance/SKILL.md",
+        "docs/product.md",
+        "docs/architecture.md",
+        "docs/guide/getting-started.md",
+        "docs/guide/authoring.md",
+        "docs/guide/verification-and-evidence.md",
+        "docs/guide/troubleshooting.md",
+        "docs/validation/README.md",
+        "docs/releases/0.4.0.md",
+        "docs/releases/0.4.0.zh-TW.md",
+        "site/docs/en/getting-started.md",
+        "site/docs/zh-TW/getting-started.md",
+        "site/docs/en/authoring-contracts.md",
+        "site/docs/zh-TW/authoring-contracts.md",
+        "site/docs/en/release-notes.md",
+        "site/docs/zh-TW/release-notes.md",
+    )
+    for relative in current_policy_documents:
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        if not re.search(r"\b(?:JDK|Java)\s*25\b", text, flags=re.IGNORECASE):
+            failures.append(f"{relative}: missing current Java 25 policy")
+
     for relative in JAVA_WORKFLOW_DOCUMENTS:
         workflow_text = (ROOT / relative).read_text(encoding="utf-8")
         if "<!-- topplecat:acceptance" in workflow_text:
             failures.append(f"{relative}: current guidance must not teach Markdown acceptance markers")
+        if re.search(r"toppleCatReview\s+--ac\b", workflow_text):
+            failures.append(f"{relative}: only Verify supports --ac, use --test-class with Review")
         if re.search(r"toppleCat(?:Check|Review|Verify) +--spec\b", workflow_text):
             failures.append(f"{relative}: current workflow selects Java classes or ACs")
     for readme, required_unreleased in (
@@ -343,9 +371,7 @@ def main() -> int:
             failures.append(f"{readme.name}: {CURRENT_RELEASE_VERSION} must not be described as published to Maven Central")
         if "publishToMavenLocal" not in readme_text or "mavenLocal()" not in readme_text:
             failures.append(f"{readme.name}: candidate setup must show publishToMavenLocal and mavenLocal()")
-    false_claim = (ROOT / "README.md").read_text(encoding="utf-8").replace(
-        "has not\nbeen published to Maven Central yet", "has been published to Maven Central"
-    )
+    false_claim = f"ToppleCat {CURRENT_RELEASE_VERSION} has been published to Maven Central."
     if current_maven_central_claim_is_safe(false_claim):
         failures.append(f"README guard self-test did not reject a {CURRENT_RELEASE_VERSION} Maven Central claim")
     public_documents = [path for path in source_markdown() if is_public_document(path)]

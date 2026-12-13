@@ -32,6 +32,40 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+def inspect_skill_links():
+    # Installed skills must work without a checkout of the framework.
+    for source in PACKAGE.rglob("*.md"):
+        for link in re.findall(r"\[[^\]]+\]\(([^)]+)\)", read(source)):
+            if link.startswith(("https://", "http://")):
+                continue
+            path, _, anchor = link.partition("#")
+            target = (source.parent / path).resolve() if path else source
+            require(target.is_relative_to(PACKAGE) and target.is_file(),
+                    f"{source.name}: missing standalone reference {link}")
+            if anchor:
+                headings = re.findall(r"^#+ (.+)$", read(target), re.M)
+                anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+                require(anchor in anchors, f"{source.name}: missing heading {link}")
+
+
+def inspect_authoring_example():
+    guide = read(PACKAGE / "references/authoring.md")
+    example = guide.partition("## Complete checkout example")[2].partition("## Typed case rows")[0]
+    java = example.partition("```java\n")[2].partition("\n```")[0]
+    rows = example.partition("```yaml\n")[2].partition("\n```")[0]
+    bindings = BINDING.findall(java)
+    require(bindings and [ac for ac, _ in bindings] == re.findall(r"^  acId: (\S+)", rows, re.M),
+            "checkout example must bind the Java AC to its YAML row")
+    for _, method in bindings:
+        require("{@link #" + method + "}" in java, "checkout method link is missing or stale")
+    require("///" in java and "<pre>" not in java and "<table" not in java,
+            "show Markdown Javadoc in the checkout example")
+    for key in re.findall(r'c\.(?:input|verify)\("([^"]+)"', java):
+        require(f"    {key}:" in rows, f"checkout case has no {key} field")
+    for annotation in ("@SpecTable(", "@SpecColumn(", "@SpecConstraint("):
+        require(annotation in guide, f"missing structured example for {annotation}")
+
+
 def inspect_package():
     expected = {
         "SKILL.md",
@@ -117,6 +151,8 @@ def inspect_handoffs():
 def main():
     try:
         inspect_package()
+        inspect_skill_links()
+        inspect_authoring_example()
         inspect_handoffs()
     except (OSError, KeyError, ValueError) as error:
         print(f"acceptance skill deterministic validation failed: {error}")

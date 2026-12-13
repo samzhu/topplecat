@@ -39,6 +39,12 @@ to the executable contract even though its implementation is ordinary Java.
 An authored JSON or YAML example containing an AC ID, inputs, and expected
 results. It is contract input; a generated trial is not a Typed Case Row.
 
+**Structured Java Documentation／結構化 Java 文件**:
+Markdown Javadoc for narrative and Java references, paired with typed Java
+table, column, and constraint declarations. It describes the authored model;
+it does not establish a business rule or database behavior.
+_Avoid_: generated schema, inferred requirement
+
 ## Verification safeguards
 
 **Hidden Tests／隱藏測試**:

@@ -16,8 +16,10 @@
       'property.declarations': 'Property declarations', 'property.tries': '{0} tries, at most {1} discards and {2} shrinks.', 'property.details': 'Property source and technical details',
       'advisory.heading': 'Contract Quality Advisories', 'advisory.description': 'These reviewer-only observations are non-blocking. They do not add a business rule, change an execution result, or alter a Gate.', 'advisory.for': 'for', 'advisory.publicRows': 'Public rows: {0}.', 'advisory.reviewerRows': 'Reviewer rows: {0}.',
       'review.material': 'Executable Scenario and typed cases', 'review.noRows': 'No typed case rows were recorded.',
-      'review.notice': 'Specification prepared, not executed', 'review.outline': 'On this page', 'review.advisories': 'Advisories',
-      'review.classes': 'Java acceptance classes', 'review.classIndex': 'Spec Review index', 'review.classContext': 'Feature context', 'review.methodContext': 'Scenario context and reference examples', 'review.stepSource': 'Step source', 'review.stepUnavailable': 'Step source is unavailable.', 'review.classMethodDescription': 'Source of the Acceptance Method for this AC.', 'verification.scopeFromClass': 'Java acceptance class {0}',
+      'review.schema': 'Structured data model', 'review.column': 'Column', 'review.type': 'Type', 'review.nullable': 'Nullable', 'review.description': 'Description', 'review.rule': 'Rule', 'review.default': 'Default value', 'review.yes': 'Yes', 'review.no': 'No', 'review.unspecified': 'Not specified', 'review.constraints': 'Constraints for {0}', 'review.constraint': 'Constraint', 'review.kind': 'Kind', 'review.columns': 'Columns', 'review.references': 'References', 'review.PRIMARY_KEY': 'Primary key', 'review.UNIQUE': 'Unique', 'review.FOREIGN_KEY': 'Foreign key',
+      'review.examples': 'Examples. Prepared, not executed', 'review.commonScenario': 'Common Scenario from the compiler', 'review.exampleCaseId': 'caseId', 'review.exampleVisibility': 'Visibility', 'review.publicCase': 'Public case', 'review.reviewerCase': 'Reviewer case', 'review.missing': 'Missing from this row',
+      'review.notice': 'Specification prepared, not executed', 'review.outline': 'On this page', 'review.outlineNav': 'Page navigation', 'review.advisories': 'Advisories',
+      'review.classes': 'Java acceptance classes', 'review.classIndex': 'Spec Review index', 'review.classContext': 'Feature context', 'review.methodContext': 'Scenario context and reference examples', 'review.stepSource': 'Step source', 'review.stepSources': 'Step source links', 'review.stepSourceUnavailable': 'No Step source is available for this case.', 'review.stepUnavailable': 'Step source is unavailable.', 'review.expandCode': 'Show code example', 'review.classMethodDescription': 'Source of the Acceptance Method for this AC.', 'review.headingLink': 'Section: {0}', 'review.captionLink': 'Table: {0}', 'verification.scopeFromClass': 'Java acceptance class {0}',
       'gate.evidenceUnavailable': 'Current-run evidence is unavailable.', 'gate.canonicalReason': '{0}',
       'comparison.heading': 'Expected compared with actual', 'comparison.scope': 'Only fields actually compared by the acceptance code appear here. ToppleCat cannot conclude that a rule was checked when it is not represented in this comparison.', 'comparison.boundTo': 'Comparison recorded by Step', 'comparison.expected': 'Expected', 'comparison.path': 'Checked field', 'comparison.difference': 'Difference type', 'comparison.actual': 'Actual', 'comparison.kind.CHANGED': 'Values differ', 'comparison.kind.MISSING_EXPECTED': 'Expected field is missing from actual result', 'comparison.kind.UNEXPECTED_ACTUAL': 'Actual result contains an unexpected field',
       'stepData.heading': 'Values passed to Steps', 'stepData.arguments': 'Technical values passed to',
@@ -42,8 +44,10 @@
       'property.declarations': 'Property 宣告', 'property.tries': '{0} 次嘗試，最多 {1} 次捨棄與 {2} 次縮減。', 'property.details': 'Property 原始碼與技術細節',
       'advisory.heading': '契約品質提醒', 'advisory.description': '這些僅供審閱者閱讀的觀察不會阻擋流程。它們不會新增業務規則、改變執行結果或修改 Gate。', 'advisory.for': '適用於', 'advisory.publicRows': '公開資料列：{0}。', 'advisory.reviewerRows': '審閱者資料列：{0}。',
       'review.material': '可執行的情境與型別案例', 'review.noRows': '沒有記錄型別案例資料列。',
-      'review.notice': '規格已備妥，尚未執行', 'review.outline': '本頁內容', 'review.advisories': '提醒',
-      'review.classes': 'Java 驗收類別', 'review.classIndex': '規格審閱索引', 'review.classContext': '功能背景', 'review.methodContext': '情境背景與參考範例', 'review.stepSource': '步驟原始碼', 'review.stepUnavailable': '步驟原始碼無法使用。', 'review.classMethodDescription': '這個驗收條件的驗收方法原始碼。', 'verification.scopeFromClass': 'Java 驗收類別 {0}',
+      'review.schema': '結構化資料模型', 'review.column': '欄位', 'review.type': '型別', 'review.nullable': '可空', 'review.description': '說明', 'review.rule': '規則', 'review.default': '預設值', 'review.yes': '是', 'review.no': '否', 'review.unspecified': '未指定', 'review.constraints': '{0} 的約束', 'review.constraint': '約束', 'review.kind': '種類', 'review.columns': '欄位', 'review.references': '參照', 'review.PRIMARY_KEY': '主鍵', 'review.UNIQUE': '唯一', 'review.FOREIGN_KEY': '外鍵',
+      'review.examples': '案例範例，預備執行，尚無結果', 'review.commonScenario': '編譯器提供的共同情境', 'review.exampleCaseId': 'caseId', 'review.exampleVisibility': '可見性', 'review.publicCase': '公開案例', 'review.reviewerCase': '審閱者案例', 'review.missing': '此資料列未提供',
+      'review.notice': '規格已備妥，尚未執行', 'review.outline': '本頁內容', 'review.outlineNav': '頁面導覽', 'review.advisories': '提醒',
+      'review.classes': 'Java 驗收類別', 'review.classIndex': '規格審閱索引', 'review.classContext': '功能背景', 'review.methodContext': '情境背景與參考範例', 'review.stepSource': '步驟原始碼', 'review.stepSources': '步驟原始碼連結', 'review.stepSourceUnavailable': '此案例沒有可用的步驟原始碼。', 'review.stepUnavailable': '步驟原始碼無法使用。', 'review.expandCode': '查看程式碼範例', 'review.classMethodDescription': '這個驗收條件的驗收方法原始碼。', 'review.headingLink': '章節：{0}', 'review.captionLink': '資料表：{0}', 'verification.scopeFromClass': 'Java 驗收類別 {0}',
       'gate.evidenceUnavailable': '本次執行證據無法使用。', 'gate.canonicalReason': '本次執行證據記錄的原始原因：{0}',
       'comparison.heading': '預期與實際的比對結果', 'comparison.scope': '這裡只列出驗收程式實際比對的欄位。未出現在比對中的規則，ToppleCat 無法判定是否已檢查。', 'comparison.boundTo': '由下列步驟記錄比對', 'comparison.expected': '預期', 'comparison.path': '檢查欄位', 'comparison.difference': '差異類型', 'comparison.actual': '實際', 'comparison.kind.CHANGED': '兩邊的值不同', 'comparison.kind.MISSING_EXPECTED': '實際結果缺少預期欄位', 'comparison.kind.UNEXPECTED_ACTUAL': '實際結果多出未預期欄位',
       'stepData.heading': '傳入步驟的值', 'stepData.arguments': '傳入下列步驟的技術資料：',
@@ -157,16 +161,16 @@
   const pretty = value => e(JSON.stringify(value, null, 2));
   const id = value => String(value ?? '').replace(/[^A-Za-z0-9_-]/g, '-');
   const safeHref = raw => /^(https?:|mailto:|#)/i.test(String(raw || '')) ? String(raw) : '';
+  const linkKnownReferences = value => value.replace(/(^|[^A-Za-z0-9_-])(AC-[A-Za-z0-9][A-Za-z0-9-]*)(?![A-Za-z0-9_-])/g, (whole, prefix, acId) => {
+    const known = (data.acceptanceConditions || []).some(item => item.acId === acId);
+    return known ? `${prefix}<a class="ac-reference" href="#review-${id(acId)}">${acId}</a>` : whole;
+  });
   let informationOrdinal = 0;
   const informationControl = key => {
     const ordinal = ++informationOrdinal;
     const popoverId = `topplecat-info-${id(key)}-${ordinal}`;
     return `<span class="info-term" data-info-wrapper data-info-key="${e(key)}"><span class="info-term-label">${e(t(`info.${key}.term`))}</span><button type="button" class="info-button" data-info-button aria-expanded="false" aria-controls="${popoverId}" aria-describedby="${popoverId}" aria-label="${e(t(`info.${key}.aria`))}">ⓘ</button><span class="info-popover" data-info-popover id="${popoverId}" role="tooltip" hidden>${e(t(`info.${key}.description`))}</span></span>`;
   };
-  const linkKnownReferences = value => value.replace(/(?<![A-Za-z0-9_-])(AC-[A-Za-z0-9][A-Za-z0-9-]*)(?![A-Za-z0-9_-])/g, (match) => {
-      const known = (data.acceptanceConditions || []).some(item => item.acId === match);
-      return known ? `<a class="ac-reference" href="#review-${id(match)}">${match}</a>` : match;
-    });
   const closingBracket = (source, start) => {
     let escaped = false;
     for (let index = start; index < source.length; index += 1) {
@@ -346,6 +350,7 @@
     if (lang === 'java') return javaTokens(raw).map(tokenHtml).join('');
     if (lang === 'json') return sourceTokens(raw, /"(?:\\.|[^"\\])*"(?=\s*:)|-?\b\d+(?:\.\d+)?\b/g, value => value.startsWith('"') ? 'json-key' : 'number').map(tokenHtml).join('');
     if (lang === 'yaml' || lang === 'yml') return sourceTokens(raw, /(^|\n)\s*[\w.-]+:/g, 'yaml-key').map(tokenHtml).join('');
+    if (lang === 'sql') return sourceTokens(raw, /--[^\r\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:""|[^"])*"|\b(?:ALTER|ADD|CONSTRAINT|CREATE|TABLE|PRIMARY|KEY|FOREIGN|REFERENCES|UNIQUE|NOT|NULL|DEFAULT|CURRENT_TIMESTAMP|COMMENT|ON|COLUMN|IS|SELECT|FROM|WHERE|INSERT|INTO|UPDATE|DELETE|AND|OR)\b|\b\d+(?:\.\d+)?\b/gi, value => value.startsWith('--') || value.startsWith('/*') ? 'comment' : value.startsWith("'") || value.startsWith('"') ? 'string' : /^\d/.test(value) ? 'number' : 'sql-keyword').map(tokenHtml).join('');
     return e(raw);
   };
   const code = (language, source) => `<pre><code>${highlight(language, source)}</code></pre>`;
@@ -358,8 +363,132 @@
     const label = link?.[2] || link?.[1] || '';
     return name === 'link' ? `<code>${e(label)}</code>` : e(label);
   };
+  const jsonTokens = source => {
+    try { JSON.parse(source); } catch (_error) { return null; }
+    const tokens = [];
+    const expression = /("(?:\\.|[^"\\])*")|(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)|(true|false|null)|([{}\[\],:])|([ \t\r\n]+)/gy;
+    let position = 0;
+    while (position < source.length) {
+      expression.lastIndex = position;
+      const match = expression.exec(source);
+      if (!match) return null;
+      position = expression.lastIndex;
+      if (match[5]) continue;
+      const raw = match[0];
+      tokens.push({
+        raw,
+        type: match[1] ? 'string' : match[2] ? 'number' : match[3] === 'null' ? 'null' : match[3] ? 'boolean' : match[4]
+      });
+    }
+    if (!tokens.length || !['{', '['].includes(tokens[0].type)) return null;
+    const output = [];
+    const stack = [];
+    const indent = () => '  '.repeat(stack.length);
+    for (let index = 0; index < tokens.length; index += 1) {
+      const token = tokens[index];
+      const previous = tokens[index - 1];
+      const next = tokens[index + 1];
+      if (token.type === '}' || token.type === ']') {
+        const opening = stack.pop();
+        if (previous?.type !== opening.open) output.push(`\n${indent()}`);
+        output.push(e(token.raw));
+      } else if (token.type === '{' || token.type === '[') {
+        output.push(e(token.raw));
+        const container = { open: token.type, close: token.type === '{' ? '}' : ']' };
+        stack.push(container);
+        if (next?.type !== container.close) output.push(`\n${indent()}`);
+      } else if (token.type === ',') {
+        output.push(`,\n${indent()}`);
+      } else if (token.type === ':') {
+        output.push(': ');
+      } else {
+        const kind = token.type === 'string' ? next?.type === ':' ? 'json-key' : 'string' :
+          token.type === 'number' ? 'number' : token.type === 'boolean' || token.type === 'null' ? `json-${token.type}` : '';
+        output.push(kind ? `<span class="tok-${kind}">${e(token.raw)}</span>` : e(token.raw));
+      }
+    }
+    return output.join('');
+  };
+  const renderReviewJavadocEnhancements = () => {
+    const acs = data.acceptanceConditions || [];
+    const acAnchors = new Map();
+    const used = new Set();
+    for (const ac of acs) {
+      const base = `review-${id(ac.acId)}`;
+      let anchor = base;
+      let suffix = 2;
+      while (used.has(anchor)) anchor = `${base}-${suffix++}`;
+      used.add(anchor);
+      acAnchors.set(ac.acId, anchor);
+    }
+    let headingOrdinal = 0;
+    let captionOrdinal = 0;
+    for (const block of document.querySelectorAll('.javadoc')) {
+      for (const table of block.querySelectorAll('table')) {
+        let columns = 0;
+        for (const row of Array.from(table.rows)) columns = Math.max(columns, row.cells.length);
+        if (columns > 3) table.dataset.wideColumns = 'true';
+        const wrapper = document.createElement('div');
+        wrapper.className = 'javadoc-table-wrap';
+        table.parentNode.insertBefore(wrapper, table);
+        wrapper.appendChild(table);
+      }
+      for (const heading of block.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
+        heading.id = `javadoc-heading-${++headingOrdinal}`;
+      }
+      for (const caption of block.querySelectorAll('caption')) {
+        caption.id = `javadoc-caption-${++captionOrdinal}`;
+      }
+      for (const codeBlock of block.querySelectorAll('pre > code')) {
+        const source = codeBlock.textContent;
+        const formatted = jsonTokens(source);
+        if (formatted !== null) codeBlock.innerHTML = formatted;
+        else if (/\b(?:CREATE\s+TABLE|ALTER\s+TABLE|COMMENT\s+ON\s+COLUMN)\b/i.test(source)) codeBlock.innerHTML = highlight('sql', source);
+        const pre = codeBlock.parentElement;
+        if (pre.textContent.length > 500) {
+          const disclosure = document.createElement('details');
+          disclosure.className = 'javadoc-code';
+          const summary = document.createElement('summary');
+          summary.textContent = t('review.expandCode');
+          disclosure.append(summary);
+          pre.replaceWith(disclosure);
+          disclosure.append(pre);
+        }
+      }
+      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+      const textNodes = [];
+      while (walker.nextNode()) textNodes.push(walker.currentNode);
+      for (const textNode of textNodes) {
+        if (textNode.parentElement.closest('a,code,pre,script,style')) continue;
+        const source = textNode.nodeValue;
+        const expression = /(^|[^A-Za-z0-9_-])(AC-[A-Za-z0-9][A-Za-z0-9-]*)(?![A-Za-z0-9_-])/g;
+        let match;
+        let cursor = 0;
+        const fragment = document.createDocumentFragment();
+        let changed = false;
+        while ((match = expression.exec(source))) {
+          const anchor = acAnchors.get(match[2]);
+          if (!anchor) continue;
+          changed = true;
+          fragment.append(document.createTextNode(source.slice(cursor, match.index)));
+          const link = document.createElement('a');
+          link.className = 'ac-reference';
+          link.href = `#${anchor}`;
+          fragment.append(document.createTextNode(match[1]));
+          link.textContent = match[2];
+          fragment.append(link);
+          cursor = match.index + match[0].length;
+        }
+        if (changed) {
+          fragment.append(document.createTextNode(source.slice(cursor)));
+          textNode.replaceWith(fragment);
+        }
+      }
+    }
+    return acAnchors;
+  };
   const javadoc = source => {
-    const tokens = /\{@(code|literal|link|linkplain)\s+|<(\/?)([a-z][a-z0-9]*)(?=[\s/>])((?:[^<>"']|"[^"<>]*"|'[^'<>]*')*)>/gi;
+    const tokens = /\{@(code|literal|link|linkplain)(?:[ \t]|\r?\n)|<(\/?)([a-z][a-z0-9]*)(?=[\s/>])((?:[^<>"']|"[^"<>]*"|'[^'<>]*')*)>/gi;
     const open = [];
     let position = 0;
     let html = '';
@@ -367,6 +496,19 @@
       html += javadocText(source.slice(position, token.index));
       position = tokens.lastIndex;
       if (token[1]) {
+        if (token[1].toLowerCase() === 'code' && open[open.length - 1] === 'pre') {
+          const preClose = /<\/pre\s*>/ig;
+          preClose.lastIndex = position;
+          const closingPre = preClose.exec(source);
+          const block = closingPre ? source.slice(position, closingPre.index) : '';
+          const terminator = block.match(/}[ \t\r\n]*$/);
+          const wholeBlockEnd = terminator ? block.length - terminator[0].length : -1;
+          if (wholeBlockEnd >= 0) {
+            html += javadocInlineTag('code', source.slice(position, position + wholeBlockEnd));
+            tokens.lastIndex = position = position + wholeBlockEnd + 1;
+            continue;
+          }
+        }
         let depth = 1;
         let end = position;
         while (end < source.length && depth) {
@@ -395,29 +537,89 @@
           html += e(token[0]);
         }
       } else {
-        html += `<${tag}>`;
+        const codeClass = (tag === 'pre' || tag === 'code')
+          ? token[4].match(/^\s+class\s*=\s*(?:"([^"]*)"|'([^']*)')\s*$/i)
+          : null;
+        const languageClass = codeClass?.[1] ?? codeClass?.[2] ?? '';
+        const safeClass = /^language-[A-Za-z0-9_-]+$/.test(languageClass) ? ` class="${e(languageClass)}"` : '';
+        html += `<${tag}${safeClass}>`;
         if (tag !== 'br' && tag !== 'hr') open.push(tag);
       }
     }
     return html + javadocText(source.slice(position)) + open.reverse().map(tag => `</${tag}>`).join('');
   };
-  const javadocSection = (label, source, heading) => source?.trim()
-    ? `<section class="javadoc-context"><h${heading}>${t(label)}</h${heading}><div class="javadoc">${javadoc(source)}</div></section>`
+  const javadocSection = (label, source, heading, typedLinks = false) => source?.trim()
+    ? `<section class="javadoc-context"><h${heading}>${t(label)}</h${heading}><div class="javadoc"${typedLinks ? ' data-typed-links="true"' : ''}>${javadoc(source)}</div></section>`
     : '';
+  const reviewDocument = source => {
+    const tables = source?.tables || [];
+    if (!tables.length) return '';
+    const wrapTable = (caption, headers, rows, ordinal) => {
+      const captionId = `review-document-caption-${ordinal}`;
+      return `<div class="javadoc-table-wrap review-document-table" tabindex="0" role="region" aria-labelledby="${captionId}"><table><caption id="${captionId}">${e(caption)}</caption><thead><tr>${headers.map(key => `<th scope="col">${t(key)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map((value, index) => index === 0 ? `<th scope="row">${e(value)}</th>` : `<td>${e(value)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    };
+    let ordinal = 0;
+    const rendered = tables.map((table, tableIndex) => {
+      const title = table.title || table.name || '';
+      const physicalName = table.name || '';
+      const columns = (table.columns || []).map(column => [
+        column.name || '', column.type || '',
+        column.nullable ? t('review.yes') : t('review.no'),
+        column.description || '', column.rule == null || column.rule === '' ? t('review.unspecified') : column.rule,
+        column.defaultValue == null || column.defaultValue === '' ? t('review.unspecified') : column.defaultValue
+      ]);
+      const dictionary = wrapTable(`${physicalName} · ${title}`, ['review.column', 'review.type', 'review.nullable', 'review.description', 'review.rule', 'review.default'], columns, ++ordinal);
+      const constraints = table.constraints || [];
+      if (!constraints.length) return `<section class="review-schema-table"><h3 id="review-schema-title-${tableIndex + 1}">${e(title)}</h3>${dictionary}</section>`;
+      const rows = constraints.map(constraint => [
+        constraint.name || '', t(`review.${constraint.kind}`), (constraint.columns || []).join(', '),
+        constraint.referencedTable ? `${constraint.referencedTable} (${(constraint.referencedColumns || []).join(', ')})` : ''
+      ]);
+      const constraintTable = wrapTable(t('review.constraints', e(title)), ['review.constraint', 'review.kind', 'review.columns', 'review.references'], rows, ++ordinal);
+      return `<section class="review-schema-table"><h3 id="review-schema-title-${tableIndex + 1}">${e(title)}</h3>${dictionary}${constraintTable}</section>`;
+    }).join('');
+    return `<section class="review-schema"><h2>${t('review.schema')}</h2>${rendered}</section>`;
+  };
+  const reviewExamples = (acId, caseAnchors) => {
+    const examples = page.acceptanceExamples?.[acId];
+    if (!examples?.rows?.length) return '';
+    const valueColumns = (examples.columns || []).slice(2);
+    const headings = [t('review.exampleCaseId'), t('review.exampleVisibility'), ...valueColumns];
+    const rows = examples.rows.map(row => {
+      const visibility = row.visibility === 'HIDDEN' ? t('review.reviewerCase') : t('review.publicCase');
+      const anchor = caseAnchors[row.caseIndex];
+      return `<tr><th scope="row"><a href="#${e(anchor)}">${e(row.caseId)}</a></th><td>${e(visibility)}</td>${row.values.map(value => `<td>${value === null ? e(t('review.missing')) : e(value)}</td>`).join('')}</tr>`;
+    }).join('');
+    return `<section class="review-examples"><h4>${t('review.examples')}</h4><div class="review-examples-scroll" tabindex="0" role="region" aria-label="${e(t('review.examples'))}"><table><caption>${e(t('review.examples'))}</caption><thead><tr>${headings.map(heading => `<th scope="col">${e(heading)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  };
   const visibility = value => value === 'HIDDEN' ? `<span class="badge HIDDEN">${t('visibility.hidden')}</span>` : `<span class="badge PUBLIC">${t('visibility.public')}</span>`;
   const method = item => item?.sourceCode ? `<details><summary>${t('method.source')}</summary><p class="meta">${t('review.classMethodDescription')}</p>${item.methodIdentity ? `<p class="technical-meta"><code>${e(item.methodIdentity)}</code>${item.sourceFile ? `, ${e(item.sourceFile)}:${e(item.sourceLine)}` : ''}</p>` : ''}${code('java', item.sourceCode)}</details>` : `<p class="meta">${t('method.unavailable')}</p>`;
-  const reviewCase = item => `<article class="case-card"><p>${visibility(item.visibility)} <strong>${e(item.caseId)}</strong></p>${scenario(item.scenario?.length ? item.scenario : [], false)}<details class="case-values"><summary>${t('case.valuesSummary')}</summary><div class="case-grid"><section><h4>${t('inputs')}</h4>${values(item.inputs)}</section><section><h4>${t('expectedResult')}</h4>${values(item.expected)}</section></div></details></article>`;
+  const reviewCase = (item, acId, hasStepSources, caseAnchor) => `<article class="case-card" id="${e(caseAnchor)}"><p>${visibility(item.visibility)} <strong>${e(item.caseId)}</strong></p>${scenario(item.scenario?.length ? item.scenario : [], false)}${hasStepSources ? `<p class="case-step-source"><a href="#review-step-sources-${id(acId)}">${t('review.stepSources')}</a></p>` : `<p class="meta case-step-source">${t('review.stepSourceUnavailable')}</p>`}<details class="case-values"><summary>${t('case.valuesSummary')}</summary><div class="case-grid"><section><h4>${t('inputs')}</h4>${item.inputsHtml || values(item.inputs)}</section><section><h4>${t('expectedResult')}</h4>${item.expectedHtml || values(item.expected)}</section></div></details></article>`;
+  const reviewCommonScenario = item => {
+    const sentences = item.method?.staticSentences || [];
+    return sentences.length ? `<section class="review-common-scenario"><h4>${t('review.commonScenario')}</h4><ol>${sentences.map(sentence => `<li>${e(sentence)}</li>`).join('')}</ol></section>` : '';
+  };
   const reviewProperties = properties => !(properties || []).length ? '' : `<section><h4>${t('property.declarations')}</h4>${properties.map(property => `<article class="case-card"><strong>${e(property.title)}</strong><p class="meta"><code>${e(property.methodIdentity)}</code>. ${t('property.tries', e(property.tries), e(property.maxDiscards), e(property.maxShrinks))}</p><details><summary>${t('property.details')}</summary><p class="technical-meta">${e(property.sourceFile)}:${e(property.sourceLine)}</p>${code('java', property.sourceCode)}</details></article>`).join('')}</section>`;
   const advisories = () => !(data.contractQualityAdvisories || []).length ? '' : `<section class="report-section" id="contract-quality-advisories"><h2>${t('advisory.heading')}</h2><p>${t('advisory.description')}</p>${data.contractQualityAdvisories.map(advisory => `<div class="advisory"><p><strong>${e(advisory.ruleCode)}</strong> ${t('advisory.for')} <a href="#review-${id(advisory.acId)}">${e(advisory.acId)}</a></p><p>${e(advisory.expectedPath)}. ${t('advisory.publicRows', e(advisory.publicCount))} ${t('advisory.reviewerRows', e(advisory.hiddenCount))}</p></div>`).join('')}</section>`;
-  const reviewStepSources = (sources = {}) => Object.entries(sources).map(([identity, source]) =>
-    `<details class="review-step-source"><summary>${t('review.stepSource')} <code>${e(identity)}</code></summary>${source ? code('java', source) : `<p class="meta">${t('review.stepUnavailable')}</p>`}</details>`
-  ).join('');
+  const reviewStepSources = (acId, sources = {}) => !Object.keys(sources).length ? '' : `<section class="review-step-sources" id="review-step-sources-${id(acId)}"><h4>${t('review.stepSources')}</h4>${Object.entries(sources).map(([identity, source], index) =>
+    `<details class="review-step-source" id="review-step-source-${id(acId)}-${index + 1}"><summary>${t('review.stepSource')} <code>${e(identity)}</code></summary>${source ? code('java', source) : `<p class="meta">${t('review.stepUnavailable')}</p>`}</details>`
+  ).join('')}</section>`;
   const reviewAc = item => {
     const heading = `<div class="ac-heading"><span class="ac-id">${e(item.acId)}</span><h3>${e(item.title)}</h3></div>`;
-    const rows = (item.cases || []).map(reviewCase).join('') || `<p class="meta">${t('review.noRows')}</p>`;
-    const context = javadocSection('review.methodContext', page.acceptanceJavadocs?.[item.acId], 4);
-    const steps = reviewStepSources(page.stepSources?.[item.acId]);
-    return `<article class="ac-review" id="review-${id(item.acId)}">${heading}${context}<h4>${t('review.material')}</h4>${rows}${reviewProperties(item.properties)}${method(item.method)}${steps}</article>`;
+    const sources = page.stepSources?.[item.acId] || {};
+    const usedAnchors = new Set();
+    const caseAnchors = (item.cases || []).map(row => {
+      const base = `review-case-${id(item.acId)}-${id(row.caseId)}`;
+      let anchor = base;
+      let suffix = 2;
+      while (usedAnchors.has(anchor)) anchor = `${base}-${suffix++}`;
+      usedAnchors.add(anchor);
+      return anchor;
+    });
+    const rows = (item.cases || []).map((row, index) => reviewCase(row, item.acId, Object.keys(sources).length > 0, caseAnchors[index])).join('') || `<p class="meta">${t('review.noRows')}</p>`;
+    const context = javadocSection('review.methodContext', page.acceptanceJavadocsHtml?.[item.acId] || page.acceptanceJavadocs?.[item.acId], 4, page.acceptanceDocuments?.[item.acId]?.markdown === true);
+    const steps = reviewStepSources(item.acId, sources);
+    return `<article class="ac-review" id="review-${id(item.acId)}" data-ac-id="${e(item.acId)}">${heading}${context}${reviewCommonScenario(item)}${reviewExamples(item.acId, caseAnchors)}<h4>${t('review.material')}</h4>${rows}${reviewProperties(item.properties)}${method(item.method)}${steps}</article>`;
   };
   const reviewPage = () => {
     const title = reviewIndex ? t('review.classIndex') : page.title;
@@ -431,9 +633,26 @@
       document.getElementById('main-content').classList.add('review-index');
       return;
     }
-    document.getElementById('summary').innerHTML = `<section class="report-intro"><p><code>${e(page.className)}</code></p>${javadocSection('review.classContext', page.classJavadoc, 2)}</section>`;
-    document.getElementById('report').innerHTML = `<section class="report-section" id="executable-material"><h2>${t('review.material')}</h2>${(data.acceptanceConditions || []).map(reviewAc).join('')}</section>${advisories()}`;
-    document.getElementById('outline').innerHTML = `<a href="../../index.html">${t('review.classIndex')}</a><h2>${t('review.outline')}</h2>${(data.acceptanceConditions || []).map(ac => `<a href="#review-${id(ac.acId)}">${e(ac.acId)}</a>`).join('')}${(data.contractQualityAdvisories || []).length ? `<a href="#contract-quality-advisories">${t('review.advisories')}</a>` : ''}`;
+    document.getElementById('summary').innerHTML = `<section class="report-intro review-intro"><p><code>${e(page.className)}</code></p>${javadocSection('review.classContext', page.classJavadocHtml || page.classJavadoc, 2, page.document?.markdown === true)}${reviewDocument(page.document)}</section>`;
+    document.getElementById('report').innerHTML = `<section class="report-section review-material" id="executable-material"><h2>${t('review.material')}</h2>${(data.acceptanceConditions || []).map(reviewAc).join('')}</section>${advisories()}`;
+    const acAnchors = renderReviewJavadocEnhancements();
+    for (const article of document.querySelectorAll('.ac-review[data-ac-id]')) {
+      article.id = acAnchors.get(article.dataset.acId);
+    }
+    const outlineItems = [...document.querySelectorAll('.javadoc h1,.javadoc h2,.javadoc h3,.javadoc h4,.javadoc h5,.javadoc h6,.javadoc caption,.review-schema-table h3,.review-document-table caption,.ac-review')].map(node => {
+      if (node.matches('.ac-review')) {
+        const acId = node.dataset.acId;
+        const title = node.querySelector('.ac-heading h3')?.textContent || '';
+        return `<a href="#${e(acAnchors.get(acId))}">${e(acId)}${title ? ` · ${e(title)}` : ''}</a>`;
+      }
+      const caption = node.matches('caption');
+      const label = (caption ? t('review.captionLink', node.textContent) : t('review.headingLink', node.textContent)).trim();
+      return `<a href="#${e(node.id)}">${e(label)}</a>`;
+    }).join('');
+    const outline = document.getElementById('outline');
+    outline.setAttribute('role', 'navigation');
+    outline.setAttribute('aria-label', t('review.outlineNav'));
+    outline.innerHTML = `<a href="../../index.html">${t('review.classIndex')}</a><h2>${t('review.outline')}</h2>${outlineItems}${(data.contractQualityAdvisories || []).length ? `<a href="#contract-quality-advisories">${t('review.advisories')}</a>` : ''}`;
   };
   const gate = name => (data.gates || []).find(item => item.name === name) || { name, verdict: 'INCOMPLETE', reason: t('gate.evidenceUnavailable') };
   const gateCard = item => `<div class="gate-card ${e(item.verdict)}"><p>${badge(item.verdict)} <strong>${e(item.name)}</strong></p>${item.reason ? `<p>${t('gate.canonicalReason', `<code>${e(item.reason)}</code>`)}</p>` : ''}</div>`;

@@ -1,5 +1,41 @@
 # Review and report design
 
+## Project setup
+
+Check `./gradlew --version` and inspect the consuming module before suggesting
+edits. Use JDK 25 for the Gradle daemon and Java 25 for compilation. The
+contract compiler uses the daemon's system compiler. Keep plugin and library
+versions aligned. This skill targets the 0.4.0 checkout.
+
+For that checkout, prepare `./gradlew publishToMavenLocal` in the framework
+root. In the consumer's `settings.gradle.kts`, add `mavenLocal()` to both
+`pluginManagement.repositories` and `dependencyResolutionManagement.repositories`.
+Keep the existing plugin portal and Maven Central repositories. Merge these
+settings into the consuming module's `build.gradle.kts` as needed. Preserve
+its existing tests, source sets and project-specific dependency management.
+
+```kotlin
+plugins {
+    java
+    id("io.github.samzhu.topplecat") version "0.4.0"
+}
+
+java { toolchain { languageVersion.set(JavaLanguageVersion.of(25)) } }
+tasks.withType<JavaCompile>().configureEach { options.release.set(25) }
+
+dependencies {
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
+}
+
+tasks.test { useJUnitPlatform() }
+```
+
+In a configured project, reuse its setup. In a multi-project build, qualify
+tasks with the module path and look for reports under that module's build
+directory. For a fresh module, `toppleCatInit` can supply a starter.
+
 ## Prepare commands
 
 The `commands` field lists user-facing Gradle commands. The human or External
@@ -35,6 +71,60 @@ explicit selection is invalid, stop the handoff. Leave commands, scope,
 narratives, and both handoffs empty. Give the responsible human or workflow
 owner the smallest repair without exposing private paths. Successful handoffs
 leave failure routing empty. A prepared command list reports what to run.
+
+## Inspect the offline Spec Review
+
+For a preview, stop after Check and Review. For example, in the framework
+checkout this synthetic demo uses an included build without a local install:
+
+```bash
+./gradlew -p docs/examples/spec-review-reading toppleCatReview --language zh-TW
+```
+
+In an adopting project, use its wrapper and prepare the following for an
+explicit whole-contract preview in Traditional Chinese:
+
+```bash
+./gradlew toppleCatCheck
+./gradlew toppleCatReview --language zh-TW
+```
+
+Open `build/topplecat/reports/review/index.html` relative to the selected
+project and choose the class. Keep the entire folder together, including
+`assets/` and `classes/`. Give the Reviewer the local index path or a ZIP of
+the whole folder. A detached index can open blank.
+
+- Compare headings, method links, table order, nullable flags and constraints
+  against Java. Follow an Examples row to its Steps and Java assertions.
+- Compare every case ID, visibility, input and expected value against the
+  typed rows. Distinguish missing fields, null and empty strings. Check that
+  an illustrative amount in Javadoc did not become an executable example.
+- At narrow widths, check keyboard access and horizontal scrolling within
+  wide tables. Do not treat a rendered page as an executed test.
+- If Check or Review failed, report the source diagnostic to the Reviewer.
+  Do not hand off an earlier page as a fresh result.
+
+## Read the current verdict
+
+Check and Seal cover the complete contract. Review before the first Seal.
+Seal protects the contract and reviewer material. It grants no organizational
+approval. For deliberate changes to a sealed contract, the Reviewer uses
+`toppleCatRestore`, edits the sources, repeats Check and Review and uses
+`toppleCatReseal`. Never reseal just to clear a verification failure.
+
+After implementation, prepare `./gradlew toppleCatVerify` for the whole
+contract or the confirmed selector above. Ordinary `test` is development
+feedback. Inspect the current invocation's `build/topplecat/evidence.json`
+and `build/topplecat/reports/verification/index.html` in the reviewer
+workspace. Match the run and selected ACs before quoting a verdict.
+
+State which cases ran, what the producer observed, how ToppleCat attributed
+the observation to the selected ACs and which Gate determined the result.
+A scoped pass covers only its selection. A disabled safeguard supplies no
+evidence. If current evidence is missing or incomplete, identify the missing
+check instead of inferring success. For the Implementation Agent, use only
+`build/topplecat/agent-feedback.json` for verification feedback. Never paste
+raw failures, reviewer paths or private examples into the public handoff.
 
 ## Know the audiences
 

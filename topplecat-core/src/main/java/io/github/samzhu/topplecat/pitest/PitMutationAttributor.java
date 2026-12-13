@@ -105,18 +105,17 @@ public final class PitMutationAttributor {
 
     List<PitMutationAssessment> assessments =
         countsByAc.entrySet().stream()
-            .map(
-                entry -> {
-                  String acId = entry.getKey();
-                  AcCounts counts = entry.getValue();
-                  return new PitMutationAssessment(
-                      acId,
-                      counts.acceptanceMethods,
-                      counts.covered,
-                      counts.killed,
-                      outcomeCounts(counts.outcomes),
-                      counts.covered == 0);
-                })
+            .map(entry -> {
+              String acId = entry.getKey();
+              AcCounts counts = entry.getValue();
+              return new PitMutationAssessment(
+                  acId,
+                  counts.acceptanceMethods,
+                  counts.covered,
+                  counts.killed,
+                  outcomeCounts(counts.outcomes),
+                  counts.covered == 0);
+            })
             .toList();
     return new PitMutationAttribution(
         ToppleCatManagedMutationProfile.PIT_VERSION,
@@ -198,22 +197,19 @@ public final class PitMutationAttributor {
 
   private static List<PitOutcomeCount> outcomeCounts(Map<Outcome, Integer> counts) {
     return counts.entrySet().stream()
-        .map(
-            entry ->
-                new PitOutcomeCount(
-                    entry.getKey().status, entry.getKey().detected, entry.getValue()))
+        .map(entry ->
+            new PitOutcomeCount(entry.getKey().status, entry.getKey().detected, entry.getValue()))
         .toList();
   }
 
   private static List<PitMutatorSummary> mutatorSummaries(
       Map<String, Map<Outcome, Integer>> outcomesByMutator) {
     return outcomesByMutator.entrySet().stream()
-        .map(
-            entry ->
-                new PitMutatorSummary(
-                    entry.getKey(),
-                    entry.getValue().values().stream().mapToInt(Integer::intValue).sum(),
-                    outcomeCounts(entry.getValue())))
+        .map(entry ->
+            new PitMutatorSummary(
+                entry.getKey(),
+                entry.getValue().values().stream().mapToInt(Integer::intValue).sum(),
+                outcomeCounts(entry.getValue())))
         .toList();
   }
 

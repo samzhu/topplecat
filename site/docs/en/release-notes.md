@@ -1,6 +1,6 @@
 ---
-title: What's in ToppleCat 0.3.0
-description: Check the Java requirements, supported verification workflow, reports, and limits in the current ToppleCat release.
+title: ToppleCat 0.4.0 release notes
+description: Upgrade to JDK 25 and write structured Java Spec Reviews.
 page_id: release-notes
 language_code: en
 language_name: English
@@ -15,47 +15,56 @@ copy_label: Copy Markdown
 copied_label: Copied
 ---
 
-# What's in ToppleCat 0.3.0
+# ToppleCat 0.4.0 release notes {#current-release}
 
-Use the same Java acceptance tests to review the checkout rules and verify
-the cases they cover. For an introduction, see [What is ToppleCat?](index.md#documentation-home).
+Write a readable Spec Review in Java without hand-coding HTML or maintaining a second copy of the test cases.
 
-## Review and verify a checkout class {#current-release}
+## Upgrade to JDK 25 {#jdk-25}
 
-For example, review the coupon acceptance class to inspect its scenarios,
-typed inputs, and expected values. Verify can then run the acceptance
-conditions bound to that class.
+**Breaking change.** Run Gradle and the contract compiler on a full JDK 25.
+Set the consuming project's Java toolchain and compilation target to 25.
+The four modules ship Java 25 bytecode. Changing only the test toolchain
+leaves the Gradle daemon on its previous JVM.
 
-```bash
-./gradlew toppleCatReview --test-class sample.cartorders.CouponAcceptanceTest
-./gradlew toppleCatVerify --test-class sample.cartorders.CouponAcceptanceTest
-```
+To use this checkout before Maven Central publication, run
+`./gradlew publishToMavenLocal` and add `mavenLocal()` to the consuming
+project's plugin and dependency repositories. Use version `0.4.0` for both
+the Gradle plugin and `topplecat-junit`.
 
-Without a selector, Review generates an offline index and one HTML page per
-acceptance class. Without a selector, Verify checks the complete executable
-contract. To verify individual acceptance conditions, pass `--ac` once per ID.
-Each Verify invocation accepts one selector type.
+## Write the explanation once
 
-## Upgrade {#upgrade-notes}
+Describe the flow in `///` Markdown Javadoc. Link a branch to its Acceptance
+Method with `{@link #methodName}`. Declare each table with `@SpecTable`,
+its fields with `@SpecColumn`, and its named keys with `@SpecConstraint`.
+Check reports invalid declarations at their Java source. Existing traditional
+Javadoc remains readable.
 
-Remove `--spec` from Check, Review, and Verify. Use the acceptance skill to
-turn a human-written draft into Java/JUnit tests, Javadoc, and typed JSON or
-YAML case rows. Check and Seal use the complete contract. The
-[adoption guide](getting-started.md#ai-assisted-authoring) shows how to set up
-the local artifact and run the whole-contract workflow.
+In the [sign-in example](https://github.com/samzhu/topplecat/tree/main/docs/examples/spec-review-reading), a reviewer
+can follow repeat sign-in to the rule that preserves an edited email, then
+compare the response with the stored account. The updated `topplecat-acceptance`
+skill guides agents through that distinction. Java Steps and typed JSON or
+YAML rows remain the executable contract.
 
-## Requirements and limits
+## Read the offline report
 
-Run Gradle with JDK 21 or 25. Consumer code can target Java 17, 21, or 25.
-Build 0.3.0 locally with `./gradlew publishToMavenLocal` and configure
-`mavenLocal()` while Maven Central publication is pending.
+The navigation pairs AC IDs with scenario titles. Examples show the inputs
+and expected values of each row alongside the compiled Scenario. Tables
+scroll within their sections on narrow screens. Valid JSON objects and arrays
+get indentation and syntax highlighting without changing number precision or
+key order. Other snippets retain their text. Keep the complete report folder
+together when opening `build/topplecat/reports/review/index.html`.
 
-Keep Spec Review and the Verification Report with reviewers. A scoped pass
-covers the selected acceptance conditions. The team decides whether the
-business rules are complete and ready for sign-off.
+## Select the right scope
 
-## Documentation and release history {#documentation-surface}
+The retired `--spec` selector is unnecessary. Check and `toppleCatSeal` cover
+the complete contract. Review and Verify both accept `--test-class`. Only
+Verify accepts repeated `--ac` selections. Choose one selection mode per run.
+A Spec Review shows what will be checked. Use current Verify evidence for results.
 
-See the [full 0.3.0 release notes](https://github.com/samzhu/topplecat/blob/main/docs/releases/0.3.0.md)
-and the [0.2.2 release notes](https://github.com/samzhu/topplecat/releases/tag/0.2.2)
-for the previous Markdown workflow.
+## Clean up previous output manually {#manual-output-cleanup}
+
+Before upgrading, remove stale Spec Review HTML and `evidence.json` under
+`build/topplecat/`. Keep the reviewer’s custody state, Java sources and case data intact.
+Regenerate the review and verification evidence for the new run.
+
+[Authoring guide](authoring-contracts.md) · [Verification guide](verification-and-evidence.md)

@@ -199,14 +199,13 @@ class ToppleScenarioSessionTest {
     session.bindCase(caseData("foreign-thread"));
     AtomicReference<Throwable> failure = new AtomicReference<>();
     Thread foreign =
-        new Thread(
-            () -> {
-              try {
-                session.scenario().when(stage).charges();
-              } catch (Throwable throwable) {
-                failure.set(throwable);
-              }
-            });
+        new Thread(() -> {
+          try {
+            session.scenario().when(stage).charges();
+          } catch (Throwable throwable) {
+            failure.set(throwable);
+          }
+        });
 
     foreign.start();
     foreign.join();

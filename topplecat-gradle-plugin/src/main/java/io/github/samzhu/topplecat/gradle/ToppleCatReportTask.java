@@ -198,21 +198,19 @@ public abstract class ToppleCatReportTask extends DefaultTask {
             .flatMap(contract -> contract.cases().stream())
             .map(ToppleCatReportTask::caseData)
             .filter(testCase -> testCase.visibility() == CaseVisibility.PUBLIC)
-            .filter(
-                testCase ->
-                    !selectedScope.selected()
-                        || selectedScope.acceptanceConditionIds().contains(testCase.acId()))
+            .filter(testCase ->
+                !selectedScope.selected()
+                    || selectedScope.acceptanceConditionIds().contains(testCase.acId()))
             .toList();
     List<ToppleCaseData> hiddenVerificationCases =
         reviewerDefinition.acceptanceConditions().stream()
             .flatMap(contract -> contract.cases().stream())
             .map(ToppleCatReportTask::caseData)
-            .filter(
-                testCase ->
-                    testCase.visibility() == CaseVisibility.HIDDEN
-                        && getHiddenTestsEnabled().get()
-                        && (allHidden
-                            || selectedScope.acceptanceConditionIds().contains(testCase.acId())))
+            .filter(testCase ->
+                testCase.visibility() == CaseVisibility.HIDDEN
+                    && getHiddenTestsEnabled().get()
+                    && (allHidden
+                        || selectedScope.acceptanceConditionIds().contains(testCase.acId())))
             .toList();
     List<ToppleCaseData> verificationCases = new ArrayList<>(publicCases);
     verificationCases.addAll(hiddenVerificationCases);
@@ -238,9 +236,8 @@ public abstract class ToppleCatReportTask extends DefaultTask {
             .collect(java.util.stream.Collectors.toSet());
     Map<String, String> definitionDigestsByCaseId = new LinkedHashMap<>();
     String publicVerificationDefinitionDigest = publicDefinition.digest();
-    publicCases.forEach(
-        testCase ->
-            definitionDigestsByCaseId.put(testCase.caseId(), publicVerificationDefinitionDigest));
+    publicCases.forEach(testCase ->
+        definitionDigestsByCaseId.put(testCase.caseId(), publicVerificationDefinitionDigest));
     hiddenVerificationCases.forEach(
         testCase -> definitionDigestsByCaseId.put(testCase.caseId(), reviewerDefinition.digest()));
     ExecutionSummary executionSummary =
@@ -258,13 +255,12 @@ public abstract class ToppleCatReportTask extends DefaultTask {
         (int)
             verificationCases.stream()
                 .filter(testCase -> testCase.visibility() == CaseVisibility.HIDDEN)
-                .filter(
-                    testCase ->
-                        executions
-                                .getOrDefault(
-                                    testCase.caseId(), ReportViews.CaseExecution.notReported())
-                                .status()
-                            != CaseResultStatus.NOT_REPORTED)
+                .filter(testCase ->
+                    executions
+                            .getOrDefault(
+                                testCase.caseId(), ReportViews.CaseExecution.notReported())
+                            .status()
+                        != CaseResultStatus.NOT_REPORTED)
                 .count();
     boolean reviewerRowsExecuted = !executedHiddenRowAcIds.isEmpty();
     String runId = currentRunId(runDirectory);
@@ -357,11 +353,10 @@ public abstract class ToppleCatReportTask extends DefaultTask {
                 || verification.verdict() == CaseResultStatus.FAIL
             ? EvidenceVerdict.FAIL
             : reviewerGates.stream()
-                        .allMatch(
-                            gate ->
-                                gate.verdict() == EvidenceVerdict.PASS
-                                    || gate.verdict() == EvidenceVerdict.DISABLED
-                                    || gate.verdict() == EvidenceVerdict.NOT_APPLICABLE)
+                        .allMatch(gate ->
+                            gate.verdict() == EvidenceVerdict.PASS
+                                || gate.verdict() == EvidenceVerdict.DISABLED
+                                || gate.verdict() == EvidenceVerdict.NOT_APPLICABLE)
                     && verification.verdict() == CaseResultStatus.PASS
                 ? EvidenceVerdict.PASS
                 : EvidenceVerdict.INCOMPLETE;
@@ -452,9 +447,8 @@ public abstract class ToppleCatReportTask extends DefaultTask {
     }
     List<PropertyDefinition> effective =
         propertyDefinitions(publicDefinition).stream()
-            .filter(
-                property ->
-                    !scope.selected() || scope.acceptanceConditionIds().contains(property.acId()))
+            .filter(property ->
+                !scope.selected() || scope.acceptanceConditionIds().contains(property.acId()))
             .toList();
     if (effective.isEmpty()) {
       return new PropertyCollection(List.of(), List.of(), GateOutcome.notApplicable());
@@ -526,10 +520,9 @@ public abstract class ToppleCatReportTask extends DefaultTask {
         };
     List<VerificationClassification> classifications =
         result.classifications().stream()
-            .map(
-                item ->
-                    new VerificationClassification(
-                        item.label(), item.count(), item.percent(), item.minimumPercent()))
+            .map(item ->
+                new VerificationClassification(
+                    item.label(), item.count(), item.percent(), item.minimumPercent()))
             .toList();
     return new VerificationProperty(
         definition.title(),
@@ -619,12 +612,11 @@ public abstract class ToppleCatReportTask extends DefaultTask {
       List<ToppleCaseData> cases, Map<String, ReportViews.CaseExecution> executions) {
     return cases.stream()
         .filter(testCase -> testCase.visibility() == CaseVisibility.HIDDEN)
-        .filter(
-            testCase ->
-                executions
-                        .getOrDefault(testCase.caseId(), ReportViews.CaseExecution.notReported())
-                        .status()
-                    != CaseResultStatus.NOT_REPORTED)
+        .filter(testCase ->
+            executions
+                    .getOrDefault(testCase.caseId(), ReportViews.CaseExecution.notReported())
+                    .status()
+                != CaseResultStatus.NOT_REPORTED)
         .map(ToppleCaseData::acId)
         .collect(java.util.stream.Collectors.toUnmodifiableSet());
   }
@@ -635,15 +627,14 @@ public abstract class ToppleCatReportTask extends DefaultTask {
         executions.getOrDefault(testCase.caseId(), ReportViews.CaseExecution.notReported());
     List<StepRun> steps =
         execution.steps().stream()
-            .map(
-                step ->
-                    new StepRun(
-                        step.stepId(),
-                        step.status(),
-                        Duration.ofNanos(step.durationNanos()),
-                        step.actualArguments().stream().map(argument -> (Object) argument).toList(),
-                        step.attachments(),
-                        step.failureRef()))
+            .map(step ->
+                new StepRun(
+                    step.stepId(),
+                    step.status(),
+                    Duration.ofNanos(step.durationNanos()),
+                    step.actualArguments().stream().map(argument -> (Object) argument).toList(),
+                    step.attachments(),
+                    step.failureRef()))
             .toList();
     long durationNanos = steps.stream().mapToLong(step -> step.duration().toNanos()).sum();
     return new CaseRun(
@@ -1154,20 +1145,18 @@ public abstract class ToppleCatReportTask extends DefaultTask {
         .flatMap(condition -> condition.cases().stream())
         .flatMap(testCase -> testCase.steps().stream())
         .flatMap(step -> step.attachments().stream())
-        .forEach(
-            ref -> {
-              Path source = runDirectory.resolve(ref.relativePath()).normalize();
-              Path target = bundle.resolve(ref.relativePath()).normalize();
-              if (!source.startsWith(runDirectory) || !target.startsWith(bundle)) {
-                throw new IllegalStateException(
-                    "Topple attachment reference escaped its report boundary.");
-              }
-              if (!Files.isRegularFile(source)) {
-                throw new IllegalStateException(
-                    "Topple attachment asset is missing: " + ref.sha256());
-              }
-              copy(source, target);
-            });
+        .forEach(ref -> {
+          Path source = runDirectory.resolve(ref.relativePath()).normalize();
+          Path target = bundle.resolve(ref.relativePath()).normalize();
+          if (!source.startsWith(runDirectory) || !target.startsWith(bundle)) {
+            throw new IllegalStateException(
+                "Topple attachment reference escaped its report boundary.");
+          }
+          if (!Files.isRegularFile(source)) {
+            throw new IllegalStateException("Topple attachment asset is missing: " + ref.sha256());
+          }
+          copy(source, target);
+        });
   }
 
   private record ExecutionSummary(

@@ -89,10 +89,8 @@ public record MutationGateResults(
     boolean failingAttributedAssessment =
         assessments.stream()
             .filter(assessment -> !assessment.attributionGap())
-            .anyMatch(
-                assessment ->
-                    assessment.killedByAcceptanceMethodMutantCount()
-                        < assessment.coveredMutantCount());
+            .anyMatch(assessment ->
+                assessment.killedByAcceptanceMethodMutantCount() < assessment.coveredMutantCount());
     return failingAttributedAssessment ? EvidenceVerdict.FAIL : EvidenceVerdict.PASS;
   }
 }

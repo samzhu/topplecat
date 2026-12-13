@@ -30,10 +30,9 @@ class ContractQualityAdvisorTest {
 
     assertFalse(
         advisories.stream()
-            .anyMatch(
-                advisory ->
-                    ContractQualityAdvisory.EXPECTED_SHAPE_VARIANT_MISSING.equals(
-                        advisory.ruleCode())));
+            .anyMatch(advisory ->
+                ContractQualityAdvisory.EXPECTED_SHAPE_VARIANT_MISSING.equals(
+                    advisory.ruleCode())));
   }
 
   @Test
@@ -133,10 +132,9 @@ class ContractQualityAdvisorTest {
 
     assertFalse(
         advisories.stream()
-            .anyMatch(
-                advisory ->
-                    ContractQualityAdvisory.EXPECTED_OPAQUE_IDENTIFIER_LITERALS.equals(
-                        advisory.ruleCode())));
+            .anyMatch(advisory ->
+                ContractQualityAdvisory.EXPECTED_OPAQUE_IDENTIFIER_LITERALS.equals(
+                    advisory.ruleCode())));
   }
 
   private static CaseDefinition row(String caseId, CaseVisibility visibility, String expected)

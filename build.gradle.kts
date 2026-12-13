@@ -14,7 +14,7 @@ import org.gradle.plugins.signing.SigningExtension
 
 allprojects {
     group = "io.github.samzhu.topplecat"
-    version = "0.3.0"
+    version = "0.4.0"
 }
 
 subprojects {
@@ -28,18 +28,18 @@ subprojects {
             }
             // The outgoing JVM attribute is part of the publication contract. The
             // compiler's --release flag below remains the bytecode/API authority.
-            sourceCompatibility = JavaVersion.VERSION_21
-            targetCompatibility = JavaVersion.VERSION_21
+            sourceCompatibility = JavaVersion.VERSION_25
+            targetCompatibility = JavaVersion.VERSION_25
             withSourcesJar()
             withJavadocJar()
         }
         tasks.withType<JavaCompile>().configureEach {
-            options.release.set(21)
+            options.release.set(25)
         }
         tasks.withType<Javadoc>().configureEach {
             // Keep the complete Javadoc artifact while suppressing only missing-comment
             // noise. Malformed Javadoc and broken references still fail; the doclet
-            // options must remain valid on both JDK 21 and JDK 25.
+            // options must remain valid on JDK 25.
             val javadocOptions = options as StandardJavadocDocletOptions
             javadocOptions.addBooleanOption("Xdoclint:all,-missing", true)
         }

@@ -73,24 +73,19 @@ public final class JsonContractComparison {
     if (expected.isObject() && actual.isObject()) {
       expected.propertyNames().stream()
           .sorted()
-          .forEach(
-              name ->
-                  compareAt(
-                      path + "." + fieldPath(name),
-                      expected.get(name),
-                      actual.get(name),
-                      differences));
+          .forEach(name ->
+              compareAt(
+                  path + "." + fieldPath(name), expected.get(name), actual.get(name), differences));
       actual.propertyNames().stream()
           .filter(name -> expected.get(name) == null)
           .sorted()
-          .forEach(
-              name ->
-                  differences.add(
-                      new ExpectedActualDifference(
-                          path + "." + fieldPath(name),
-                          ExpectedActualDifference.Kind.UNEXPECTED_ACTUAL,
-                          null,
-                          actual.get(name))));
+          .forEach(name ->
+              differences.add(
+                  new ExpectedActualDifference(
+                      path + "." + fieldPath(name),
+                      ExpectedActualDifference.Kind.UNEXPECTED_ACTUAL,
+                      null,
+                      actual.get(name))));
       return;
     }
     if (expected.isArray() && actual.isArray()) {

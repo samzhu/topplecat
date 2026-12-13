@@ -1,12 +1,8 @@
 # Authoring contracts
 
-Authoring source may target Java 17, 21, or 25, but the Gradle daemon that
-loads ToppleCat and runs its compiler must use JDK 21 or 25. This is a source
-compatibility choice, not Java 17 runtime support: a JDK 17-only environment
-cannot execute the published Java 21-targeted ToppleCat artifact. The initial
-support policy also assumes the custom contract compiler uses the daemon's
-system compiler; do not document a different consumer toolchain without a
-separate tested compiler seam.
+ToppleCat 0.4.0 uses JDK 25 for the Gradle daemon and compiles
+ToppleCat to Java 25. The adopting project's acceptance source also uses
+`--release 25`. The contract compiler uses the daemon's JDK 25 system compiler.
 
 This guide is also available as the [official English technical documentation](https://topplecat.samzhu.dev/docs/authoring-contracts/)
 and [Traditional Chinese documentation](https://topplecat.samzhu.dev/docs/zh-TW/authoring-contracts/).
@@ -56,7 +52,7 @@ labels, never the Step sentence, placeholder, underlying phase, or Step order.
 
 The [JUnit cart-orders learning project](../../samples/junit-cart-orders/) is
 an optional, runnable copy of this SDK pattern. It consumes the locally published
-0.3.0 release-line artifact (Maven Central publication is a separate maintainer action) and provides five clearly labelled synthetic
+0.4.0 artifact (Maven Central publication is a separate maintainer action) and provides five clearly labelled synthetic
 lessons. Each route leaves its local HTML Verification Report under
 `build/topplecat/demo-reports/` for inspection; readers do not need to run it
 to author their own contract.
@@ -152,6 +148,30 @@ mixed carts, idempotency, conflicts, validation errors, or nested response
 shape—not merely a changed visible literal. Passing hidden rows does not prove
 all shortcuts are impossible; it is evidence for Hidden Tests only.
 
+### Document a structured model
+
+Use JDK 25 Markdown Javadoc (`///`) for narrative and Java references. Put
+repeatable `@SpecTable` declarations on the acceptance class. Each table names
+its `name`, `title`, ordered `columns`, and optional `constraints`.
+`@SpecColumn` requires `name`, `type`, `nullable`, and `description`; `rule` and
+`defaultValue` default to empty strings. `@SpecConstraint` requires `name`,
+`kind`, and ordered `columns`; `referencedTable` and ordered
+`referencedColumns` default to empty values. Constraint kinds are
+`PRIMARY_KEY`, `UNIQUE`, and `FOREIGN_KEY`. A foreign key names its target
+explicitly, including when that table is not declared on the page.
+
+Review links only a resolved same-class `{@link #methodName}` reference to its
+Acceptance Method. It preserves an unresolved reference as text. The compiler
+projection keeps the raw Javadoc and adds a `ReviewDocument` with link ranges
+and ordered table data. Each `Link` stores UTF-16 `[start, end)` offsets into
+the raw Javadoc, the resolved `acId` (empty when unresolved), and authored
+label. This metadata does not copy AC data, execute markup, or change delivery
+scope.
+
+The [synthetic offline sign-in example](../examples/spec-review-reading/README.md)
+shows two model tables, a foreign key, a composite unique constraint, multiple
+case rows, and illustrative SQL and JSON blocks.
+
 ### Prepare Java review context
 
 If you start from a human-supplied Spec draft, use the acceptance skill to
@@ -167,6 +187,25 @@ Write executable checks in Stage methods and their runnable examples in
 JSON/YAML Typed Case Rows. The Reviewer sees these beside Javadoc before any
 test runs. A field-presence check uses Java assertions. An illustrative JSON
 value belongs in the Javadoc example.
+
+When a rule depends on an external response, find provider documentation or
+sanitized records and cite the context in class Javadoc. Label guarantees,
+observations, internal transformations, synthetic examples, and unknowns.
+Confirm the flow's owners, branches, identifier mapping, writes, failure
+effects, and downstream use with the human before binding its ACs. Keep
+uncovered branches visible as documentation; only checked Acceptance Methods
+and Typed Case Rows establish executable coverage.
+
+Use one captioned table per data dictionary. Keep authored columns and named
+constraints explicit, and do not duplicate a complete `CREATE TABLE` block
+when captions, columns, and constraints already describe the same schema.
+Label Javadoc JSON as illustrative. Put expected response and persisted values
+in Typed Case Rows, then check the API response and an independent data-store
+readback in separate Steps when both are part of the confirmed rule.
+
+See the [synthetic sign-in example](../examples/spec-review-reading/README.md)
+for a runnable Java and YAML contract and its offline Traditional Chinese
+Spec Review.
 
 Run `./gradlew toppleCatCheck` to validate the contract. Run
 `./gradlew toppleCatReview` for the reviewer-only index. Use

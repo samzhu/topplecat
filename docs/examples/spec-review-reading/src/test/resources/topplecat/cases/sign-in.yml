@@ -1,0 +1,63 @@
+- caseId: first-synthetic-sign-in
+  acId: AC-LOGIN-001
+  inputs:
+    newUserId: U001
+    providerProfile:
+      issuer: https://identity.example.invalid
+      subject: external-001
+      displayName: null
+      email: null
+  expected:
+    response:
+      userId: U001
+      email: null
+      displayName: external-001
+    stored:
+      account:
+        userId: U001
+        email: null
+      identity:
+        id: I001
+        userId: U001
+        issuer: https://identity.example.invalid
+        subject: external-001
+        email: null
+        displayName: external-001
+      accountRows: 1
+      identityRows: 1
+- caseId: repeat-synthetic-sign-in-keeps-edited-email
+  acId: AC-LOGIN-002
+  inputs:
+    account:
+      userId: U001
+      email: new@example.invalid
+    identity:
+      id: I001
+      userId: U001
+      issuer: https://identity.example.invalid
+      subject: external-001
+      email: null
+      displayName: external-001
+    providerProfile:
+      issuer: https://identity.example.invalid
+      subject: external-001
+      displayName: null
+      email: null
+  expected:
+    response:
+      userId: U001
+      email: new@example.invalid
+      displayName: external-001
+    stored:
+      account:
+        userId: U001
+        email: new@example.invalid
+      identity:
+        id: I001
+        userId: U001
+        issuer: https://identity.example.invalid
+        subject: external-001
+        email: null
+        displayName: external-001
+      accountRows: 1
+      identityRows: 1

@@ -17,21 +17,8 @@ copied_label: Copied
 
 # 把 ToppleCat 加進 Java 專案
 
-ToppleCat 0.3.0 是目前的 tagged release line，但尚未發布到 Maven Central。若要使用以 Java 類別選取
-審閱與驗證範圍的流程，請先 clone 本 repository 並執行 `./gradlew publishToMavenLocal`。
-
-ToppleCat 的 runtime 與 Gradle/plugin 執行需要 JDK 21 或 25。發布的 artifact
-以 Java 21 為 target，維護者的 release build 使用 JDK 25。使用端專案可以使用
-Java 17、21 或 25 source target，但執行 JDK 必須是 21 或 25；只使用 JDK 17
-執行 ToppleCat 不受支援。
-
-目前不承諾 Gradle daemon JDK 與 consumer contract compiler JDK 不同的組合。
-現有 custom contract compiler 使用 daemon 的 system compiler；要擴大這項承諾，
-必須先有獨立且經測試的 compiler seam。
-
-加入新的 LTS 時，會先加入 CI，再標示最舊的支援 runtime 為 deprecated；移除前必須有
-文件化的 migration window 與 release boundary。相依套件升級若提高 Java floor，也遵循
-同樣的相容性變更規則。
+ToppleCat 0.4.0 的使用端必須以 Java 25 為編譯目標。以下步驟使用本機建置，
+在 Maven Central 發布前即可使用。契約編譯器使用 Gradle daemon 的 JDK 25 system compiler。
 
 這一頁會帶你完成三件事：安裝 ToppleCat、讓 AI 能把已確認的規則寫成可執行檢查，並知道
 功能完成後該用哪個指令驗證。
@@ -66,11 +53,9 @@ JSON 或 YAML 案例列提供一台具體購物車，以及預期收到的收據
 - `topplecat-acceptance` skill 告訴 AI，怎麼把你選定的驗收條件寫成
   Java/JUnit 能執行的驗收方法與案例。
 
-請從 0.3.0 標籤建置本機 Maven 套件：
+請從本 checkout 建置 0.4.0 Maven 套件：
 
 ```bash
-git clone --branch 0.3.0 https://github.com/samzhu/topplecat.git
-cd topplecat
 ./gradlew publishToMavenLocal
 ```
 
@@ -98,11 +83,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.3.0"
+    id("io.github.samzhu.topplecat") version "0.4.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }

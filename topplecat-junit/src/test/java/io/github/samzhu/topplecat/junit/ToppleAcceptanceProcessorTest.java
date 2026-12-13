@@ -109,8 +109,8 @@ class ReviewFixture {
   static class Stage extends ToppleStage { void observes(ToppleCase c) {} }
 }
 """);
-    Compilation ordinary = compile(sources, "21");
-    Compilation review = compile(sources, "21", true);
+    Compilation ordinary = compile(sources, "25");
+    Compilation review = compile(sources, "25", true);
     assertTrue(ordinary.success(), ordinary.messages());
     assertTrue(review.success(), review.messages());
     assertFalse(Files.exists(ordinary.classes().resolve(CompilerReviewSources.RESOURCE)));
@@ -164,33 +164,195 @@ class ReviewFixture {
   }
 
   @Test
-  void processesJava21AndJava25ConsumerSourceWithTheRelease21Artifact() throws Exception {
-    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-    List<String> releases =
-        compiler.getSourceVersions().stream()
-                .anyMatch(version -> version.name().equals("RELEASE_25"))
-            ? List.of("21", "25")
-            : List.of("21");
-    for (String release : releases) {
-      Compilation result =
-          compile(
-              "fixture/SourceVersionFixture.java",
-              release,
-              """
-              package fixture;
-              import io.github.samzhu.topplecat.junit.*;
-              class SourceVersionFixture {
-                @ToppleAcceptanceTest("AC-SOURCE-VERSION")
-                void accepts(ToppleCase c, ToppleScenario scenario, ExampleStage example) {
-                  scenario.then(example).matches(c);
+  void extractsMarkdownLinksAndOrderedStructuredTables() throws Exception {
+    Compilation compilation =
+        compile(
+            Map.of(
+                "fixture/StructuredReview.java",
+                """
+                package fixture;
+                import io.github.samzhu.topplecat.junit.*;
+                /// 會員內容可用；審閱說明 {@link #single 單一情境}。
+                /// 另一個 {@link #ambiguous 不明確情境}。
+                /// 外部 {@link Other#external 外部情境} 和未知 {@link #missing 未知情境}。
+                /// ```java
+                /// {@link #single 程式碼中的標記}
+                /// ```
+                @SpecTable(name = "app.帳戶", title = "帳戶", columns = {
+                  @SpecColumn(name = "tenant", type = "VARCHAR(24)", nullable = false, description = "租戶"),
+                  @SpecColumn(name = "id", type = "VARCHAR(24)", nullable = false, description = "識別碼")
+                }, constraints = {
+                  @SpecConstraint(name = "pk_account", kind = SpecConstraint.Kind.PRIMARY_KEY, columns = {"tenant", "id"})
+                })
+                @SpecTable(name = "membership", title = "成員", columns = {
+                  @SpecColumn(name = "account_id", type = "VARCHAR(24)", nullable = false, description = "帳戶"),
+                  @SpecColumn(name = "tenant", type = "VARCHAR(24)", nullable = false, description = "租戶")
+                }, constraints = {
+                  @SpecConstraint(name = "fk_membership_account", kind = SpecConstraint.Kind.FOREIGN_KEY,
+                    columns = {"tenant", "account_id"}, referencedTable = "app.帳戶", referencedColumns = {"tenant", "id"})
+                })
+                class StructuredReview {
+                  @ToppleAcceptanceTest("AC-SINGLE") void single(ToppleCase c, ToppleScenario s, Stage stage) { s.then(stage).check(c); }
+                  @ToppleAcceptanceTest("AC-AMBIGUOUS-A") void ambiguous(ToppleCase c, ToppleScenario s, Stage stage) { s.then(stage).check(c); }
+                  @ToppleAcceptanceTest("AC-AMBIGUOUS-B") void ambiguous(ToppleCase c, ToppleScenario s, OtherStage stage) { s.then(stage).check(c); }
+                  static class Stage extends ToppleStage { void check(ToppleCase c) {} }
+                  static class OtherStage extends ToppleStage { void check(ToppleCase c) {} }
                 }
-                static class ExampleStage extends ToppleStage {
-                  void matches(ToppleCase c) {}
+                class Other {
+                  @ToppleAcceptanceTest("AC-EXTERNAL") void external(ToppleCase c, ToppleScenario s, Stage stage) { s.then(stage).check(c); }
+                  static class Stage extends ToppleStage { void check(ToppleCase c) {} }
                 }
+                """),
+            "25",
+            true);
+
+    assertTrue(compilation.success(), compilation.messages());
+    var document =
+        CompilerReviewSources.read(compilation.classes()).classes().get("fixture.StructuredReview");
+    assertTrue(document.document().markdown());
+    assertTrue(document.javadoc().contains("會員內容"), document.javadoc());
+    assertFalse(document.javadoc().contains("\\u6703"), document.javadoc());
+    assertEquals(
+        List.of("app.帳戶", "membership"),
+        document.document().tables().stream().map(table -> table.name()).toList());
+    assertEquals(
+        List.of("tenant", "id"),
+        document.document().tables().getFirst().columns().stream()
+            .map(column -> column.name())
+            .toList());
+    assertEquals(
+        List.of("tenant", "id"),
+        document.document().tables().getFirst().constraints().getFirst().columns());
+    assertEquals(
+        List.of("tenant", "id"),
+        document.document().tables().get(1).constraints().getFirst().referencedColumns());
+    assertEquals(4, document.document().links().size());
+    var singleLink = document.document().links().getFirst();
+    assertEquals("AC-SINGLE", singleLink.acId());
+    assertEquals("單一情境", singleLink.label());
+    String singleReference = "{@link #single 單一情境}";
+    assertEquals(
+        document.javadoc().indexOf(singleReference), singleLink.start(), document.javadoc());
+    assertEquals(singleReference.length(), singleLink.end() - singleLink.start());
+    assertEquals("", document.document().links().get(1).acId());
+    assertEquals("不明確情境", document.document().links().get(1).label());
+    assertEquals("", document.document().links().get(2).acId());
+    assertEquals("外部情境", document.document().links().get(2).label());
+    assertEquals("", document.document().links().get(3).acId());
+    assertEquals("未知情境", document.document().links().get(3).label());
+  }
+
+  @Test
+  void rejectsMalformedSpecTablesWithSourceFileDiagnostics() throws Exception {
+    Compilation compilation =
+        compile(
+            "fixture/InvalidSpec.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            @SpecTable(name = "orders", title = "Orders", columns = {
+              @SpecColumn(name = "id", type = "VARCHAR(20)", nullable = false, description = "Id"),
+              @SpecColumn(name = "id", type = "VARCHAR(20)", nullable = false, description = "Duplicate")
+            }, constraints = {
+              @SpecConstraint(name = "pk_orders", kind = SpecConstraint.Kind.PRIMARY_KEY, columns = {"missing"})
+            })
+            @SpecTable(name = "line items", title = "Lines", columns = {
+              @SpecColumn(name = "id", type = "VARCHAR(20)", nullable = false, description = "Id")
+            }, constraints = {
+              @SpecConstraint(name = "fk_line_order", kind = SpecConstraint.Kind.FOREIGN_KEY,
+                columns = {"id"}, referencedTable = "orders", referencedColumns = {"unknown"})
+            })
+            class InvalidSpec {}
+            """);
+
+    assertFalse(compilation.success());
+    assertTrue(compilation.messages().contains("InvalidSpec.java"), compilation.messages());
+    assertTrue(compilation.messages().contains("duplicate column 'id'"), compilation.messages());
+    assertTrue(compilation.messages().contains("unknown column 'missing'"), compilation.messages());
+    assertTrue(
+        compilation.messages().contains("unknown column 'unknown' in table 'orders'"),
+        compilation.messages());
+  }
+
+  @Test
+  void preservesUnicodeAndLiteralEscapesInCompilerProjectedJavadoc() throws Exception {
+    Compilation compilation =
+        compile(
+            Map.of(
+                "fixture/UnicodeFixture.java",
+                """
+                package fixture;
+                import io.github.samzhu.topplecat.junit.*;
+                /**
+                 * 帳號資料
+                 * <table><tr><td>使用者</td></tr></table>
+                 */
+                class UnicodeFixture {
+                  /**
+                   * 方法說明
+                   * <pre>{@code
+                   * {\"literal\":\"\\\\u4f7f\\\\u7528\"}
+                   * }</pre>
+                   * @param c case input
+                   * @param scenario scenario runner
+                   * @param stage scenario stage
+                   * @return no value
+                   * @see #accepts(ToppleCase, ToppleScenario, Stage)
+                   */
+                  @ToppleAcceptanceTest("AC-UNICODE")
+                  void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                    scenario.then(stage).matches(c);
+                  }
+                  static class Stage extends ToppleStage {
+                    void matches(ToppleCase c) {}
+                  }
+                }
+                """),
+            "25",
+            true);
+
+    assertTrue(compilation.success(), compilation.messages());
+    CompilerReviewSources snapshot = CompilerReviewSources.read(compilation.classes());
+    var classSource = snapshot.classes().get("fixture.UnicodeFixture");
+    assertTrue(classSource.javadoc().contains("<table>"), classSource.javadoc());
+    assertTrue(classSource.javadoc().contains("使用者"), classSource.javadoc());
+    assertFalse(classSource.javadoc().contains("\\u4f7f"), classSource.javadoc());
+    var methodSource =
+        snapshot.methods().values().stream()
+            .filter(source -> source.javadoc().contains("方法說明"))
+            .findFirst()
+            .orElseThrow();
+    assertTrue(methodSource.javadoc().contains("方法說明"), methodSource.javadoc());
+    assertTrue(methodSource.javadoc().contains("<pre>{@code"), methodSource.javadoc());
+    assertTrue(
+        methodSource.javadoc().contains("{\"literal\":\"\\\\u4f7f\\\\u7528\"}"),
+        methodSource.javadoc());
+    assertFalse(methodSource.javadoc().contains("* {\"literal\""), methodSource.javadoc());
+    assertFalse(methodSource.javadoc().contains("@param"), methodSource.javadoc());
+    assertFalse(methodSource.javadoc().contains("@return"), methodSource.javadoc());
+    assertFalse(methodSource.javadoc().contains("@see"), methodSource.javadoc());
+  }
+
+  @Test
+  void processesJava25ConsumerSourceWithTheJdk25Artifact() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/SourceVersionFixture.java",
+            "25",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class SourceVersionFixture {
+              @ToppleAcceptanceTest("AC-SOURCE-VERSION")
+              void accepts(ToppleCase c, ToppleScenario scenario, ExampleStage example) {
+                scenario.then(example).matches(c);
               }
-              """);
-      assertTrue(result.success(), "--release " + release + result.messages());
-    }
+              static class ExampleStage extends ToppleStage {
+                void matches(ToppleCase c) {}
+              }
+            }
+            """);
+    assertTrue(result.success(), "--release 25" + result.messages());
   }
 
   @Test
@@ -303,7 +465,7 @@ class ReviewFixture {
   }
 
   private Compilation compile(String relative, String source) throws Exception {
-    return compile(relative, "21", source);
+    return compile(relative, "25", source);
   }
 
   private Compilation compile(String relative, String release, String source) throws Exception {
@@ -311,7 +473,7 @@ class ReviewFixture {
   }
 
   private Compilation compile(Map<String, String> sources) throws Exception {
-    return compile(sources, "21");
+    return compile(sources, "25");
   }
 
   private Compilation compile(Map<String, String> sources, String release) throws Exception {

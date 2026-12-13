@@ -48,7 +48,7 @@ REQUIRED_ANCHORS = {
     "product-definition": {"use-moment", "responsibility-boundary", "what-topplecat-does-not-own"},
     "architecture": {"four-modules", "execution-flow", "information-boundary", "contract-authority"},
     "glossary": {"executable-contract", "acceptance-condition", "independent-safeguard", "mechanical-seal"},
-    "release-notes": {"current-release", "documentation-surface", "upgrade-notes"},
+    "release-notes": {"current-release", "jdk-25", "manual-output-cleanup"},
 }
 HOME_SECTION_ORDER = (
     "problem",

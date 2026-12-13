@@ -25,6 +25,9 @@ stays.
 To set up this flow in your project, start with
 [Getting started](getting-started.md#ai-assisted-authoring).
 
+ToppleCat 0.4.0 builds and runs on JDK 25, compiles to Java 25,
+and uses the daemon's JDK 25 system compiler. Consumer source targets Java 25.
+
 ## The complete delivery flow {#execution-flow}
 
 ```text

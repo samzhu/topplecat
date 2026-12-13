@@ -52,11 +52,10 @@ public abstract class ToppleCatMutationGateTask extends DefaultTask {
   @PathSensitive(PathSensitivity.NONE)
   public Provider<RegularFile> getPitReportInput() {
     return getProject()
-        .provider(
-            () -> {
-              RegularFile report = getPitReportFile().getOrNull();
-              return report != null && report.getAsFile().isFile() ? report : null;
-            });
+        .provider(() -> {
+          RegularFile report = getPitReportFile().getOrNull();
+          return report != null && report.getAsFile().isFile() ? report : null;
+        });
   }
 
   @OutputFile
@@ -147,14 +146,12 @@ public abstract class ToppleCatMutationGateTask extends DefaultTask {
           SelectedSpecScopeJson.read(
               Files.readString(getSelectedSpecScopeFile().get().getAsFile().toPath()));
       ContractDefinitionJson.read(Files.readString(definition)).acceptanceConditions().stream()
-          .filter(
-              contract ->
-                  !scope.selected() || scope.acceptanceConditionIds().contains(contract.acId()))
-          .forEach(
-              contract ->
-                  result
-                      .computeIfAbsent(contract.acId(), ignored -> new LinkedHashSet<>())
-                      .add(contract.scenario().acceptanceTestMethodIdentity()));
+          .filter(contract ->
+              !scope.selected() || scope.acceptanceConditionIds().contains(contract.acId()))
+          .forEach(contract ->
+              result
+                  .computeIfAbsent(contract.acId(), ignored -> new LinkedHashSet<>())
+                  .add(contract.scenario().acceptanceTestMethodIdentity()));
     } catch (IOException exception) {
       throw new GradleException(
           "Cannot read ToppleCat contract definition " + definition + ": " + exception.getMessage(),

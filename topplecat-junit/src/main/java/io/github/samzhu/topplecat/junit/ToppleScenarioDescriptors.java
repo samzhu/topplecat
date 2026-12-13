@@ -92,12 +92,11 @@ final class ToppleScenarioDescriptors {
           .map(contract -> contract.scenario())
           .filter(scenario -> scenario.acceptanceTestMethodIdentity().equals(methodIdentity))
           .findFirst()
-          .orElseThrow(
-              () ->
-                  new ToppleCatException(
-                      "ToppleCat contract definition has no new Scenario descriptor for "
-                          + acId
-                          + "."));
+          .orElseThrow(() ->
+              new ToppleCatException(
+                  "ToppleCat contract definition has no new Scenario descriptor for "
+                      + acId
+                      + "."));
     } catch (IOException exception) {
       throw new ToppleCatException(
           "Cannot read ToppleCat contract definition " + configured + ": " + exception.getMessage(),

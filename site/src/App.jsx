@@ -40,14 +40,14 @@ const superpowersUrl = "https://github.com/obra/superpowers";
 const engineeringSkillsUrl = "https://github.com/mattpocock/skills/tree/main";
 const gettingStartedUrl =
   `${import.meta.env.BASE_URL}docs/getting-started/`;
-const pluginLine = 'id("io.github.samzhu.topplecat") version "0.3.0"';
+const pluginLine = 'id("io.github.samzhu.topplecat") version "0.4.0"';
 const gradleSetup = `plugins {
     java
     ${pluginLine}
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -336,7 +336,7 @@ const copyByLocale = {
         "ToppleCat works alongside any SDD workflow: keep using Spec Kit, Superpowers, Matt Pocock skills, or your own project skills. Your workflow owns the Spec and delivery decision; the ToppleCat acceptance skill turns chosen conditions into Java/JUnit checks that can run.",
       workflowLinksLabel: "Workflow and skill references",
       setupKicker: "1. Install ToppleCat and the acceptance skill",
-      setupBody: "For the Java-first commands shown here, build from the current ToppleCat source with ./gradlew publishToMavenLocal. Add mavenLocal() to the plugin and dependency repositories in settings.gradle.kts, then use this build.gradle.kts setup. ToppleCat runs on JDK 21 or 25.",
+      setupBody: "For the Java-first commands shown here, build from the current ToppleCat source with ./gradlew publishToMavenLocal. Add mavenLocal() to the plugin and dependency repositories in settings.gradle.kts, then use this build.gradle.kts setup. ToppleCat 0.4.0 runs on JDK 25.",
       copy: "Copy build.gradle.kts",
       copied: "Copied",
       verifyKicker: "3. Verify the finished work",
@@ -608,7 +608,7 @@ const copyByLocale = {
         "ToppleCat 可以和任何 SDD 工作流一起用。Spec Kit、Superpowers、Matt Pocock skills，或你自己專案裡的 skills 都照常用；工作流負責 Spec 和交付決定，ToppleCat acceptance skill 則把選定的條件寫成可執行的 Java/JUnit 檢查。",
       workflowLinksLabel: "工作流與 skill 參考",
       setupKicker: "1. 安裝 ToppleCat 與 acceptance skill",
-      setupBody: "要使用這裡的 Java 驗收流程，請從 ToppleCat 目前的原始碼執行 ./gradlew publishToMavenLocal。在使用端的 settings.gradle.kts 把 mavenLocal() 加到 plugin 和相依套件的來源，再套用下方的 build.gradle.kts 設定。執行 ToppleCat 需要 JDK 21 或 25。",
+      setupBody: "要使用這裡的 Java 驗收流程，請從 ToppleCat 目前的原始碼執行 ./gradlew publishToMavenLocal。在使用端的 settings.gradle.kts 把 mavenLocal() 加到 plugin 和相依套件的來源，再套用下方的 build.gradle.kts 設定。ToppleCat 0.4.0 必須使用 JDK 25 執行。",
       copy: "複製 build.gradle.kts",
       copied: "已複製",
       verifyKicker: "3. 驗證這次完成的功能",

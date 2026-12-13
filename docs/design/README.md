@@ -9,9 +9,7 @@ Current product facts belong in the [Product definition](../product.md),
 
 ## Active designs
 
-There are no active designs. Completed accepted decisions are merged into the
-current Product, Architecture, guides, glossary, skills, and release-facing
-documentation, then removed from this workspace.
+There are no active design records.
 
 ## Decide by content
 

@@ -1,4 +1,4 @@
 interface:
   display_name: "ToppleCat Acceptance"
-  short_description: "Bind selected ACs to executable Java contracts"
-  default_prompt: "Use $topplecat-acceptance to transfer the confirmed rules in my supplied Spec draft into Java Acceptance Methods, Javadoc, and Typed Case Rows. Keep approved AC IDs and prepare the Java review and verification commands."
+  short_description: "Review feature flows and write Java BDD acceptance tests"
+  default_prompt: "Use $topplecat-acceptance to review the feature flow, API and data rules with me. For executable specs, bind confirmed rules to Java 25 tests. Preserve approved AC IDs, use Markdown Javadoc and structured model annotations, and put Examples in typed rows. Prepare the HTML Spec Review commands and separate public and reviewer handoffs."

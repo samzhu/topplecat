@@ -97,17 +97,15 @@ report language. Hover or focus reveals it; clicking or tapping keeps it open
 until the Reviewer dismisses it. The visible result and the existing technical
 disclosures remain readable without opening help.
 
+ToppleCat 0.4.0 requires JDK 25 for the Gradle daemon and Java 25 for
+acceptance source. See the [upgrade notes](docs/releases/0.4.0.md).
+
 ## Quick start
 
-ToppleCat 0.3.0 is the current tagged release line, but this release has not
-been published to Maven Central yet. To use the Java class Review and Verify
-workflow, clone this repository and run `./gradlew publishToMavenLocal`, then add `mavenLocal()`
-before `mavenCentral()` in the consumer's plugin and dependency repositories.
-The released 0.2.0 artifacts remain available from
-[Maven Central](https://central.sonatype.com/namespace/io.github.samzhu.topplecat),
-The commands below require the artifacts built from this checkout. A consumer project may
-target Java 17, 21, or 25, while the Gradle/plugin execution environment must
-run on JDK 21 or 25; JDK 17-only ToppleCat execution is unsupported.
+ToppleCat 0.4.0 is ready to build from source. It has not been
+published to Maven Central yet. Run `./gradlew publishToMavenLocal` from
+this checkout, then add `mavenLocal()` before `mavenCentral()` in the consumer's
+plugin and dependency repositories.
 
 `settings.gradle.kts`:
 
@@ -133,11 +131,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.3.0"
+    id("io.github.samzhu.topplecat") version "0.4.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -173,6 +171,12 @@ Review shows Javadoc, Scenario Steps, case inputs and expected results, and
 the Java source of the checks. Use a supplied Markdown draft as authoring
 input for the acceptance skill, then maintain the checked material in Java
 and JSON/YAML.
+
+Class Javadoc can also hold evidence notes, an authored data model, and an
+ordered flow. Review links covered branches only to ACs in the checked
+contract; pending branches and illustrative values remain context. See the
+[synthetic sign-in example](docs/examples/spec-review-reading/README.md) for
+the Java and YAML source and its offline Traditional Chinese page.
 
 A scoped Verification Report repeats that its `PASS` covers only the listed ACs
 and does not mean the complete executable contract passed. CI should use
@@ -287,7 +291,8 @@ before proposing a new ToppleCat responsibility.
 - [Architecture](docs/architecture.md)
 - [ToppleCat glossary](GLOSSARY.md)
 - [Documentation index](docs/README.md)
-- [0.3.0 release notes](docs/releases/0.3.0.md)
+- [0.4.0 release notes](docs/releases/0.4.0.md)
+- [Earlier release notes: 0.3.0](docs/releases/0.3.0.md)
 - [0.2.0 release notes](docs/releases/0.2.0.md)
 - [JUnit sample](samples/junit-cart-orders)
 - [Spring Boot sample](samples/spring-boot-cart-orders)

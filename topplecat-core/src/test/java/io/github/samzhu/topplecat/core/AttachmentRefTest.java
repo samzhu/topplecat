@@ -10,15 +10,14 @@ class AttachmentRefTest {
 
   @Test
   void permitsOnlyContentAddressedAllowlistedAssets() {
-    assertDoesNotThrow(
-        () ->
-            new AttachmentRef(
-                DIGEST,
-                "receipt",
-                "image/png",
-                12,
-                CaseVisibility.HIDDEN,
-                "attachments/" + DIGEST + ".png"));
+    assertDoesNotThrow(() ->
+        new AttachmentRef(
+            DIGEST,
+            "receipt",
+            "image/png",
+            12,
+            CaseVisibility.HIDDEN,
+            "attachments/" + DIGEST + ".png"));
     assertThrows(
         ToppleCatException.class,
         () ->

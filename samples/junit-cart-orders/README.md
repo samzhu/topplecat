@@ -2,7 +2,7 @@
 
 This standalone, synthetic JUnit project shows a familiar failure mode: the
 public tests pass, but the implementation still breaks the agreed rule. It
-uses the locally published ToppleCat 0.3.0 artifact; Maven Central publication
+uses the locally built ToppleCat 0.4.0 artifact; Maven Central publication
 is a separate maintainer action and is not assumed by this sample.
 
 The names in this README follow the [ToppleCat glossary](../../GLOSSARY.md): a
@@ -13,8 +13,8 @@ chosen examples; they do not add a private rule.
 
 ## Requirements
 
-- JDK 21 or 25 (ToppleCat execution); the consumer source fixture may target
-  Java 17, 21, or 25
+- JDK 25 (ToppleCat execution); the consumer source fixture may target
+  Java 25
 - Internet access the first time Gradle downloads the wrapper and Maven Central
   dependencies
 

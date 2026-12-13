@@ -65,7 +65,9 @@ import javax.tools.StandardLocation;
  */
 @SupportedAnnotationTypes({
   "io.github.samzhu.topplecat.junit.ToppleAcceptanceTest",
-  "io.github.samzhu.topplecat.junit.property.ToppleProperty"
+  "io.github.samzhu.topplecat.junit.property.ToppleProperty",
+  "io.github.samzhu.topplecat.junit.SpecTable",
+  "io.github.samzhu.topplecat.junit.SpecTable.List"
 })
 @SupportedOptions({"org.gradle.annotation.processing.isolating", CompilerReviewSources.OPTION})
 public final class ToppleAcceptanceProcessor extends AbstractProcessor {
@@ -85,16 +87,13 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
   private final Set<String> handledMethods = new LinkedHashSet<>();
   private final Set<String> descriptorFiles = new LinkedHashSet<>();
   private final Set<String> propertyDescriptorFiles = new LinkedHashSet<>();
+  private final Set<String> handledSpecTables = new LinkedHashSet<>();
   private boolean wroteIndex;
 
-  /**
-   * The processor is compiled for Java 21 but may be invoked by javac 21 or a newer supported
-   * compiler. Returning the runtime compiler's value avoids coupling the public artifact to a
-   * source-version enum constant introduced after the release target.
-   */
+  /** The processor accepts the JDK 25 source and documentation model. */
   @Override
   public SourceVersion getSupportedSourceVersion() {
-    return SourceVersion.latestSupported();
+    return SourceVersion.RELEASE_25;
   }
 
   @Override
@@ -115,6 +114,18 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
   @Override
   public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment round) {
     if (!round.processingOver()) {
+      for (Element element : round.getElementsAnnotatedWith(SpecTable.class)) {
+        if (element instanceof TypeElement type
+            && handledSpecTables.add(elements.getBinaryName(type).toString())) {
+          validateSpecTables(type);
+        }
+      }
+      for (Element element : round.getElementsAnnotatedWith(SpecTable.List.class)) {
+        if (element instanceof TypeElement type
+            && handledSpecTables.add(elements.getBinaryName(type).toString())) {
+          validateSpecTables(type);
+        }
+      }
       for (Element element : round.getElementsAnnotatedWith(ToppleAcceptanceTest.class)) {
         if (element.getKind() == ElementKind.METHOD
             && handledMethods.add("scenario:" + methodKey((ExecutableElement) element))) {
@@ -134,6 +145,121 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
       }
     }
     return false;
+  }
+
+  private void validateSpecTables(TypeElement owner) {
+    List<SpecTable> tables = List.of(owner.getAnnotationsByType(SpecTable.class));
+    Set<String> tableNames = new LinkedHashSet<>();
+    Map<String, Set<String>> columnsByTable = new LinkedHashMap<>();
+    for (SpecTable table : tables) {
+      if (!structuralName(table.name())) {
+        specTableError(owner, "table name must not be blank");
+      }
+      if (table.title().isBlank()) {
+        specTableError(owner, "table title must not be blank");
+      }
+      if (!tableNames.add(table.name())) {
+        specTableError(owner, "duplicate table name '" + table.name() + "'");
+      }
+      if (table.columns().length == 0) {
+        specTableError(owner, "table '" + table.name() + "' must declare at least one column");
+      }
+      Set<String> columnNames = new LinkedHashSet<>();
+      for (SpecColumn column : table.columns()) {
+        if (!structuralName(column.name())) {
+          specTableError(owner, "column name must not be blank in '" + table.name() + "'");
+        }
+        if (!columnNames.add(column.name())) {
+          specTableError(
+              owner, "duplicate column '" + column.name() + "' in table '" + table.name() + "'");
+        }
+        if (column.type().isBlank()) {
+          specTableError(owner, "column '" + column.name() + "' must declare a type");
+        }
+      }
+      columnsByTable.put(table.name(), columnNames);
+      Set<String> constraintNames = new LinkedHashSet<>();
+      for (SpecConstraint constraint : table.constraints()) {
+        if (!structuralName(constraint.name())) {
+          specTableError(owner, "constraint name must not be blank in '" + table.name() + "'");
+        }
+        if (!constraintNames.add(constraint.name())) {
+          specTableError(
+              owner,
+              "duplicate constraint '" + constraint.name() + "' in table '" + table.name() + "'");
+        }
+        if (constraint.columns().length == 0) {
+          specTableError(
+              owner, "constraint '" + constraint.name() + "' must name at least one column");
+        }
+        Set<String> constraintColumns = new LinkedHashSet<>();
+        for (String column : constraint.columns()) {
+          if (!columnNames.contains(column)) {
+            specTableError(
+                owner,
+                "constraint '" + constraint.name() + "' refers to unknown column '" + column + "'");
+          }
+          if (!constraintColumns.add(column)) {
+            specTableError(
+                owner, "constraint '" + constraint.name() + "' repeats column '" + column + "'");
+          }
+        }
+        if (constraint.kind() == SpecConstraint.Kind.FOREIGN_KEY) {
+          if (!structuralName(constraint.referencedTable())) {
+            specTableError(
+                owner, "foreign key '" + constraint.name() + "' must name a referenced table");
+          }
+          if (constraint.referencedColumns().length != constraint.columns().length) {
+            specTableError(
+                owner,
+                "foreign key '"
+                    + constraint.name()
+                    + "' must pair each local column with one referenced column");
+          }
+          for (String column : constraint.referencedColumns()) {
+            if (!structuralName(column)) {
+              specTableError(
+                  owner,
+                  "foreign key '" + constraint.name() + "' has a blank referenced column name");
+            }
+          }
+        } else if (!constraint.referencedTable().isEmpty()
+            || constraint.referencedColumns().length != 0) {
+          specTableError(owner, "only a foreign key may declare referenced table or columns");
+        }
+      }
+    }
+    for (SpecTable table : tables) {
+      for (SpecConstraint constraint : table.constraints()) {
+        if (constraint.kind() == SpecConstraint.Kind.FOREIGN_KEY
+            && columnsByTable.containsKey(constraint.referencedTable())) {
+          Set<String> targetColumns = columnsByTable.get(constraint.referencedTable());
+          for (String column : constraint.referencedColumns()) {
+            if (!targetColumns.contains(column)) {
+              specTableError(
+                  owner,
+                  "foreign key '"
+                      + constraint.name()
+                      + "' refers to unknown column '"
+                      + column
+                      + "' in table '"
+                      + constraint.referencedTable()
+                      + "'");
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private static boolean structuralName(String name) {
+    return name != null && !name.isBlank();
+  }
+
+  private void specTableError(TypeElement owner, String message) {
+    processingEnv
+        .getMessager()
+        .printMessage(Diagnostic.Kind.ERROR, "ToppleCat @SpecTable: " + message, owner);
   }
 
   private void processProperty(ExecutableElement method) {

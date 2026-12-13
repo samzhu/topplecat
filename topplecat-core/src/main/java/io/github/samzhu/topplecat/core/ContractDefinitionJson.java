@@ -45,75 +45,70 @@ public final class ContractDefinitionJson {
   static String digest(ContractDefinition definition) {
     List<Map<String, Object>> contracts =
         definition.acceptanceConditions().stream()
-            .map(
-                contract -> {
-                  Map<String, Object> result = new TreeMap<>();
-                  result.put("acId", contract.acId());
-                  result.put("title", contract.title());
-                  result.put("scenarioId", contract.scenario().scenarioId());
-                  result.put(
-                      "acceptanceTestMethodIdentity",
-                      contract.scenario().acceptanceTestMethodIdentity());
-                  result.put(
-                      "scenarioParameterIndex", contract.scenario().scenarioParameterIndex());
-                  result.put("stageParameters", contract.scenario().stageParameters());
-                  result.put(
-                      "steps",
-                      contract.scenario().steps().stream()
-                          .map(
-                              step ->
-                                  Map.of(
-                                      "stepId",
-                                      step.stepId(),
-                                      "stageBinaryName",
-                                      step.stageBinaryName(),
-                                      "phase",
-                                      step.phase().name(),
-                                      "tokens",
-                                      step.tokens(),
-                                      "argumentBindings",
-                                      step.argumentBindings()))
-                          .toList());
-                  result.put(
-                      "cases",
-                      contract.cases().stream()
-                          .map(
-                              testCase ->
-                                  Map.of(
-                                      "caseId",
-                                      testCase.caseId(),
-                                      "acId",
-                                      testCase.acId(),
-                                      "visibility",
-                                      testCase.visibility().name(),
-                                      "inputs",
-                                      sorted(testCase.inputs()),
-                                      "expected",
-                                      sorted(testCase.expected())))
-                          .toList());
-                  result.put(
-                      "properties",
-                      contract.properties().stream()
-                          .map(
-                              property ->
-                                  Map.of(
-                                      "acId",
-                                      property.acId(),
-                                      "methodIdentity",
-                                      property.methodIdentity(),
-                                      "title",
-                                      property.title(),
-                                      "tries",
-                                      property.tries(),
-                                      "maxDiscards",
-                                      property.maxDiscards(),
-                                      "maxShrinks",
-                                      property.maxShrinks(),
-                                      "sourceDigest",
-                                      property.sourceDigest()))
-                          .toList());
-                  return result;
-                })
+            .map(contract -> {
+              Map<String, Object> result = new TreeMap<>();
+              result.put("acId", contract.acId());
+              result.put("title", contract.title());
+              result.put("scenarioId", contract.scenario().scenarioId());
+              result.put(
+                  "acceptanceTestMethodIdentity",
+                  contract.scenario().acceptanceTestMethodIdentity());
+              result.put("scenarioParameterIndex", contract.scenario().scenarioParameterIndex());
+              result.put("stageParameters", contract.scenario().stageParameters());
+              result.put(
+                  "steps",
+                  contract.scenario().steps().stream()
+                      .map(step ->
+                          Map.of(
+                              "stepId",
+                              step.stepId(),
+                              "stageBinaryName",
+                              step.stageBinaryName(),
+                              "phase",
+                              step.phase().name(),
+                              "tokens",
+                              step.tokens(),
+                              "argumentBindings",
+                              step.argumentBindings()))
+                      .toList());
+              result.put(
+                  "cases",
+                  contract.cases().stream()
+                      .map(testCase ->
+                          Map.of(
+                              "caseId",
+                              testCase.caseId(),
+                              "acId",
+                              testCase.acId(),
+                              "visibility",
+                              testCase.visibility().name(),
+                              "inputs",
+                              sorted(testCase.inputs()),
+                              "expected",
+                              sorted(testCase.expected())))
+                      .toList());
+              result.put(
+                  "properties",
+                  contract.properties().stream()
+                      .map(property ->
+                          Map.of(
+                              "acId",
+                              property.acId(),
+                              "methodIdentity",
+                              property.methodIdentity(),
+                              "title",
+                              property.title(),
+                              "tries",
+                              property.tries(),
+                              "maxDiscards",
+                              property.maxDiscards(),
+                              "maxShrinks",
+                              property.maxShrinks(),
+                              "sourceDigest",
+                              property.sourceDigest()))
+                      .toList());
+              return result;
+            })
             .toList();
     return Hashing.sha256(
         JSON.writeValueAsString(

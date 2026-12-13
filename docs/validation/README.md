@@ -1,13 +1,12 @@
 # Release validation
 
 This maintainer document lists the current public release checks. It does not
-store generated validation output or historical run logs. From a clean checkout,
-run:
+store generated validation output or historical run logs. Run these commands
+from a clean checkout with JDK 25 selected for Gradle:
 
 ```bash
 ./gradlew check
 GRADLE_CMD=./gradlew scripts/verify-release.sh
-bash scripts/publish-central-preflight-test.sh
 scripts/verify-consumer-compatibility.sh
 bash scripts/verify-release-cleanup-test.sh
 bash scripts/validate-skill.sh
@@ -21,6 +20,9 @@ files, and synthetic Spec draft and Java fixtures. The assertions check
 class-scoped and whole-contract commands, direct AC selection, and separate
 public and reviewer handoffs. This script validates the authored fixtures.
 See the Gradle TestKit suite for execution behavior.
+
+The consumer compatibility script runs the supported Java 25 source target
+on JDK 25 and completes ordinary acceptance and formal verification.
 
 Keep these records limited to public commands, aggregate gate outcomes, and
 safe diagnostics. Do not include reviewer source, custody paths, hidden values,

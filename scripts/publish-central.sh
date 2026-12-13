@@ -87,10 +87,8 @@ esac
 [[ "$namespace" =~ ^[[:alnum:]][[:alnum:]._-]*$ ]] || fail "invalid Central namespace: $namespace"
 [[ -x "$gradle" ]] || fail "Gradle wrapper is not executable: $gradle"
 
-# The release artifact is compiled with --release 21, but Central publication is
-# intentionally restricted to the JDK 25 environment that owns this release
-# line. Inspect the JVMs reported by this exact Gradle command before reading
-# credentials or making any Central, signing, or upload call.
+# The release artifact and its Gradle metadata target Java 25. Confirm the
+# release command's launcher and daemon JVM before reading credentials.
 gradle_runtime="$("$gradle" --version 2>&1)" || \
   fail "could not inspect the Gradle runtime with $gradle"
 launcher_jvm="$(printf '%s\n' "$gradle_runtime" | sed -n 's/^Launcher JVM: //p' | head -n 1)"
@@ -99,7 +97,7 @@ daemon_jvm="$(printf '%s\n' "$gradle_runtime" | sed -n 's/^Daemon JVM: //p' | he
   fail "Gradle runtime inspection did not report both Launcher JVM and Daemon JVM"
 if [[ ! "$launcher_jvm" =~ (^|[^0-9])25([.][0-9]+|[^0-9]|$) ]] \
   || [[ ! "$daemon_jvm" =~ (^|[^0-9])25([.][0-9]+|[^0-9]|$) ]]; then
-  fail "Central publication requires a JDK 25 Gradle runtime; detected Launcher JVM '$launcher_jvm' and Daemon JVM '$daemon_jvm'"
+  fail "Central publication requires a Java 25 Gradle runtime; detected Launcher JVM '$launcher_jvm' and Daemon JVM '$daemon_jvm'"
 fi
 printf 'Gradle runtime preflight PASS: Launcher JVM %s; Daemon JVM %s\n' "$launcher_jvm" "$daemon_jvm"
 

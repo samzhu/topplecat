@@ -35,23 +35,20 @@ public final class ToppleAcceptanceExtension
     }
     return ToppleAnnotations.find(context)
         .filter(binding -> !ToppleJunit.acceptanceConditionSelected(binding.acId()))
-        .map(
-            binding ->
-                ConditionEvaluationResult.disabled(
-                    "AC is outside the selected ToppleCat formal acceptance scope."))
-        .orElseGet(
-            () ->
-                ConditionEvaluationResult.enabled(
-                    "AC is inside the selected ToppleCat formal acceptance scope."));
+        .map(binding ->
+            ConditionEvaluationResult.disabled(
+                "AC is outside the selected ToppleCat formal acceptance scope."))
+        .orElseGet(() ->
+            ConditionEvaluationResult.enabled(
+                "AC is inside the selected ToppleCat formal acceptance scope."));
   }
 
   @Override
   public void beforeTestExecution(ExtensionContext context) {
     ToppleAnnotations.find(context)
-        .ifPresent(
-            binding -> {
-              context.publishReportEntry(Map.of(ToppleJunit.AC_ID_ENTRY, binding.acId()));
-            });
+        .ifPresent(binding -> {
+          context.publishReportEntry(Map.of(ToppleJunit.AC_ID_ENTRY, binding.acId()));
+        });
   }
 
   @Override
@@ -66,11 +63,9 @@ public final class ToppleAcceptanceExtension
     Map<String, String> entries = new LinkedHashMap<>();
     testCase
         .expectedConsumption()
-        .forEach(
-            (key, state) ->
-                entries.put(
-                    ToppleJunit.EXPECTED_CONSUMPTION_ENTRY_PREFIX + key,
-                    state.name().toLowerCase()));
+        .forEach((key, state) ->
+            entries.put(
+                ToppleJunit.EXPECTED_CONSUMPTION_ENTRY_PREFIX + key, state.name().toLowerCase()));
     if (!entries.isEmpty()) {
       context.publishReportEntry(entries);
     }
@@ -138,18 +133,17 @@ public final class ToppleAcceptanceExtension
         .filter(ToppleCase.class::isInstance)
         .map(ToppleCase.class::cast)
         .findFirst()
-        .ifPresent(
-            testCase -> {
-              NewScenarioInvocation newScenario = newScenario(context);
-              if (newScenario == null) {
-                throw new ParameterResolutionException(
-                    "ToppleCat acceptance methods require a compiler-described Scenario session.");
-              }
-              newScenario.session().bindCase(testCase);
-              context
-                  .getStore(NAMESPACE)
-                  .put(INVOCATION_KEY, new CaseInvocation(testCase, newScenario.session()));
-            });
+        .ifPresent(testCase -> {
+          NewScenarioInvocation newScenario = newScenario(context);
+          if (newScenario == null) {
+            throw new ParameterResolutionException(
+                "ToppleCat acceptance methods require a compiler-described Scenario session.");
+          }
+          newScenario.session().bindCase(testCase);
+          context
+              .getStore(NAMESPACE)
+              .put(INVOCATION_KEY, new CaseInvocation(testCase, newScenario.session()));
+        });
   }
 
   @Override
@@ -167,9 +161,8 @@ public final class ToppleAcceptanceExtension
       return index == invocation.descriptor().scenarioParameterIndex();
     }
     return invocation.descriptor().stageParameters().stream()
-        .anyMatch(
-            stage ->
-                stage.parameterIndex() == index && stage.stageBinaryName().equals(type.getName()));
+        .anyMatch(stage ->
+            stage.parameterIndex() == index && stage.stageBinaryName().equals(type.getName()));
   }
 
   @Override
@@ -194,16 +187,15 @@ public final class ToppleAcceptanceExtension
       return existing;
     }
     return ToppleAnnotations.find(context)
-        .map(
-            binding -> {
-              ScenarioTemplate descriptor =
-                  ToppleScenarioDescriptors.find(context.getRequiredTestMethod(), binding.acId());
-              NewScenarioInvocation created =
-                  new NewScenarioInvocation(
-                      descriptor, new ToppleScenarioSession(descriptor, new StageProxyFactory()));
-              context.getStore(NAMESPACE).put(NEW_SCENARIO_KEY, created);
-              return created;
-            })
+        .map(binding -> {
+          ScenarioTemplate descriptor =
+              ToppleScenarioDescriptors.find(context.getRequiredTestMethod(), binding.acId());
+          NewScenarioInvocation created =
+              new NewScenarioInvocation(
+                  descriptor, new ToppleScenarioSession(descriptor, new StageProxyFactory()));
+          context.getStore(NAMESPACE).put(NEW_SCENARIO_KEY, created);
+          return created;
+        })
         .orElse(null);
   }
 

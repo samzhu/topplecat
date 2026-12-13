@@ -22,12 +22,11 @@ public enum ReportLanguage {
     return Arrays.stream(values())
         .filter(language -> language.tag.equals(value))
         .findFirst()
-        .orElseThrow(
-            () ->
-                new IllegalArgumentException(
-                    "Unsupported ToppleCat report language "
-                        + quoted(value)
-                        + ". Supported values: en, zh-TW."));
+        .orElseThrow(() ->
+            new IllegalArgumentException(
+                "Unsupported ToppleCat report language "
+                    + quoted(value)
+                    + ". Supported values: en, zh-TW."));
   }
 
   private static String quoted(String value) {

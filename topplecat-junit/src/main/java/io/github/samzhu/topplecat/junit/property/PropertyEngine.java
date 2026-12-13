@@ -83,9 +83,8 @@ final class PropertyEngine {
       List<PropertyClassification> summary =
           classifications(config.tries(), stats.classifications, coverage);
       if (summary.stream()
-          .anyMatch(
-              item ->
-                  item.minimumPercent() != null && item.percent() + 1e-9 < item.minimumPercent())) {
+          .anyMatch(item ->
+              item.minimumPercent() != null && item.percent() + 1e-9 < item.minimumPercent())) {
         return incomplete(
             config,
             stats,
@@ -226,12 +225,11 @@ final class PropertyEngine {
     labels.addAll(coverage.keySet());
     return labels.stream()
         .sorted()
-        .map(
-            label -> {
-              int count = counts.getOrDefault(label, 0);
-              return new PropertyClassification(
-                  label, count, 100.0 * count / denominator, coverage.get(label));
-            })
+        .map(label -> {
+          int count = counts.getOrDefault(label, 0);
+          return new PropertyClassification(
+              label, count, 100.0 * count / denominator, coverage.get(label));
+        })
         .toList();
   }
 
@@ -508,12 +506,11 @@ final class PropertyEngine {
             values
                 .get(index)
                 .children()
-                .forEach(
-                    child -> {
-                      List<Candidate> replacement = new ArrayList<>(values);
-                      replacement.set(target, child);
-                      children.add(listCandidate(replacement, minimumSize));
-                    });
+                .forEach(child -> {
+                  List<Candidate> replacement = new ArrayList<>(values);
+                  replacement.set(target, child);
+                  children.add(listCandidate(replacement, minimumSize));
+                });
           }
           return new ArrayList<>(children);
         });

@@ -9,41 +9,10 @@ or provide an operating-system security boundary.
 
 ## Java compatibility boundary
 
-ToppleCat is published as one Java 21-targeted artifact family. Its four
-modules, Gradle plugin, report, JUnit integration, and formal verification flow
-run on JDK 21 and JDK 25. The release build uses JDK 25 with an explicit
-`--release 21` policy, so the compiler JDK and published bytecode target are
-separate decisions.
-
-A consumer project may target Java 17, 21, or 25 source when its Gradle/plugin
-execution environment runs on JDK 21 or 25. A JDK 17-only environment cannot
-load the published plugin or ToppleCat library. A Java 17 source target is not
-Java 17 ToppleCat runtime support. The current custom contract compiler uses
-the Gradle daemon's system compiler; a different daemon JDK and consumer
-compiler JDK are outside the initial support promise.
-
-For a compatibility smoke test, use the repository fixture with explicit
-values rather than inheriting the host JDK:
-
-```bash
-TOPPLECAT_CONSUMER_JDK=21 TOPPLECAT_CONSUMER_RELEASE=17 \
-  scripts/verify-consumer-compatibility.sh
-```
-
-The fixture runs ordinary acceptance, compiler-owned contract generation,
-Hidden Tests, Property-Based Testing, and formal Verify. The release verifier
-also scans every class in all four published module JARs for Java 21 major
-version 65, rejects preview classes, and checks Gradle JVM metadata is 21.
-
-The Reviewer may be the developer, Spec owner, or another accountable human.
-That human reads Spec Review before implementation handoff and Verification
-Report after the implementation agent's done claim, then decides whether to
-accept the delivery. A team may run the commands locally, in CI, or through an
-external workflow; ToppleCat supplies verification and evidence but does not
-own that orchestration. ToppleCat records `PASS` only when every required Gate
-passes in the current run. Verification Report shows that verdict and its
-evidence; it does not recommend acceptance or rejection. The human keeps the
-final decision.
+Run the Gradle daemon on a full JDK 25. ToppleCat uses its system compiler.
+Both the framework and the adopting project's acceptance source target
+Java 25. The [authoring guide](authoring.md) describes structured Java
+documents, typed case rows, and the offline Spec Review projection.
 
 ## Reviewer workflow
 
@@ -400,6 +369,30 @@ functional failures.
 Both HTML bundles are offline and self-contained. Spec Review renders common
 Javadoc markup such as headings, paragraphs, lists, tables, code, and safe
 links. Unsupported markup has a visible fallback. Reports load bundled assets.
+
+Class Javadoc can explain an authored data model, evidence sources, and an
+ordered flow. The page keeps that explanation beside the compiler-described
+Scenario, Typed Case Rows, and assertion source. It does not turn prose into
+rules or outcomes. The class navigation uses authored headings and table
+captions. AC links come only from ACs in the checked compiler projection and
+show the authored Scenario title when available; unknown AC references remain
+literal text.
+
+The renderer keeps table captions with their tables, preserves column and row
+order, and lets wide tables and code scroll within their own blocks on narrow
+screens. Authors state constraints and relationships; the renderer does not
+infer them. A JSON object or array in a Javadoc code block receives readable
+indentation and token colors without changing its keys, order, string escapes,
+or numeric spelling. Invalid JSON and non-JSON examples remain as authored.
+Javadoc is escaped as text outside its supported markup, including any literal
+Java Unicode escape sequence. The same content remains available offline in
+English and Traditional Chinese, in light and dark themes.
+
+The [synthetic sign-in example](../examples/spec-review-reading/README.md)
+builds a review page with two six-column dictionaries, source notes, two
+covered ACs, one pending branch, and separate response and synthetic-store
+checks. Its generated page stays in the example project's ignored `build/`
+directory.
 
 Each bundle declares the selected `lang` value and localizes every
 ToppleCat-owned heading, control, accessibility label, explanation, empty

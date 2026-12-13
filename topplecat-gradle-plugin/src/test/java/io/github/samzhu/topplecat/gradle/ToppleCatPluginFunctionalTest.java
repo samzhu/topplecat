@@ -1391,6 +1391,7 @@ class ToppleCatPluginFunctionalTest {
             testImplementation 'tools.jackson.dataformat:jackson-dataformat-yaml:3.2.0'
             testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.1'
         }
+        tasks.withType(JavaCompile).configureEach { options.release = 25 }
         %s
         """
             .formatted(prelude, junit, core, byteBuddy, configuration));

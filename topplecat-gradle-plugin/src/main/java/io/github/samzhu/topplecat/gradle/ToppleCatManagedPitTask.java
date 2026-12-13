@@ -81,15 +81,14 @@ public abstract class ToppleCatManagedPitTask extends DefaultTask {
     AcceptanceTestTargets targets = acceptanceTestTargets();
     Path report = getReportDirectory().get().getAsFile().toPath().resolve("mutations.xml");
     writeAdditionalClasspath();
-    execOperations.javaexec(
-        specification -> {
-          specification
-              .getMainClass()
-              .set("org.pitest.mutationtest.commandline.MutationCoverageReport");
-          specification.setClasspath(getLaunchClasspath());
-          specification.setWorkingDir(getWorkingDirectory().get().getAsFile());
-          specification.args(arguments(targets));
-        });
+    execOperations.javaexec(specification -> {
+      specification
+          .getMainClass()
+          .set("org.pitest.mutationtest.commandline.MutationCoverageReport");
+      specification.setClasspath(getLaunchClasspath());
+      specification.setWorkingDir(getWorkingDirectory().get().getAsFile());
+      specification.args(arguments(targets));
+    });
     writeEmptyMutationMatrixWhenPitFoundNoMutants(report);
   }
 

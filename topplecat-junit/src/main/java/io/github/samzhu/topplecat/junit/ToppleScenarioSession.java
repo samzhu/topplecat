@@ -67,12 +67,11 @@ final class ToppleScenarioSession implements ToppleScenario.Selector, AutoClosea
         descriptor.stageParameters().stream()
             .filter(stage -> stage.parameterIndex() == parameterIndex)
             .findFirst()
-            .orElseThrow(
-                () ->
-                    new ToppleCatException(
-                        "The compiler descriptor does not declare a Stage at parameter position "
-                            + parameterIndex
-                            + "."));
+            .orElseThrow(() ->
+                new ToppleCatException(
+                    "The compiler descriptor does not declare a Stage at parameter position "
+                        + parameterIndex
+                        + "."));
     if (!expected.stageBinaryName().equals(stageType.getName())) {
       throw new ToppleCatException(
           "The compiler descriptor expects Stage "

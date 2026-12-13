@@ -1,5 +1,45 @@
 # Authoring format
 
+## Trace the feature flow
+
+Start with the goal, who can act, and what the user can observe. For example,
+if a user edits their contact email and signs in again, which email should
+they see? Can the external provider change it? Trace the answer before
+writing a test.
+
+1. Read the supplied Spec, project glossary, relevant decisions and existing
+   contracts. Follow the action from the UI or public caller through access
+   checks, external calls, writes and downstream readers. Compare other entry
+   points that perform the same operation. Keep today's behavior distinct
+   from the approved change.
+2. Reuse decisions the owner has already made. If evidence conflicts or a
+   decision affects existing records, access or callers, explain one concrete
+   consequence and a recommendation in chat. Ask only for the missing decision.
+   Continue independent confirmed work while that branch is unresolved.
+3. For a discussion, return the findings and questions. For a requested draft,
+   follow the project's format, terminology and document location. Keep
+   alternatives and unanswered questions in the discussion unless requested
+   in the draft. Label confirmed but untested branches explicitly.
+4. When asked to bind the rules, put shared context and the flow in class
+   Javadoc, individual rationale in method Javadoc, and runnable examples in
+   typed rows. Avoid a second hand-maintained copy of the generated report.
+
+### Describe each public operation
+
+Identify the actor, permission scope and resource key. Explain which values
+the caller supplies, which the service derives and which system owns each
+identifier. Show sanitized requests, responses and errors consistent with
+the agreed schema. Distinguish omission, explicit null, empty values,
+defaults and units at the API boundary. Database constraints alone cannot
+establish what a caller may omit.
+
+For a denial, keep all other inputs valid so the example isolates the reason
+for refusal. For example, a GraphQL mutation might return HTTP 200 for both
+an accepted edit and a permission error. Check the transport status and the
+agreed response fields independently. If the rule requires no writes, compare
+the record before and after the rejected operation. Use only confirmed
+branches and [document the source of external values](#document-external-data-and-flow).
+
 ## Acceptance binding
 
 Put public acceptance source under `src/test/java`. Bind each AC in the
@@ -10,7 +50,7 @@ binary name selects its ACs. With no selection, every bound AC is in scope.
 ```java
 @ToppleAcceptanceTest("AC-CHECKOUT-001")
 @DisplayName("Create an order from an accepted cart")
-void createsOrder(ToppleCase c, ToppleScenario scenario, CheckoutStage checkout) {
+public void createsOrder(ToppleCase c, ToppleScenario scenario, CheckoutStage checkout) {
     scenario.given(checkout).an_accepted_cart(c.input("cart", Cart.class));
     scenario.when(checkout).creates_the_order();
     scenario.then(checkout).receipt_matches(c);
@@ -48,6 +88,31 @@ be chosen per invocation with `--language en` or `--language zh-TW`; that
 localizes only ToppleCat-owned report prose, not authored values or canonical
 machine outcomes.
 
+## Scenario reading order
+
+Choose a sequence that answers the reader's questions. Keep close alternatives
+together and change one relevant condition at a time. These fictional examples
+illustrate different choices of order. They add no requirements to a Spec.
+
+| Reader's question | What to hold fixed | What to compare |
+| --- | --- | --- |
+| Can I edit this document? | Document and proposed edit | Signed out, signed in with read access, allowed to edit. Explain each refusal and what changes on success. |
+| Will the draft survive? | Draft identity | Start empty, save and reopen, then edit and reopen. Identify the version visible at each point. |
+| When is delivery free? | Delivery method and units | For a confirmed inclusive threshold of 500, compare 499, 500 and 501. The middle case catches an exclusive comparison. |
+| How can I resume an upload? | File and upload identity | Begin at interruption, find the last confirmed chunk, resume and check the completed file. |
+
+For the threshold example, **Given** a basket worth 500 and an eligible
+delivery method, **When** the shopper requests a quote, **Then** the fee
+is zero. If the fee below 500 is unknown, leave that amount undecided.
+Do not invent a fee to fill a table.
+
+Each row prepares its own starting state. Reading order must never create a
+dependency on another test. Preserve approved wording and AC IDs. If the
+report order differs from the story, add a short reading guide with method
+links in class Javadoc. Read only the headings and first sentences in the
+[offline Spec Review](reports.md#inspect-the-offline-spec-review). Can the
+Reviewer tell what changed, why it matters and how to observe the result?
+
 ## BDD acceptance scenarios
 
 Start with a human-confirmed behavior and stable AC ID. Preserve approved
@@ -59,11 +124,11 @@ and Java assertions.
 
 - **Given** states the business precondition, such as an unauthenticated caller
   or an existing order.
-- **When** names the action. Include the API method, path or operation, and only
-  the inputs and headers that affect the outcome.
-- **Then** states the expected HTTP status and response checks. Specify whether
-  a field must exist, have a given type, or equal a given value. For a protocol
-  with a response-level error, check it separately from the HTTP status.
+- **When** names the public action. For an API, include the method, path or
+  operation and only the inputs and headers that affect the outcome.
+- **Then** states the observable result in the user's channel, such as file
+  contents for an export. For HTTP, check status and response-level errors
+  separately. Specify field presence, type or exact value as required.
 - **And** states an additional observable outcome. When the AC covers persisted
   state, read back the record after the request using its returned ID or business
   key. Check the stated values or absence in a separate Step.
@@ -76,6 +141,123 @@ the field set. Keep illustrative strings in a labelled Javadoc example. For
 order creation, add a database readback Step if the approved rule requires
 that the persisted order has status `CREATED`.
 
+## Document external data and flow
+
+When an expected value depends on an external service, find applicable provider
+documentation or sanitized records before drafting the expectation. Cite the
+source or record in class Javadoc and state the applicable version,
+environment or scope. Exclude credentials and identifying examples.
+Label each statement as a provider guarantee, an observation, an internal
+transformation, a synthetic example, or unknown. A value in a local response
+may come from a fallback. Check the provider contract before claiming the
+provider guarantees that value.
+
+Before binding affected Acceptance Conditions, use the flow confirmed by
+the human who owns the Spec. Record who owns each action, the branches,
+identifier mapping, writes, failure effects, and downstream use. Keep unresolved
+decisions in the discussion and mark gaps in executable coverage.
+Link a branch to an AC only when that confirmed rule has an executable
+Acceptance Method. Do not invent ACs, infer provider guarantees, or present
+Javadoc as a passed check.
+
+## Table design checklist
+
+Walk through first use, edits, repeat use and rejected operations as applicable.
+For each field, identify its source, initial value, permitted writers, update
+and preservation rules, and which value consumers see. Confirm whether earlier
+values must remain available before assuming only the latest value is stored.
+
+- Compare the approved model with migrations and column comments. Use one
+  [structured declaration](#structured-model-documentation) per table and one
+  column per physical field, including audit fields when present. Preserve
+  actual names, nullability, lengths, precision and generation rules. Use the project's
+  key strategy. Do not add generated IDs or audit columns by convention alone.
+- Distinguish an unspecified default from an explicit SQL `DEFAULT NULL`.
+  Omit `defaultValue` for the former and use `defaultValue = "NULL"` for
+  the latter. Keep SQL examples illustrative. Avoid duplicating the full
+  declared schema in a `CREATE TABLE` block.
+- Keep keys on the table that declares them. A foreign key belongs to the
+  referencing table. Preserve composite column order. Never infer
+  relationship cardinality from a name. Reuse confirmed decisions. If
+  unclear, ask whether one account may have several external identities
+  and whether a link is required.
+- If several identities are allowed, two distinct identities may share an
+  account. If only one is allowed, confirm the uniqueness constraint and
+  how a second link should be handled. Uniqueness of `(issuer, subject)`
+  alone says nothing about the number of identities per account.
+
+## Data examples and readback checks
+
+Use distinct values when a wrong source or accidental overwrite could pass
+unnoticed. Suppose a user changed the account email after first sign-in and
+the approved rule preserves that edit.
+
+- **Given** the stored contact is `edited@example.invalid` and the provider
+  supplies `original@example.invalid` for the same identity.
+- **When** the user signs in again.
+- **Then** the response shows `edited@example.invalid`.
+- **And** a fresh lookup by account ID returns `edited@example.invalid`
+  and the original identity binding.
+
+Represent the starting record and provider response in `inputs`. Keep the
+two expected projections in `expected.response` and `expected.stored`.
+Use separate Java Steps with `c.verify("response", response)` and
+`c.verify("stored", readback)`. Read state through an independent lookup.
+Reusing the response for both checks would miss a failed write. In a
+standalone teaching example a synthetic store can demonstrate the lookup.
+For a real contract use the project's agreed observation point.
+
+## Structured model documentation
+
+For example, a confirmed sign-in model stores an account and its external
+identities. Put the following declarations above the acceptance class,
+after its `///` comment. Import `SpecTable`, `SpecColumn` and `SpecConstraint`
+from `io.github.samzhu.topplecat.junit`. Only the table annotation repeats.
+Use the actual project schema. This synthetic example declares two tables.
+
+```java
+@SpecTable(name = "user_account", title = "User account",
+    columns = {
+        @SpecColumn(name = "user_id", type = "VARCHAR(64)", nullable = false,
+            description = "Account ID", rule = "Assigned once"),
+        @SpecColumn(name = "email", type = "VARCHAR(254)", nullable = true,
+            description = "Contact email", rule = "Preserve on repeat sign-in"),
+        @SpecColumn(name = "created_at", type = "TIMESTAMPTZ", nullable = false,
+            description = "Creation time", defaultValue = "CURRENT_TIMESTAMP")
+    },
+    constraints = {
+        @SpecConstraint(name = "pk_account", kind = SpecConstraint.Kind.PRIMARY_KEY,
+            columns = {"user_id"})
+    })
+@SpecTable(name = "user_oauth_identity", title = "External identity",
+    columns = {
+        @SpecColumn(name = "user_id", type = "VARCHAR(64)", nullable = false,
+            description = "Linked account"),
+        @SpecColumn(name = "issuer", type = "VARCHAR(255)", nullable = false,
+            description = "Identity provider"),
+        @SpecColumn(name = "subject", type = "VARCHAR(255)", nullable = false,
+            description = "Identifier within that provider")
+    },
+    constraints = {
+        @SpecConstraint(name = "fk_identity_account", kind = SpecConstraint.Kind.FOREIGN_KEY,
+            columns = {"user_id"}, referencedTable = "user_account",
+            referencedColumns = {"user_id"}),
+        @SpecConstraint(name = "uk_identity_subject", kind = SpecConstraint.Kind.UNIQUE,
+            columns = {"issuer", "subject"})
+    })
+```
+
+When migrating handwritten HTML, map each dictionary row to one column and
+each key to one named constraint on its owning table. Preserve declaration
+order and pair foreign-key columns with their targets in order. Confirm
+unknown required fields such as `nullable`. Omit unspecified optional rules
+and defaults. Fix duplicate names and missing local columns in Java at the
+reported location. Never patch generated HTML. An annotation documents the
+model. To check a write, read it back in a Step and compare it to the row.
+
+In a ToppleCat checkout, `docs/examples/spec-review-reading/` contains the
+runnable sign-in example. For a standalone installation use the example below.
+
 ## Annotations and Javadoc
 
 | Where | What to write | How ToppleCat uses it |
@@ -87,12 +269,12 @@ that the persisted order has status `CREATED`.
 | Class Javadoc | Purpose, scope, and shared prerequisites | Appears once at the top of the class page. |
 | Acceptance Method Javadoc | Scenario rationale and clearly labelled examples | Appears alongside that method's Steps and cases. |
 
-Use ordinary `/** ... */` Javadoc immediately before the declaration and its
-annotations. Use `{@code ...}` for inline identifiers, `<pre>{@code ...}</pre>`
-for example code, and paragraphs, lists, tables, or safe links as needed.
-Ordinary `//` or `/* ... */` comments stay with the source. Put expected values
-in Typed Case Rows and enforce them in executable Step code. Review displays
-Javadoc as context and uses the checked Java bindings for the executable material.
+Write `///` Markdown immediately above the annotations. Use headings, lists
+and fenced SQL or JSON for illustrative material. A resolved same-class
+`{@link #appliesCoupon}` points to the corresponding AC. Ambiguous, missing
+and cross-class references stay text. Mark uncovered branches as untested.
+Existing traditional Javadoc remains readable. Ordinary comments are source
+only. Do not hand-code layout, HTML tables, scripts or a second executable DSL.
 
 ## Complete checkout example
 
@@ -111,18 +293,21 @@ import io.github.samzhu.topplecat.junit.ToppleScenario;
 import io.github.samzhu.topplecat.junit.ToppleStage;
 import org.junit.jupiter.api.DisplayName;
 
-/** Reviews coupon behavior at checkout. Each cart contains at least one item. */
+/// ## Checkout
+///
+/// Each cart contains at least one item.
+/// See {@link #appliesCoupon} for the SAVE100 rule.
 @DisplayName("Checkout discounts")
 class CouponAcceptanceTest {
-  /**
-   * Checks the discount shown on the receipt for an eligible cart.
-   *
-   * <p>Illustrative receipt for a subtotal of 750:
-   * <pre>{@code {"discount": 100, "discountedSubtotal": 650}}</pre>
-   */
+  /// Check the discount and discounted subtotal on the returned receipt.
+  ///
+  /// Illustrative receipt for a subtotal of 750:
+  /// ```json
+  /// {"discount": 100, "discountedSubtotal": 650}
+  /// ```
   @ToppleAcceptanceTest("AC-CART-COUPON")
   @DisplayName("SAVE100 reduces the order subtotal by 100")
-  void appliesCoupon(ToppleCase c, ToppleScenario scenario, CouponStage checkout) {
+  public void appliesCoupon(ToppleCase c, ToppleScenario scenario, CouponStage checkout) {
     scenario.given(checkout).prepareCart(c.input("cart", Cart.class));
     scenario.when(checkout).checkOut();
     scenario.then(checkout).checkReceipt(c);
@@ -165,6 +350,12 @@ Put the runnable public example in `src/test/resources/topplecat/cases/coupon.ym
   expected:
     receipt: {discount: 100, discountedSubtotal: 400}
 ```
+
+Trace `inputs.cart` through `c.input("cart", Cart.class)` to the Given Step.
+The When Step calls the service. The Then Step supplies its actual return
+value to `c.verify("receipt", receipt)`, which consumes `expected.receipt`.
+To add a second example of the same rule, append a row with a new `caseId`
+and the same `acId`. Keep one method. Review generates both Examples rows.
 
 The runnable case uses 500 and expects 400 after the discount. The 750 in the
 Javadoc is a reference example displayed by Review. For an independent reviewer
@@ -211,8 +402,8 @@ Spec.
 ## Transfer a supplied Spec draft to Java
 
 Read the human-provided draft as prose. Keep its approved rule meaning and
-AC IDs. Confirm ambiguous outcomes and proposed IDs with the human before
-binding them. Put feature purpose, shared prerequisites, and references in
+AC IDs. Resolve ambiguous outcomes and proposed IDs with the owner in chat
+before recording them. Put feature purpose, shared prerequisites, and references in
 class Javadoc. Use the optional class-level JUnit `@DisplayName` to title
 the Spec Review page. Put Scenario rationale and labeled illustrative
 examples in method Javadoc. Give each checked input and expected result a

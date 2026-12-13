@@ -87,15 +87,14 @@ public final class ContractQualityAdvisor {
         .map(Map.Entry::getValue)
         .filter(values -> values.publicValues.size() >= 2 && values.hiddenValues.size() >= 2)
         .filter(Values::allDistinct)
-        .forEach(
-            values ->
-                advisories.add(
-                    new ContractQualityAdvisory(
-                        ContractQualityAdvisory.EXPECTED_OPAQUE_IDENTIFIER_LITERALS,
-                        acId,
-                        values.path,
-                        values.publicValues.size(),
-                        values.hiddenValues.size())));
+        .forEach(values ->
+            advisories.add(
+                new ContractQualityAdvisory(
+                    ContractQualityAdvisory.EXPECTED_OPAQUE_IDENTIFIER_LITERALS,
+                    acId,
+                    values.path,
+                    values.publicValues.size(),
+                    values.hiddenValues.size())));
   }
 
   private static Set<String> shape(JsonNode expected) {
@@ -121,20 +120,19 @@ public final class ContractQualityAdvisor {
     }
     node.properties().stream()
         .sorted(Map.Entry.comparingByKey())
-        .forEach(
-            entry -> {
-              String fieldPath = path + "." + entry.getKey();
-              JsonNode value = entry.getValue();
-              if (value.isObject()) {
-                collectOpaqueIdentifierValues(value, fieldPath, publicRow, byPath);
-              } else if (value.isString()
-                  && opaqueIdentifierField(entry.getKey())
-                  && !value.asString().isBlank()) {
-                Values values = byPath.computeIfAbsent(fieldPath, Values::new);
-                (publicRow ? values.publicValues : values.hiddenValues).add(value.asString());
-              }
-              // Arrays are terminal. Their nested fields are intentionally not analyzed.
-            });
+        .forEach(entry -> {
+          String fieldPath = path + "." + entry.getKey();
+          JsonNode value = entry.getValue();
+          if (value.isObject()) {
+            collectOpaqueIdentifierValues(value, fieldPath, publicRow, byPath);
+          } else if (value.isString()
+              && opaqueIdentifierField(entry.getKey())
+              && !value.asString().isBlank()) {
+            Values values = byPath.computeIfAbsent(fieldPath, Values::new);
+            (publicRow ? values.publicValues : values.hiddenValues).add(value.asString());
+          }
+          // Arrays are terminal. Their nested fields are intentionally not analyzed.
+        });
   }
 
   private static boolean opaqueIdentifierField(String field) {

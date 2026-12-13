@@ -128,6 +128,7 @@ public abstract class ToppleCatReviewTask extends ToppleCatScopedTask {
     Map<String, List<ReviewProperty>> properties = new LinkedHashMap<>();
     Map<String, List<StepTemplate>> templates = new LinkedHashMap<>();
     Map<String, String> javadocs = new LinkedHashMap<>();
+    Map<String, io.github.samzhu.topplecat.core.ReviewDocument> documents = new LinkedHashMap<>();
     Map<String, Map<String, String>> stepSources = new LinkedHashMap<>();
     var ordered =
         contracts.stream()
@@ -142,6 +143,7 @@ public abstract class ToppleCatReviewTask extends ToppleCatScopedTask {
       titles.put(acId, contract.title());
       templates.put(acId, scenario.steps());
       javadocs.put(acId, method.javadoc());
+      documents.put(acId, method.document());
       methods.put(
           acId,
           new ReviewMethod(
@@ -199,7 +201,14 @@ public abstract class ToppleCatReviewTask extends ToppleCatScopedTask {
         ReportViews.withContractQualityAdvisories(
             view, ContractQualityAdvisor.analyze(definitions));
     return new JavaClassReview(
-        name, classSource.title(), classSource.javadoc(), view, javadocs, stepSources);
+        name,
+        classSource.title(),
+        classSource.javadoc(),
+        view,
+        javadocs,
+        stepSources,
+        classSource.document(),
+        documents);
   }
 
   private static CompilerReviewSources.MethodSource acceptanceSource(

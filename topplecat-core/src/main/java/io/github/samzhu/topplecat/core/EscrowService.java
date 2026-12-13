@@ -686,16 +686,15 @@ public final class EscrowService {
     try (Stream<Path> paths = Files.walk(root)) {
       paths
           .sorted(Comparator.reverseOrder())
-          .forEach(
-              path -> {
-                try {
-                  Files.deleteIfExists(path);
-                } catch (IOException exception) {
-                  throw new ToppleCatException(
-                      "Cannot remove reviewer source " + path + ": " + exception.getMessage(),
-                      exception);
-                }
-              });
+          .forEach(path -> {
+            try {
+              Files.deleteIfExists(path);
+            } catch (IOException exception) {
+              throw new ToppleCatException(
+                  "Cannot remove reviewer source " + path + ": " + exception.getMessage(),
+                  exception);
+            }
+          });
     } catch (IOException exception) {
       throw new ToppleCatException(
           "Cannot remove reviewer source " + root + ": " + exception.getMessage(), exception);

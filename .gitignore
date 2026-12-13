@@ -75,6 +75,8 @@ __pycache__/
 research
 .claude/
 .agents/skills/*
+!.agents/skills/modern-web-guidance/
+!.agents/skills/modern-web-guidance/**
 !.agents/skills/topplecat-product-design/
 !.agents/skills/topplecat-product-design/**
 !.agents/skills/topplecat-acceptance/

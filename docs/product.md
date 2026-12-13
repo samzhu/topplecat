@@ -47,7 +47,10 @@ coding agents while a human remains accountable for acceptance.
 
 1. **Before implementation handoff:** Spec Review shows one page per Java
    acceptance class. The Reviewer sees Javadoc beside the Scenario, expected
-   results, and source of the checks before the agent starts work.
+   results, and source of the checks before the agent starts work. Class
+   Javadoc can explain source context, an authored data model, and how covered
+   and pending flow branches relate to ACs. The page links only ACs in the
+   checked contract and preserves explanatory examples as context.
 2. **After the agent's done claim:** formal Verify produces Current-run Evidence
    and Verification Report so the human can judge the delivery before accepting
    it or submitting a PR.
@@ -67,23 +70,9 @@ or upstream workflow decides which work to pursue and whether to keep the draft.
 
 ## Java adoption boundary
 
-ToppleCat's published library, JUnit integration, report, Gradle plugin, and
-formal verification flow run on JDK 21 and JDK 25. The single published
-artifact family targets Java 21 and is built and released primarily on JDK 25.
-This lets a Java 21 team adopt the gate without changing the gate's contract or
-evidence model.
-
-The consumer project's source target is independent: Java 17, 21, or 25 source
-can be verified when the Gradle/plugin execution environment runs on JDK 21 or
-25. A JDK 17-only environment is outside the ToppleCat runtime boundary. The
-initial product promise also does not cover a different Gradle daemon JDK and
-consumer contract compiler JDK; that boundary belongs to a future tested
-compiler seam.
-
-When a newer LTS is added, ToppleCat first adds it to CI and marks the oldest
-supported runtime line deprecated. Removal requires a documented migration
-window and a release boundary; a dependency upgrade that raises the Java floor
-is likewise a compatibility change, not a silent patch-level change.
+ToppleCat 0.4.0 requires JDK 25 to build and run ToppleCat.
+Its Java modules and the adopting project's acceptance source target Java 25.
+The Gradle daemon and contract compiler run on JDK 25.
 
 Verification Report serves Reviewers with different technical backgrounds. Its
 first layer uses reader outcomes such as `Passed`, `Problem found`, `Comparison

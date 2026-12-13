@@ -17,11 +17,9 @@ copied_label: Copied
 
 # 把業務規則寫成可執行檢查
 
-你的 authoring source 可以 target Java 17、21 或 25，但載入 ToppleCat 並執行 compiler
-的 Gradle daemon 必須使用 JDK 21 或 25。這是 source 相容性選擇，不代表支援 Java 17
-runtime：只使用 JDK 17 的環境不能執行以 Java 21 為 target 的 ToppleCat artifact。
-目前 contract source 使用 daemon 的 system compiler；沒有獨立且經測試的 compiler seam
-前，不要假設可以使用不同的 consumer toolchain。
+ToppleCat 0.4.0 使用 JDK 25 啟動 Gradle daemon，ToppleCat 與使用端 acceptance source 的
+編譯目標都是 Java 25。此 target 決定 source 語法、Java SE API 與 bytecode 版本。
+Contract compiler 使用 daemon 的 JDK 25 system compiler。
 
 在請 AI 實作功能前，先用看得見的結果回答一個問題：發生什麼情況時，你會相信這條
 規則真的有作用？
@@ -59,7 +57,7 @@ void appliesCoupon(ToppleCase c, ToppleScenario scenario, CouponStage coupon) {
 
 想看能實際執行的完整寫法，可以選擇閱讀
 [JUnit cart-orders 學習專案](https://github.com/samzhu/topplecat/tree/main/samples/junit-cart-orders)。
-它使用本機發布的 0.3.0 release-line artifact（Maven Central 發布是另外的維護者工作），並提供五項完全合成的保障課程；每一項完成後都會留下該課程的本機
+它使用本機發布的 0.4.0 artifact（Maven Central 發布是另外的維護者工作），並提供五項完全合成的保障課程；每一項完成後都會留下該課程的本機
 HTML 驗證報告於 `build/topplecat/demo-reports/`。不需要先執行範例才能照著本頁撰寫。
 
 方法格式有明確限制：`ToppleCase` 必須放第一個，後面是一個 `ToppleScenario`，再
@@ -98,6 +96,17 @@ acceptance skill 可以把你提供的原始 Spec 草稿整理成 Java 驗收方
 類別 Javadoc 說明共享背景與涵蓋範圍。方法 Javadoc 說明情境背景，並標示參考範例。
 類別上的 JUnit `@DisplayName` 可作為審閱頁標題。Java 實作可執行的斷言，JSON/YAML
 保存預期值。審閱者可在索引開啟各類別的頁面，也可指定要審閱的完整類別名稱。
+
+### 撰寫結構化模型文件 {#structured-model}
+
+0.4.0 支援在驗收類別宣告多個 `@SpecTable`。每張表包含名稱、標題、依序排列的
+`@SpecColumn` 與具名限制。欄位必須明確指定可否為空。限制可宣告主鍵、唯一鍵或外鍵；
+外鍵要寫出目標資料表與依序排列的目標欄位。這些註解描述人撰寫的模型，不會產生 SQL、
+斷言或業務規則。
+
+敘述使用 Markdown Javadoc（`///`）。使用 `{@link #methodName}` 連結同一類別的方法。
+只有 compiler 能解析到已檢查 Acceptance Method 的引用才會成為連結。無法解析的引用保留原文。
+[合成離線登入範例](https://github.com/samzhu/topplecat/blob/main/docs/examples/spec-review-reading/README.md)展示兩張資料表與可執行案例列。
 
 ## 確認預期結果真的有比較
 

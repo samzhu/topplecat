@@ -179,14 +179,13 @@ final class ToppleNarrative {
     try (var files = Files.walk(directory)) {
       return files
           .filter(Files::isRegularFile)
-          .mapToLong(
-              path -> {
-                try {
-                  return Files.size(path);
-                } catch (IOException exception) {
-                  throw new AttachmentSizeException(exception);
-                }
-              })
+          .mapToLong(path -> {
+            try {
+              return Files.size(path);
+            } catch (IOException exception) {
+              throw new AttachmentSizeException(exception);
+            }
+          })
           .sum();
     } catch (AttachmentSizeException exception) {
       throw exception.cause;

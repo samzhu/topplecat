@@ -3,20 +3,35 @@ package io.github.samzhu.topplecat.junit;
 import static io.github.samzhu.topplecat.junit.ToppleAcceptanceProcessor.jsonEscape;
 
 import com.sun.source.doctree.DocCommentTree;
+import com.sun.source.doctree.DocTree;
+import com.sun.source.doctree.EndElementTree;
+import com.sun.source.doctree.LinkTree;
+import com.sun.source.doctree.LiteralTree;
+import com.sun.source.doctree.RawTextTree;
+import com.sun.source.doctree.StartElementTree;
+import com.sun.source.doctree.TextTree;
+import com.sun.source.util.DocTreePath;
 import com.sun.source.util.DocTrees;
 import com.sun.source.util.TreePath;
+import io.github.samzhu.topplecat.core.ReviewDocument;
+import io.github.samzhu.topplecat.core.ReviewDocument.Column;
+import io.github.samzhu.topplecat.core.ReviewDocument.Constraint;
+import io.github.samzhu.topplecat.core.ReviewDocument.Link;
+import io.github.samzhu.topplecat.core.ReviewDocument.Table;
 import io.github.samzhu.topplecat.junit.CompilerReviewSources.ClassSource;
 import io.github.samzhu.topplecat.junit.CompilerReviewSources.MethodSource;
 import java.io.IOException;
 import java.io.Writer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
-import java.util.StringJoiner;
 import java.util.TreeMap;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.annotation.processing.ProcessingEnvironment;
+import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.util.Elements.DocCommentKind;
 import javax.tools.Diagnostic;
 import javax.tools.StandardLocation;
 
@@ -33,7 +48,13 @@ final class CompilerReviewSourceWriter {
 
   void addClass(String binaryName, TypeElement owner, String title) {
     classes.computeIfAbsent(
-        binaryName, ignored -> new ClassSource(title, javadoc(trees.getPath(owner))));
+        binaryName,
+        ignored ->
+            new ClassSource(
+                title,
+                javadoc(trees.getPath(owner)),
+                new ReviewDocument(
+                    isMarkdown(trees.getPath(owner)), links(trees.getPath(owner)), tables(owner))));
   }
 
   void addMethod(String identity, ExecutableElement method) {
@@ -62,7 +83,10 @@ final class CompilerReviewSourceWriter {
       methods.put(
           identity,
           new MethodSource(
-              start, source.subSequence((int) start, (int) end).toString(), javadoc(path)));
+              start,
+              source.subSequence((int) start, (int) end).toString(),
+              javadoc(path),
+              new ReviewDocument(isMarkdown(path), links(path), List.of())));
     } catch (IOException exception) {
       environment
           .getMessager()
@@ -74,10 +98,195 @@ final class CompilerReviewSourceWriter {
   }
 
   private String javadoc(TreePath path) {
-    DocCommentTree comment = path == null ? null : trees.getDocCommentTree(path);
-    return comment == null
-        ? ""
-        : comment.getFullBody().stream().map(Object::toString).collect(Collectors.joining());
+    if (path == null) {
+      return "";
+    }
+    DocCommentTree comment = trees.getDocCommentTree(path);
+    if (comment == null) {
+      return "";
+    }
+    return comment.getFullBody().stream()
+        .map(CompilerReviewSourceWriter::javadocText)
+        .collect(Collectors.joining());
+  }
+
+  private boolean isMarkdown(TreePath path) {
+    return path != null && trees.getDocCommentKind(path) == DocCommentKind.END_OF_LINE;
+  }
+
+  private List<Link> links(TreePath path) {
+    if (path == null) {
+      return List.of();
+    }
+    DocCommentTree comment = trees.getDocCommentTree(path);
+    if (comment == null) {
+      return List.of();
+    }
+    List<Link> links = new ArrayList<>();
+    Element context = trees.getElement(path);
+    TypeElement owner =
+        context instanceof TypeElement type
+            ? type
+            : context != null && context.getEnclosingElement() instanceof TypeElement type
+                ? type
+                : null;
+    appendLinks(path, comment, owner, comment.getFullBody(), links, new StringBuilder());
+    return List.copyOf(links);
+  }
+
+  private void appendLinks(
+      TreePath path,
+      DocCommentTree comment,
+      TypeElement owner,
+      List<? extends DocTree> nodes,
+      List<Link> links,
+      StringBuilder text) {
+    boolean inCode = false;
+    for (DocTree node : nodes) {
+      if (node instanceof StartElementTree startElement
+          && isCodeElement(startElement.getName().toString())) {
+        inCode = true;
+      }
+      int start = text.length();
+      text.append(javadocText(node));
+      if (!inCode && node instanceof LinkTree linkTree) {
+        links.add(resolveLink(path, comment, owner, linkTree, start, text.length()));
+      }
+      if (node instanceof EndElementTree endElement
+          && isCodeElement(endElement.getName().toString())) {
+        inCode = false;
+      }
+    }
+  }
+
+  private static boolean isCodeElement(String name) {
+    return name.equalsIgnoreCase("code") || name.equalsIgnoreCase("pre");
+  }
+
+  private Link resolveLink(
+      TreePath path, DocCommentTree comment, TypeElement owner, LinkTree tree, int start, int end) {
+    String acId = "";
+    String label = linkLabel(tree);
+    DocTreePath linkPath = DocTreePath.getPath(path, comment, tree.getReference());
+    Element target = linkPath == null ? null : trees.getElement(linkPath);
+    if (target instanceof ExecutableElement method
+        && owner != null
+        && method.getEnclosingElement().equals(owner)
+        && unambiguousReference(owner, tree)) {
+      String targetAc =
+          annotationValue(method, "io.github.samzhu.topplecat.junit.ToppleAcceptanceTest", "value");
+      if (targetAc != null && !targetAc.isBlank()) {
+        acId = targetAc;
+        if (tree.getLabel().isEmpty()) {
+          String targetTitle =
+              annotationValue(method, "org.junit.jupiter.api.DisplayName", "value");
+          label =
+              targetTitle == null || targetTitle.isBlank()
+                  ? method.getSimpleName().toString()
+                  : targetTitle;
+        }
+      }
+    }
+    return new Link(start, end, acId, label);
+  }
+
+  private static boolean unambiguousReference(TypeElement owner, LinkTree tree) {
+    String signature = tree.getReference().getSignature();
+    int hash = signature.lastIndexOf('#');
+    int start = hash < 0 ? 0 : hash + 1;
+    int end = signature.indexOf('(', start);
+    if (end < 0) {
+      end = signature.length();
+    }
+    String methodName = signature.substring(start, end).trim();
+    if (signature.indexOf('(') >= 0) {
+      return true;
+    }
+    return owner.getEnclosedElements().stream()
+            .filter(ExecutableElement.class::isInstance)
+            .map(ExecutableElement.class::cast)
+            .filter(method -> method.getSimpleName().contentEquals(methodName))
+            .count()
+        <= 1;
+  }
+
+  private String annotationValue(ExecutableElement method, String annotationName, String member) {
+    for (var mirror : method.getAnnotationMirrors()) {
+      Element annotation = mirror.getAnnotationType().asElement();
+      if (annotation instanceof TypeElement type
+          && type.getQualifiedName().contentEquals(annotationName)) {
+        return environment
+            .getElementUtils()
+            .getElementValuesWithDefaults(mirror)
+            .entrySet()
+            .stream()
+            .filter(entry -> entry.getKey().getSimpleName().contentEquals(member))
+            .map(entry -> entry.getValue().getValue().toString())
+            .findFirst()
+            .orElse(null);
+      }
+    }
+    return null;
+  }
+
+  private static String linkLabel(LinkTree tree) {
+    if (!tree.getLabel().isEmpty()) {
+      return tree.getLabel().stream()
+          .map(CompilerReviewSourceWriter::javadocText)
+          .collect(Collectors.joining());
+    }
+    return tree.getReference().getSignature();
+  }
+
+  private List<Table> tables(TypeElement owner) {
+    List<Table> tables = new ArrayList<>();
+    for (SpecTable table : owner.getAnnotationsByType(SpecTable.class)) {
+      List<Column> columns = new ArrayList<>();
+      for (SpecColumn column : table.columns()) {
+        columns.add(
+            new Column(
+                column.name(),
+                column.type(),
+                column.nullable(),
+                column.description(),
+                column.rule(),
+                column.defaultValue()));
+      }
+      List<Constraint> constraints = new ArrayList<>();
+      for (SpecConstraint constraint : table.constraints()) {
+        constraints.add(
+            new Constraint(
+                constraint.name(),
+                constraint.kind().name(),
+                List.of(constraint.columns()),
+                constraint.referencedTable(),
+                List.of(constraint.referencedColumns())));
+      }
+      tables.add(new Table(table.name(), table.title(), columns, constraints));
+    }
+    return List.copyOf(tables);
+  }
+
+  private static String javadocText(DocTree tree) {
+    if (tree instanceof RawTextTree rawText) {
+      return rawText.getContent();
+    }
+    if (tree instanceof LinkTree link) {
+      String label = linkLabel(link);
+      return "{@"
+          + tree.getKind().tagName
+          + " "
+          + link.getReference().getSignature()
+          + (link.getLabel().isEmpty() ? "" : " " + label)
+          + "}";
+    }
+    if (tree instanceof TextTree text) {
+      return text.getBody();
+    }
+    if (tree instanceof LiteralTree literal) {
+      return "{@" + tree.getKind().tagName + " " + literal.getBody().getBody() + "}";
+    }
+    return tree.toString();
   }
 
   void write() {
@@ -97,6 +306,8 @@ final class CompilerReviewSourceWriter {
                           + quoted(item.title())
                           + ",\"javadoc\":"
                           + quoted(item.javadoc())
+                          + ",\"document\":"
+                          + jsonDocument(item.document())
                           + "}")
               + ",\"methods\":"
               + jsonMap(
@@ -108,6 +319,8 @@ final class CompilerReviewSourceWriter {
                           + quoted(item.source())
                           + ",\"javadoc\":"
                           + quoted(item.javadoc())
+                          + ",\"document\":"
+                          + jsonDocument(item.document())
                           + "}")
               + "}\n");
     } catch (IOException exception) {
@@ -119,10 +332,85 @@ final class CompilerReviewSourceWriter {
     }
   }
 
-  private static <V> String jsonMap(Map<String, V> entries, Function<V, String> jsonValue) {
-    StringJoiner result = new StringJoiner(",", "{", "}");
-    entries.forEach((key, value) -> result.add(quoted(key) + ":" + jsonValue.apply(value)));
-    return result.toString();
+  private static String jsonDocument(ReviewDocument document) {
+    return "{\"markdown\":"
+        + document.markdown()
+        + ",\"links\":"
+        + jsonList(document.links(), CompilerReviewSourceWriter::jsonLink)
+        + ",\"tables\":"
+        + jsonList(document.tables(), CompilerReviewSourceWriter::jsonTable)
+        + "}";
+  }
+
+  private static String jsonLink(Link link) {
+    return "{\"start\":"
+        + link.start()
+        + ",\"end\":"
+        + link.end()
+        + ",\"acId\":"
+        + quoted(link.acId())
+        + ",\"label\":"
+        + quoted(link.label())
+        + "}";
+  }
+
+  private static String jsonTable(Table table) {
+    return "{\"name\":"
+        + quoted(table.name())
+        + ",\"title\":"
+        + quoted(table.title())
+        + ",\"columns\":"
+        + jsonList(table.columns(), CompilerReviewSourceWriter::jsonColumn)
+        + ",\"constraints\":"
+        + jsonList(table.constraints(), CompilerReviewSourceWriter::jsonConstraint)
+        + "}";
+  }
+
+  private static String jsonColumn(Column column) {
+    return "{\"name\":"
+        + quoted(column.name())
+        + ",\"type\":"
+        + quoted(column.type())
+        + ",\"nullable\":"
+        + column.nullable()
+        + ",\"description\":"
+        + quoted(column.description())
+        + ",\"rule\":"
+        + quoted(column.rule())
+        + ",\"defaultValue\":"
+        + quoted(column.defaultValue())
+        + "}";
+  }
+
+  private static String jsonConstraint(Constraint constraint) {
+    return "{\"name\":"
+        + quoted(constraint.name())
+        + ",\"kind\":"
+        + quoted(constraint.kind())
+        + ",\"columns\":"
+        + jsonStringList(constraint.columns())
+        + ",\"referencedTable\":"
+        + quoted(constraint.referencedTable())
+        + ",\"referencedColumns\":"
+        + jsonStringList(constraint.referencedColumns())
+        + "}";
+  }
+
+  private static String jsonStringList(List<String> values) {
+    return jsonList(values, CompilerReviewSourceWriter::quoted);
+  }
+
+  private static <T> String jsonList(
+      List<T> values, java.util.function.Function<T, String> jsonValue) {
+    return values.stream().map(jsonValue).collect(Collectors.joining(",", "[", "]"));
+  }
+
+  private static <T> String jsonMap(
+      Map<String, T> values, java.util.function.Function<T, String> jsonValue) {
+    return values.entrySet().stream()
+        .sorted(Map.Entry.comparingByKey())
+        .map(entry -> quoted(entry.getKey()) + ":" + jsonValue.apply(entry.getValue()))
+        .collect(Collectors.joining(",", "{", "}"));
   }
 
   private static String quoted(String value) {

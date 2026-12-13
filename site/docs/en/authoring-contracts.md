@@ -17,13 +17,10 @@ copied_label: Copied
 
 # Turn business rules into executable checks
 
-Your authoring source may target Java 17, 21, or 25, but the Gradle daemon
-that loads ToppleCat and runs its compiler must use JDK 21 or 25. This is a
-source compatibility choice, not Java 17 runtime support: a JDK 17-only
-environment cannot execute the published Java 21-targeted artifact. The
-initial support policy uses the daemon's system compiler for contract source;
-do not assume a different consumer toolchain without a separately tested
-compiler seam.
+ToppleCat 0.4.0 uses JDK 25 for the Gradle daemon and compiles
+ToppleCat and acceptance source to Java 25. The source target controls source
+language, Java SE API, and bytecode level. The contract compiler uses the
+daemon's JDK 25 system compiler.
 
 Before asking an AI to implement a feature, answer one question in observable
 terms: what result would convince you that this rule works?
@@ -63,7 +60,7 @@ The `CouponStage` methods perform the real setup, service calls, and assertions.
 
 Want a complete, runnable version of this pattern? The optional
 [JUnit cart-orders learning project](https://github.com/samzhu/topplecat/tree/main/samples/junit-cart-orders)
-uses the locally published 0.3.0 release-line artifact (Maven Central publication is a separate maintainer action) and lets you choose five synthetic safeguard
+uses the locally published 0.4.0 artifact (Maven Central publication is a separate maintainer action) and lets you choose five synthetic safeguard
 lessons. Each one leaves a local HTML Verification Report for that lesson under
 `build/topplecat/demo-reports/`. You do not need to run it before following
 this guide.
@@ -110,6 +107,21 @@ Scenario background and labeled examples. An optional class-level JUnit
 `@DisplayName` titles the Review page. Executable checks live in Java and
 their expected values live in JSON/YAML. The Reviewer can open one page per
 acceptance class or select one exact class.
+
+### Add structured model documentation {#structured-model}
+
+ToppleCat 0.4.0 adds repeatable `@SpecTable` declarations to the
+acceptance class. Each table has a name, title, ordered `@SpecColumn`
+declarations, and named constraints. A column requires its nullability. A
+constraint names a primary key, unique key, or foreign key. Foreign keys name
+the target table and ordered target columns. These annotations describe the
+human-authored model; they do not create SQL, assertions, or business rules.
+
+Use Markdown Javadoc (`///`) for narrative. Link to a method in the same class
+with `{@link #methodName}`. Review links a reference only when the compiler
+resolves it to a checked Acceptance Method. Unresolved references stay as
+written. The synthetic [offline sign-in example](https://github.com/samzhu/topplecat/blob/main/docs/examples/spec-review-reading/README.md)
+shows two tables and runnable case rows.
 
 ## Make sure expected results are really checked
 

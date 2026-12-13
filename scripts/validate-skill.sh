@@ -78,12 +78,30 @@ for required in \
   'External Workflow' \
   'Current-run Evidence' \
   'class Javadoc' \
+  'external data or a multi-step flow' \
+  'document-external-data-and-flow' \
   'exact binary class name' \
   'whole-contract branch' \
   'Never read or translate .feature' \
   'The Reviewer' \
   'alone decides whether to'; do
   grep -Fq -- "$required" "$skill_path" || fail "missing required behavior: $required"
+done
+
+authoring_reference="$skill_root/references/authoring.md"
+for required in \
+  'provider' \
+  'sanitized records' \
+  'provider guarantee' \
+  'identifier mapping' \
+  'failure effects' \
+  'Do not invent ACs' \
+  'relationship cardinality' \
+  'CREATE TABLE' \
+  'separate Java Steps' \
+  'synthetic store'; do
+  grep -Fq -- "$required" "$authoring_reference" \
+    || fail "acceptance authoring reference is missing external-flow guidance: $required"
 done
 
 ! grep -Fq 'Grill the delivery' "$skill_path" \

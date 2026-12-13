@@ -53,22 +53,14 @@ reviewer-owned material.
 
 ### Java build and runtime policy
 
-All four published Java modules use the shared Gradle convention: JDK 25 is the
-primary build toolchain and every Java compile task uses `--release 21`. The
-release target controls language, Java SE API, and class-file output; source or
-target compatibility flags alone are not the compatibility authority. Gradle
-publication metadata advertises JVM 21 for the API and runtime variants.
-
-The release verifier scans every class entry in every module JAR, requires major
-version 65 with a non-preview minor version, and checks the corresponding
-Gradle module metadata. The one artifact family therefore loads on JDK 21 and
-JDK 25. The Gradle plugin rejects a ToppleCat runtime below JDK 21 with an
-actionable environment message; a Java 17 consumer source target remains valid
-when its execution JDK is 21 or 25.
+ToppleCat 0.4.0 builds and runs on JDK 25. All four Java modules
+compile with `--release 25`, and Gradle publication metadata advertises JVM 25
+for API and runtime variants. The `--release` target controls language, Java
+SE API, and class-file output.
 
 The custom contract compiler task calls the daemon's system `JavaCompiler` and
-requires a full JDK. A different daemon JDK and consumer compiler/toolchain is
-not a supported combination until a separate tested seam exists.
+requires a full JDK 25. The adopting project compiles acceptance source with
+`--release 25`.
 
 ```text
 ordinary ./gradlew test
@@ -243,6 +235,30 @@ open offline. The Review renderer preserves supported Javadoc content and
 uses safe text for unsupported markup. Both report bundles are self-contained
 and load only bundled assets. Review context is reserved for the Reviewer,
 and formal execution results belong in the Verification Report.
+
+Class Javadoc may describe evidence context, an authored model, and an ordered
+business flow. The renderer preserves these structures in source order. Class
+navigation uses authored headings and table captions. AC references link only
+when the checked compiler projection contains that AC, and the label includes
+its authored Scenario title when available. Unmatched references remain
+literal. This navigation does not derive coverage or rules from prose.
+
+For valid JSON objects and arrays in Javadoc code blocks, the offline renderer
+adds display whitespace and syntax colors while preserving the source token
+sequence, including duplicate keys, key order, string escapes, and exact number
+spelling. Invalid JSON and non-JSON examples remain unchanged. Tables and code
+preserve authored order and stay horizontally scrollable within their own
+blocks on narrow screens. No relationship, key, guarantee, or assertion is
+inferred from the rendered context.
+
+In 0.4.0, compiler source descriptors keep the existing
+raw Javadoc string and append a `ReviewDocument`. It contains same-class link
+ranges and ordered table, column, and constraint records. A link records its
+UTF-16 `[start, end)` offsets in that raw string, its AC ID, and authored label;
+an unresolved reference has an empty AC ID. The renderer uses these checked
+records without copying AC definitions or accepting user HTML. This does not
+change the executable contract or the source text that participates in the
+Mechanical Seal.
 
 The report-writing seam selects one complete English or Traditional Chinese
 catalog and writes matching `lang="en"` or `lang="zh-TW"` metadata. Catalog

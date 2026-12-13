@@ -79,15 +79,14 @@ agent feedback。報告也會在 Mutation Testing 與容易陌生的卡片術語
 並用所選報告語言提供短說明。滑鼠移入或鍵盤聚焦會顯示說明；點擊或點按會讓說明保持開啟，
 直到審閱者關閉它。即使不打開說明，原本可見的結果與技術揭露仍然可讀。
 
+ToppleCat 0.4.0 需要以 JDK 25 啟動 Gradle daemon，使用端的驗收程式也必須以
+Java 25 為編譯目標。詳見[升級說明](docs/releases/0.4.0.zh-TW.md)。
+
 ## 快速開始
 
-ToppleCat 0.3.0 是目前的 tagged release line，但這次 release 尚未發布到 Maven Central。
-若要使用以 Java 類別審閱與驗證的流程，請先 clone 本 repository 並執行 `./gradlew publishToMavenLocal`，
-再在使用端的 plugin 與 dependency repository 中把 `mavenLocal()` 放在
-`mavenCentral()` 前面。已發布的 0.2.0 artifact 仍可從
-[Maven Central](https://central.sonatype.com/namespace/io.github.samzhu.topplecat)
-取得。以下指令使用本 checkout 建置的套件。使用端專案可以 target Java 17、21 或 25；
-Gradle/plugin 的執行環境必須是 JDK 21 或 25，只使用 JDK 17 執行 ToppleCat 不受支援。
+ToppleCat 0.4.0 尚未發布到 Maven Central。請在本專案執行
+`./gradlew publishToMavenLocal`，再於使用端的外掛和相依套件來源，
+將 `mavenLocal()` 放在 `mavenCentral()` 前面。
 
 `settings.gradle.kts`：
 
@@ -113,11 +112,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.3.0"
+    id("io.github.samzhu.topplecat") version "0.4.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.3.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -162,6 +161,10 @@ Acceptance、Hidden Tests、Property-Based Testing、Mutation Testing 與 Contra
 Integrity 五條完全合成的路徑。每次 `./demo.sh <lesson>` 後，都能在
 `build/topplecat/demo-reports/<lesson>/index.html` 開啟該次的本機合成 HTML 驗證報告。
 範例 README 會說明每條路徑要先看哪一道 Gate，以及預期的失敗代表什麼。
+
+Class Javadoc 也能整理外部資料依據、資料模型與流程。Spec Review 只會把已檢查契約中的 AC 連到流程分支；待驗收分支與示意值仍是說明內容。請參考
+[合成登入範例](docs/examples/spec-review-reading/README.md)，查看 Java、YAML
+與離線繁體中文頁面。
 
 ## 最小驗收契約
 
@@ -241,8 +244,9 @@ ToppleCat 從可執行驗收邊界開始：
 - [架構](docs/architecture.md)
 - [詞彙表](GLOSSARY.md)
 - [文件索引](docs/README.md)
-- [0.3.0 release notes](docs/releases/0.3.0.zh-TW.md)
-- [0.2.0 release notes](docs/releases/0.2.0.zh-TW.md)
+- [0.4.0 發行說明](docs/releases/0.4.0.zh-TW.md)
+- [上一版發行說明：0.3.0](docs/releases/0.3.0.zh-TW.md)
+- [0.2.0 發行說明](docs/releases/0.2.0.zh-TW.md)
 - [JUnit 範例](samples/junit-cart-orders)
 - [Spring Boot 範例](samples/spring-boot-cart-orders)
 

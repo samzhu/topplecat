@@ -3,6 +3,17 @@
 This guide is also available as the [official English technical documentation](https://topplecat.samzhu.dev/docs/troubleshooting/)
 and [Traditional Chinese documentation](https://topplecat.samzhu.dev/docs/zh-TW/troubleshooting/).
 
+## Use a JDK 25 runtime and Java 25 source
+
+ToppleCat 0.4.0 uses JDK 25 for the Gradle daemon and contract
+compiler. Configure the adopting project to compile acceptance source with
+`--release 25` as well.
+
+Before using the current build in an existing project, manually remove stale
+generated Spec Review HTML and `evidence.json` under `build/topplecat/`. Keep
+reviewer custody in `.topplecat/` and authored Java sources and case data in
+`src/test/` and `src/hiddenTest/`.
+
 ## The acceptance method breaks Scenario authoring
 
 `toppleCatCheck` requires a public `@ToppleAcceptanceTest("AC-...")` method

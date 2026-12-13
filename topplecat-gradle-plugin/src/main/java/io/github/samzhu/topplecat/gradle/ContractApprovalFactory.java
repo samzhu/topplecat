@@ -163,17 +163,16 @@ final class ContractApprovalFactory {
   private static ContractDefinition publicProjection(ContractDefinition definition) {
     List<AcceptanceContract> contracts =
         definition.acceptanceConditions().stream()
-            .map(
-                contract ->
-                    new AcceptanceContract(
-                        contract.acId(),
-                        contract.title(),
-                        contract.scenario(),
-                        contract.cases().stream()
-                            .filter(testCase -> testCase.visibility() == CaseVisibility.PUBLIC)
-                            .map(ContractApprovalFactory::copyCase)
-                            .toList(),
-                        contract.properties().stream().toList()))
+            .map(contract ->
+                new AcceptanceContract(
+                    contract.acId(),
+                    contract.title(),
+                    contract.scenario(),
+                    contract.cases().stream()
+                        .filter(testCase -> testCase.visibility() == CaseVisibility.PUBLIC)
+                        .map(ContractApprovalFactory::copyCase)
+                        .toList(),
+                    contract.properties().stream().toList()))
             .toList();
     return ContractDefinition.withComputedDigest(contracts);
   }

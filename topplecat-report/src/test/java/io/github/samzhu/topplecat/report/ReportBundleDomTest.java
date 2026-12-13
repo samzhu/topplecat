@@ -14,6 +14,7 @@ import io.github.samzhu.topplecat.core.ExpectedActualComparison;
 import io.github.samzhu.topplecat.core.ExpectedActualDifference;
 import io.github.samzhu.topplecat.core.NarrativeStep;
 import io.github.samzhu.topplecat.core.NarrativeStepStatus;
+import io.github.samzhu.topplecat.core.ReviewDocument;
 import io.github.samzhu.topplecat.core.SelectedSpecScope;
 import io.github.samzhu.topplecat.core.ToppleCaseData;
 import io.github.samzhu.topplecat.pitest.PitMutationAssessment;
@@ -131,7 +132,7 @@ class ReportBundleDomTest {
           "Scenario context and reference examples",
           page.querySelector("#review-AC-ACCOUNT .javadoc-context h4").getTextContent());
       assertEquals(
-          "{\"detail\": \"Example\"}",
+          "{\n  \"detail\": \"Example\"\n}",
           page.querySelector("#review-AC-ACCOUNT .javadoc pre code").getTextContent());
       assertTrue(
           page.querySelectorAll(".review-step-source").stream()
@@ -153,6 +154,310 @@ class ReportBundleDomTest {
       HtmlPage index = client.getPage(bundle.resolve("index.html").toUri().toURL());
       assertEquals("規格審閱索引", index.getTitleText());
       assertEquals(1, index.querySelectorAll(".review-class-list a").size());
+    }
+  }
+
+  @Test
+  void structuredMarkdownProjectsSafeReviewTablesLinksAndExactExamples() throws Exception {
+    String markerText = "\uE000TOPPLECATLINK-0\uE001";
+    String markdown =
+        """
+        # Workspace review
+
+        First {@link #createWorkspace create link}, {@link #updateWorkspace update link}, and {@link #missing unknown link}.
+        AC-DATA remains a known prose reference. Literal marker: %s
+
+        <script>window.bad = true</script>
+        [External reference](https://outside.invalid/path)
+        ![External image](https://outside.invalid/image.png)
+        [![Nested image](https://example.invalid/image)](https://example.invalid/link)
+        [Unsafe protocol](javascript:alert(1))
+
+        ```html
+        <img src=evil onerror=evil()>
+        ```
+
+        | Type | Rule |
+        | --- | --- |
+        | VARCHAR | Preserve author text |
+        """
+            .formatted(markerText);
+    List<ReviewDocument.Link> links = new ArrayList<>();
+    for (String target : List.of("#createWorkspace", "#updateWorkspace")) {
+      int start = markdown.indexOf("{@link " + target);
+      links.add(
+          new ReviewDocument.Link(
+              start,
+              markdown.indexOf('}', start) + 1,
+              target.equals("#createWorkspace") ? "AC-DATA" : "AC-OTHER",
+              target.equals("#createWorkspace") ? "create link" : "update link"));
+    }
+    int unknownStart = markdown.indexOf("{@link #missing");
+    links.add(
+        new ReviewDocument.Link(
+            unknownStart, markdown.indexOf('}', unknownStart) + 1, "", "unknown link"));
+    ReviewDocument document =
+        new ReviewDocument(
+            true,
+            links,
+            List.of(
+                new ReviewDocument.Table(
+                    "workspace",
+                    "工作區",
+                    List.of(
+                        new ReviewDocument.Column("id", "VARCHAR(64)", false, "識別碼", "", ""),
+                        new ReviewDocument.Column(
+                            "role", "VARCHAR(32)", true, "角色", "建立時指定", "MEMBER")),
+                    List.of(
+                        new ReviewDocument.Constraint(
+                            "pk_workspace", "PRIMARY_KEY", List.of("id", "role"), "", List.of()),
+                        new ReviewDocument.Constraint(
+                            "fk_workspace_user",
+                            "FOREIGN_KEY",
+                            List.of("id"),
+                            "account",
+                            List.of("id"))))));
+    var cases =
+        List.of(
+            new ReviewCase(
+                CaseVisibility.HIDDEN,
+                "hidden-z",
+                JSON.readTree(
+                    """
+                    {"user":null,"a.b":{"value":[1,2]},"basket":["x",900719925474099312345678901234567890]}
+                    """),
+                JSON.readTree(
+                    """
+                    {"result":{"code":""},"large":900719925474099312345678901234567890}
+                    """),
+                List.of(
+                    new ReviewScenarioStep(
+                        io.github.samzhu.topplecat.core.StepPhase.GIVEN, "Given hidden user"))),
+            new ReviewCase(
+                CaseVisibility.PUBLIC,
+                "public-a",
+                JSON.readTree(
+                    """
+                    {"user":"alice","basket":["y"]}
+                    """),
+                JSON.readTree(
+                    """
+                    {"result":{"code":null}}
+                    """),
+                List.of(
+                    new ReviewScenarioStep(
+                        io.github.samzhu.topplecat.core.StepPhase.GIVEN, "Given public user"))));
+    ReviewView view =
+        new ReviewView(
+            ReviewView.SCHEMA_VERSION,
+            NOW,
+            List.of(
+                new ReviewAcceptanceCondition(
+                    "AC-DATA",
+                    "Workspace access",
+                    cases,
+                    new ReviewMethod(
+                        List.of("Given an actor is ready", "When workspace access is requested"),
+                        "void createsWorkspace() {}")),
+                new ReviewAcceptanceCondition("AC-OTHER", "Workspace update", List.of(), null)));
+    String methodJavadoc = "{@link #createWorkspace method link}";
+    ReviewDocument methodDocument =
+        new ReviewDocument(
+            true,
+            List.of(new ReviewDocument.Link(0, methodJavadoc.length(), "AC-DATA", "method link")),
+            List.of());
+    JavaClassReview review =
+        new JavaClassReview(
+            "example.WorkspaceTest",
+            "Workspace",
+            markdown,
+            view,
+            Map.of("AC-DATA", methodJavadoc),
+            Map.of("AC-DATA", Map.of("example.WorkspaceStage#given()V", "void given() {}")),
+            document,
+            Map.of("AC-DATA", methodDocument));
+
+    String json = ReportJson.writeJavaClassReview(review);
+    var jsonTree = JSON.readTree(json);
+    assertEquals(markdown, jsonTree.get("classJavadoc").stringValue());
+    assertEquals(methodJavadoc, jsonTree.get("acceptanceJavadocs").get("AC-DATA").stringValue());
+    assertTrue(
+        jsonTree.get("classJavadocHtml").stringValue().contains("<h1>Workspace review</h1>"));
+    JavaClassReview roundTrip = ReportJson.readJavaClassReview(json);
+    assertEquals("workspace", roundTrip.document().tables().getFirst().name());
+    assertEquals(
+        "AC-DATA", roundTrip.acceptanceDocuments().get("AC-DATA").links().getFirst().acId());
+
+    for (ReportLanguage language : List.of(ReportLanguage.EN, ReportLanguage.ZH_TW)) {
+      Path bundle = tempDir.resolve("structured-" + language.tag());
+      HtmlBundleWriter.reviewClasses(bundle, List.of(review), language);
+      var bundledJson =
+          JSON.readTree(
+              Files.readString(
+                  bundle
+                      .resolve("classes")
+                      .resolve(
+                          io.github.samzhu.topplecat.core.Hashing.sha256(
+                              "example.WorkspaceTest"
+                                  .getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                      .resolve("data.json")));
+      assertEquals(markdown, bundledJson.get("classJavadoc").stringValue());
+      var bundledColumns = bundledJson.get("document").get("tables").get(0).get("columns");
+      assertTrue(bundledColumns.get(0).get("nullable").isBoolean());
+      assertFalse(bundledColumns.get(0).get("nullable").booleanValue());
+      assertTrue(bundledColumns.get(1).get("nullable").booleanValue());
+      try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
+        client.getOptions().setThrowExceptionOnScriptError(true);
+        HtmlPage index = client.getPage(bundle.resolve("index.html").toUri().toURL());
+        HtmlPage page = ((HtmlElement) index.querySelector(".review-class-list a")).click();
+        client.waitForBackgroundJavaScript(100);
+        List<String> renderedLinks =
+            page.querySelectorAll(".javadoc p a[href^='#review-']").stream()
+                .map(node -> node.getTextContent())
+                .toList();
+        assertTrue(
+            renderedLinks.containsAll(List.of("create link", "update link", "AC-DATA")),
+            renderedLinks.toString() + "\n" + page.asXml());
+        assertEquals(
+            "create link",
+            page.querySelector(".javadoc a[href='#review-AC-DATA']").getTextContent());
+        assertEquals(
+            "update link",
+            page.querySelector(".javadoc a[href='#review-AC-OTHER']").getTextContent());
+        assertTrue(page.querySelector(".javadoc").getTextContent().contains("unknown link"));
+        assertEquals(0, page.querySelectorAll(".javadoc a[href='#review-']").size());
+        assertEquals(
+            "Preserve author text",
+            page.querySelector(".javadoc table tbody td:nth-child(2)").getTextContent());
+        assertTrue(page.querySelector("#outline").getTextContent().contains("workspace"));
+        assertTrue(page.querySelector("#outline a[href='#review-schema-title-1']") != null);
+        assertEquals(
+            "workspace · 工作區",
+            page.querySelector(".review-document-table caption").getTextContent());
+        assertEquals(2, page.querySelectorAll(".review-document-table table").size());
+        String no = language == ReportLanguage.EN ? "No" : "否";
+        String yes = language == ReportLanguage.EN ? "Yes" : "是";
+        String unspecified = language == ReportLanguage.EN ? "Not specified" : "未指定";
+        var dictionaryRows =
+            page.querySelectorAll(".review-document-table table")
+                .get(0)
+                .querySelectorAll("tbody tr");
+        HtmlElement idRow = (HtmlElement) dictionaryRows.get(0);
+        assertEquals("id", idRow.querySelector("th[scope='row']").getTextContent());
+        assertEquals(no, idRow.querySelectorAll("td").get(1).getTextContent());
+        assertEquals(unspecified, idRow.querySelectorAll("td").get(3).getTextContent());
+        assertEquals(unspecified, idRow.querySelectorAll("td").get(4).getTextContent());
+        HtmlElement roleRow = (HtmlElement) dictionaryRows.get(1);
+        assertEquals("role", roleRow.querySelector("th[scope='row']").getTextContent());
+        assertEquals(yes, roleRow.querySelectorAll("td").get(1).getTextContent());
+        HtmlElement primaryKeyRow =
+            (HtmlElement)
+                page.querySelectorAll(".review-document-table table")
+                    .get(1)
+                    .querySelector("tbody tr");
+        assertEquals(
+            "pk_workspace", primaryKeyRow.querySelector("th[scope='row']").getTextContent());
+        assertEquals(
+            "row",
+            ((HtmlElement) primaryKeyRow.querySelector("th[scope='row']")).getAttribute("scope"));
+        assertEquals(
+            "fk_workspace_user",
+            ((HtmlElement)
+                    page.querySelectorAll(".review-document-table table")
+                        .get(1)
+                        .querySelectorAll("tbody tr")
+                        .get(1))
+                .querySelector("th[scope='row']")
+                .getTextContent());
+        assertTrue(
+            page.querySelector(".review-common-scenario")
+                .getTextContent()
+                .contains("Given an actor is ready"));
+        assertTrue(
+            page.querySelector(".review-common-scenario")
+                .getNextElementSibling()
+                .getAttribute("class")
+                .contains("review-examples"));
+        assertEquals(
+            "hidden-z",
+            ((HtmlElement) page.querySelectorAll(".review-examples-scroll tbody tr").get(0))
+                .getFirstChild()
+                .getTextContent());
+        assertTrue(
+            page.querySelector(".review-examples-scroll")
+                .getTextContent()
+                .contains("900719925474099312345678901234567890"));
+        assertTrue(
+            page.querySelector(".case-values")
+                .getTextContent()
+                .contains("900719925474099312345678901234567890"));
+        assertTrue(
+            page.querySelector(".review-examples-scroll")
+                .getTextContent()
+                .contains("inputs[\"a.b\"].value"));
+        assertTrue(
+            page.querySelector(".review-examples-scroll")
+                .getTextContent()
+                .contains("inputs.basket"));
+        assertFalse(
+            page.querySelector(".review-examples-scroll")
+                .getTextContent()
+                .contains("inputs.basket[0]"));
+        assertEquals(
+            "null",
+            ((HtmlElement) page.querySelectorAll(".review-examples-scroll tbody tr").get(0))
+                .getElementsByTagName("td")
+                .get(1)
+                .getTextContent());
+        String missing = language == ReportLanguage.EN ? "Missing from this row" : "此資料列未提供";
+        String hidden = language == ReportLanguage.EN ? "Reviewer case" : "審閱者案例";
+        String publicCase = language == ReportLanguage.EN ? "Public case" : "公開案例";
+        assertTrue(
+            ((HtmlElement) page.querySelectorAll(".review-examples-scroll tbody tr").get(1))
+                .getTextContent()
+                .contains(missing));
+        assertTrue(page.querySelector(".review-examples-scroll").getTextContent().contains("\"\""));
+        assertTrue(
+            page.querySelectorAll(".review-examples-scroll tbody tr")
+                .get(0)
+                .getTextContent()
+                .contains(hidden));
+        assertTrue(
+            page.querySelectorAll(".review-examples-scroll tbody tr")
+                .get(1)
+                .getTextContent()
+                .contains(publicCase));
+        assertEquals(
+            ((HtmlElement)
+                    page.querySelectorAll(".review-examples-scroll a[href^='#review-case-']")
+                        .get(0))
+                .getAttribute("href"),
+            "#"
+                + ((HtmlElement) page.querySelectorAll(".case-card[id^='review-case-']").get(0))
+                    .getAttribute("id"));
+        assertEquals(0, page.querySelectorAll(".javadoc script").size());
+        assertEquals(0, page.querySelectorAll("img, .javadoc img").size());
+        assertEquals(0, page.querySelectorAll("a[href^='https://outside.invalid']").size());
+        assertEquals(
+            0,
+            page.querySelectorAll("a[href^='https://example.invalid'], a[href^='javascript:']")
+                .size());
+        assertTrue(page.querySelector(".javadoc").getTextContent().contains("Nested image"));
+        assertTrue(
+            page.querySelector(".review-step-sources")
+                .getTextContent()
+                .contains("void given() {}"));
+        assertEquals(
+            2,
+            page.querySelectorAll(".case-step-source a[href='#review-step-sources-AC-DATA']")
+                .size());
+        assertNotNull(page.querySelector(".javadoc pre code.language-html"));
+        assertTrue(
+            page.querySelector(".javadoc pre code.language-html")
+                .getTextContent()
+                .contains("<img src=evil"));
+        assertTrue(page.querySelector(".javadoc").getTextContent().contains(markerText));
+      }
     }
   }
 
@@ -235,6 +540,172 @@ class ReportBundleDomTest {
       assertTrue(traditionalChinese.asNormalizedText().contains("跳至報告內容"));
       assertTrue(traditionalChinese.asNormalizedText().contains("套用 SAVE100 折抵訂單小計"));
       assertTrue(traditionalChinese.asNormalizedText().contains("準備可結帳的購物車"));
+    }
+  }
+
+  @Test
+  void specReviewAddsSourceOrderedNavigationAndPreservesCodeLexemes() throws Exception {
+    String json =
+        """
+        {"x":[[],{}],"y":{"z":{}},"large":900719925474099312345678901234567890,"exp":1.00e+003,"dup":1,"dup":2,"text":"braces } { and quote \\"","closingBrace":"}","markup":"<img src=x onerror=alert(1)>","escape":"\\\\u4f7f","ok":true,"missing":null}
+        """
+            .strip();
+    String sql =
+        "  ALTER TABLE identity ADD CONSTRAINT fk_identity FOREIGN KEY (user_id) REFERENCES account"
+            + " (id);\n"
+            + "  -- retain comment\n"
+            + "  -- keep authored SQL comments intact\n".repeat(20);
+    String malformed = "{\"broken\":01}";
+    ReviewView view =
+        new ReviewView(
+            ReviewView.SCHEMA_VERSION,
+            NOW,
+            List.of(
+                new ReviewAcceptanceCondition(
+                    "AC-LOGIN-1",
+                    "First login creates an account",
+                    List.of(
+                        new ReviewCase(
+                            CaseVisibility.PUBLIC,
+                            "first-login",
+                            JSON.readTree("{}"),
+                            JSON.readTree("{}"),
+                            List.of(
+                                new ReviewScenarioStep(
+                                    io.github.samzhu.topplecat.core.StepPhase.THEN,
+                                    "the account is created")))),
+                    new ReviewMethod(List.of(), "")),
+                new ReviewAcceptanceCondition(
+                    "AC-LOGIN-2", "Later login keeps the account", List.of(), null)));
+    JavaClassReview review =
+        new JavaClassReview(
+            "example.AccountAcceptanceTest",
+            "Account sign-in",
+            """
+            <h3>帳號資料</h3>
+            <p>首次登入符合 AC-LOGIN-1；舊文件提到 AC-LOGIN-99。</p>
+            <table><caption>帳號</caption><tr><th>欄位</th><th>用途</th></tr><tr><td>user_id</td><td>內部識別碼</td></tr></table>
+            <table><caption>外部身分</caption><tr><th>id</th><th>user_id</th><th>issuer</th><th>subject</th><th>email</th><th>display_name</th></tr></table>
+            <h3>回應範例</h3>
+            <pre>{@code
+            """
+                + json
+                + """
+                }</pre>
+                <pre>{@code {"broken":01}}</pre>
+                <pre>{@code 42}</pre>
+                <pre><code>{"x":"}"}</code></pre>
+                <pre>{@code
+                """
+                + sql
+                + """
+                }</pre>
+                """,
+            view,
+            Map.of(),
+            Map.of(
+                "AC-LOGIN-1",
+                Map.of("example.AccountStage#createsAccount()V", "void createsAccount() {}")));
+    Path bundle = tempDir.resolve("spec-review-navigation");
+    HtmlBundleWriter.reviewClasses(bundle, List.of(review), ReportLanguage.ZH_TW);
+
+    try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
+      client.getOptions().setThrowExceptionOnScriptError(true);
+      HtmlPage index = client.getPage(bundle.resolve("index.html").toUri().toURL());
+      HtmlPage page = ((HtmlElement) index.querySelector(".review-class-list a")).click();
+      client.waitForBackgroundJavaScript(100);
+
+      assertEquals(
+          "navigation", ((HtmlElement) page.querySelector("#outline")).getAttribute("role"));
+      assertEquals(
+          "頁面導覽", ((HtmlElement) page.querySelector("#outline")).getAttribute("aria-label"));
+      assertTrue(
+          page.querySelector("#outline")
+              .getTextContent()
+              .contains("AC-LOGIN-1 · First login creates an account"));
+      assertEquals(2, page.querySelectorAll(".javadoc-table-wrap").getLength());
+      assertEquals("外部身分", page.querySelectorAll("caption").get(1).getTextContent());
+      assertEquals(
+          "true",
+          ((HtmlElement) page.querySelectorAll(".javadoc table").get(1))
+              .getAttribute("data-wide-columns"));
+      assertEquals(
+          "",
+          ((HtmlElement) page.querySelectorAll(".javadoc table").get(0))
+              .getAttribute("data-wide-columns"));
+      assertEquals(
+          1,
+          page.querySelectorAll(".javadoc p a.ac-reference[href='#review-AC-LOGIN-1']")
+              .getLength());
+      assertEquals(
+          0, page.querySelectorAll("a.ac-reference[href='#review-AC-LOGIN-99']").getLength());
+      assertTrue(page.querySelector("#outline a[href='#javadoc-heading-1']") != null);
+      assertTrue(page.querySelector("#outline a[href='#javadoc-caption-2']") != null);
+      assertEquals(0, page.querySelectorAll(".javadoc-table-wrap .javadoc-table-wrap").size());
+      assertEquals(0, page.querySelectorAll(".javadoc-table-wrap #javadoc-heading-2").size());
+      assertEquals(0, page.querySelectorAll(".javadoc pre a.ac-reference").size());
+      assertEquals(
+          1,
+          page.querySelectorAll(".javadoc pre code").stream()
+              .filter(block -> block.getTextContent().equals("42"))
+              .count());
+      assertTrue(
+          page.querySelectorAll("#outline a").stream()
+              .allMatch(link ->
+                  !((HtmlElement) link).getAttribute("href").startsWith("#")
+                      || page.querySelector(((HtmlElement) link).getAttribute("href")) != null));
+      List<String> renderedIds =
+          page.querySelectorAll("[id]").stream()
+              .map(node -> ((HtmlElement) node).getAttribute("id"))
+              .toList();
+      assertEquals((long) renderedIds.size(), renderedIds.stream().distinct().count());
+      assertEquals(
+          "#review-step-sources-AC-LOGIN-1",
+          ((HtmlElement) page.querySelector(".case-step-source a")).getAttribute("href"));
+      assertNotNull(page.querySelector("#review-step-sources-AC-LOGIN-1 .review-step-source code"));
+      assertEquals(
+          2,
+          page.querySelectorAll(".tok-json-key").stream()
+              .filter(token -> token.getTextContent().equals("\"dup\""))
+              .count());
+      assertEquals(
+          2,
+          page.querySelectorAll(".tok-number").stream()
+              .filter(
+                  token -> token.getTextContent().equals("1") || token.getTextContent().equals("2"))
+              .count());
+      assertTrue(
+          page.querySelectorAll(".tok-number").stream()
+              .anyMatch(
+                  token -> token.getTextContent().equals("900719925474099312345678901234567890")));
+      assertTrue(
+          page.querySelectorAll(".tok-number").stream()
+              .anyMatch(token -> token.getTextContent().equals("1.00e+003")));
+      assertTrue(page.querySelector(".tok-json-boolean").getTextContent().equals("true"));
+      assertTrue(page.querySelector(".tok-json-null").getTextContent().equals("null"));
+      assertTrue(page.querySelector(".javadoc pre code").getTextContent().contains("\\\\u4f7f"));
+      assertTrue(
+          page.querySelector(".javadoc pre code")
+              .getTextContent()
+              .contains("<img src=x onerror=alert(1)>"));
+      assertEquals(0, page.querySelectorAll(".javadoc img").size());
+      assertTrue(
+          page.querySelectorAll(".javadoc pre code").stream()
+              .anyMatch(block -> block.getTextContent().equals(malformed)));
+      assertTrue(
+          page.querySelectorAll(".javadoc pre code .tok-string").stream()
+              .anyMatch(token -> token.getTextContent().equals("\"}\"")));
+      assertTrue(
+          page.querySelectorAll(".tok-sql-keyword").stream()
+              .anyMatch(token -> token.getTextContent().equalsIgnoreCase("ALTER")));
+      String copiedSql =
+          page.querySelectorAll(".javadoc pre code").stream()
+              .map(block -> block.getTextContent())
+              .filter(source -> source.contains("ALTER TABLE"))
+              .findFirst()
+              .orElse("");
+      assertEquals(sql, copiedSql);
+      assertEquals(1, page.querySelectorAll(".javadoc-code").size());
     }
   }
 

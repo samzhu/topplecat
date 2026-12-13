@@ -66,14 +66,13 @@ class ToppleCaseLoaderTest {
 
     @Override
     public void close() {
-      prior.forEach(
-          (key, value) -> {
-            if (value == null) {
-              System.clearProperty(key);
-            } else {
-              System.setProperty(key, value);
-            }
-          });
+      prior.forEach((key, value) -> {
+        if (value == null) {
+          System.clearProperty(key);
+        } else {
+          System.setProperty(key, value);
+        }
+      });
     }
   }
 }

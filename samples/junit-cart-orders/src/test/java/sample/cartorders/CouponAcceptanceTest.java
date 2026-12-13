@@ -18,17 +18,16 @@ class CouponAcceptanceTest {
         .forAll(Generators.integers(100, 2_000))
         .classify("shipping-boundary", subtotal -> subtotal >= 1_000)
         .requireCoverage("shipping-boundary", 1.0)
-        .check(
-            subtotal -> {
-              Cart cart =
-                  new Cart(
-                      "property",
-                      java.util.List.of(new CartLine("property", 1, subtotal)),
-                      subtotal,
-                      "SAVE100");
-              org.junit.jupiter.api.Assertions.assertEquals(
-                  100, new OrderService().createOrder(cart).discount());
-            });
+        .check(subtotal -> {
+          Cart cart =
+              new Cart(
+                  "property",
+                  java.util.List.of(new CartLine("property", 1, subtotal)),
+                  subtotal,
+                  "SAVE100");
+          org.junit.jupiter.api.Assertions.assertEquals(
+              100, new OrderService().createOrder(cart).discount());
+        });
   }
 
   @ToppleAcceptanceTest("AC-CART-COUPON")

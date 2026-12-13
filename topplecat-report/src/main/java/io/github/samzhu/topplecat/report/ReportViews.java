@@ -736,10 +736,6 @@ public final class ReportViews {
                       row.expected(),
                       ReviewScenarioResolver.resolve(
                           templates.getOrDefault(acId, List.of()), row.inputs(), row.expected())))
-              .sorted(
-                  Comparator.comparing(
-                          (ReviewCase row) -> row.visibility() != CaseVisibility.PUBLIC)
-                      .thenComparing(ReviewCase::caseId))
               .toList();
       acceptanceConditions.add(
           new ReviewAcceptanceCondition(
