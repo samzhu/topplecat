@@ -122,6 +122,8 @@ with `{@link #methodName}`. Review links a reference only when the compiler
 resolves it to a checked Acceptance Method. Unresolved references stay as
 written. The synthetic [offline sign-in example](https://github.com/samzhu/topplecat/blob/main/docs/examples/spec-review-reading/README.md)
 shows two tables and runnable case rows.
+The [Spring Boot cart-orders sample](https://github.com/samzhu/topplecat/tree/main/samples/spring-boot-cart-orders)
+shows the same acceptance contract in a Spring test context.
 
 ## Make sure expected results are really checked
 

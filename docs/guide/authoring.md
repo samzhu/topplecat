@@ -206,6 +206,8 @@ readback in separate Steps when both are part of the confirmed rule.
 See the [synthetic sign-in example](../examples/spec-review-reading/README.md)
 for a runnable Java and YAML contract and its offline Traditional Chinese
 Spec Review.
+The [Spring Boot cart-orders sample](../../samples/spring-boot-cart-orders/README.md)
+uses the same acceptance contract in a Spring test context.
 
 Run `./gradlew toppleCatCheck` to validate the contract. Run
 `./gradlew toppleCatReview` for the reviewer-only index. Use
