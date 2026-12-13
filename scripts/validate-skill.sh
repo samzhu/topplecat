@@ -8,7 +8,7 @@ skill_root="$root/.agents/skills/$skill"
 skill_path="$skill_root/SKILL.md"
 interface_path="$skill_root/agents/openai.yaml"
 old_skill_root="$root/.agents/skills/topplecat-verification"
-references=(authoring.md safeguards.md reports.md)
+references=(authoring.md safeguards.md reports.md setup.md)
 behavior_test="$root/scripts/test-topplecat-acceptance-skill.py"
 
 fail() {

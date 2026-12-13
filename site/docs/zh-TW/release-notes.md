@@ -25,9 +25,10 @@ copied_label: 已複製
 工具鏈與編譯目標一併設為 25。四個模組都使用 Java 25 位元碼。只調整測試工具鏈，
 不會更換 Gradle daemon 使用的 JVM。
 
-在 Maven Central 發布前，可從這份原始碼執行 `./gradlew publishToMavenLocal`，
-並在採用專案的外掛與相依套件來源加入 `mavenLocal()`。Gradle 外掛和
-`topplecat-junit` 都使用 `0.4.0`。
+請從 Maven Central 安裝 Gradle 外掛與 `topplecat-junit`，兩者版本皆為 `0.4.0`。
+在採用專案的 settings 中，將 Maven Central 加入
+`pluginManagement.repositories` 與 `dependencyResolutionManagement.repositories`。
+Groovy、Kotlin 與多模組範例請見[使用端設定參考](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)。
 
 ## 在 Java 中寫清楚業務流程
 

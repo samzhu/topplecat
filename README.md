@@ -102,25 +102,40 @@ acceptance source. See the [upgrade notes](docs/releases/0.4.0.md).
 
 ## Quick start
 
-ToppleCat 0.4.0 is ready to build from source. It has not been
-published to Maven Central yet. Run `./gradlew publishToMavenLocal` from
-this checkout, then add `mavenLocal()` before `mavenCentral()` in the consumer's
-plugin and dependency repositories.
+From the root of the project you are testing, review the [skill source](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-acceptance).
+Save any local customizations before installing or updating. For Codex with Node.js and npx, run:
+
+```bash
+npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agent codex -y
+```
+
+Review and commit `.agents/skills/topplecat-acceptance/` and `skills-lock.json`
+together. Check that the skill targets ToppleCat 0.4.0. If needed, open a new
+Codex session in this project. Try this before asking for code:
+
+```text
+$topplecat-acceptance
+Review the repeat sign-in flow. Can the provider overwrite an email the user edited?
+Separate provider guarantees from observed data. List open questions and wait for
+my confirmation before writing Java tests or changing the implementation.
+```
+
+Install the Gradle plugin and JUnit library from Maven Central.
+Merge the following repositories into your existing settings.
+For complete Groovy and Kotlin examples, multi-module upgrades, and separate
+contributor instructions, use the [consumer setup reference](.agents/skills/topplecat-acceptance/references/setup.md).
 
 `settings.gradle.kts`:
 
 ```kotlin
 pluginManagement {
     repositories {
-        mavenLocal()
-        gradlePluginPortal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }

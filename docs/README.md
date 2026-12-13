@@ -12,6 +12,7 @@ with a [Traditional Chinese home](https://topplecat.samzhu.dev/docs/zh-TW/).
 | You want to... | Read |
 | --- | --- |
 | Install ToppleCat and verify one delivery | [Getting started](guide/getting-started.md) |
+| Install the project skill and copy Codex prompts (繁體中文) | [專案安裝與驗收提示詞](guide/agent-prompts.zh-TW.md) |
 | Write Acceptance Methods, typed rows, Stages, or Properties | [Authoring contracts](guide/authoring.md) |
 | Read a runnable synthetic data-model and sign-in Spec Review example | [Synthetic sign-in example](examples/spec-review-reading/README.md) |
 | Run Check, Review, Seal, Verify, and interpret Gates or reports | [Verification and evidence](guide/verification-and-evidence.md) |

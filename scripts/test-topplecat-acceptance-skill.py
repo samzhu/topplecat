@@ -73,6 +73,7 @@ def inspect_package():
         "references/authoring.md",
         "references/reports.md",
         "references/safeguards.md",
+        "references/setup.md",
     }
     actual = {path.relative_to(PACKAGE).as_posix() for path in PACKAGE.rglob("*") if path.is_file()}
     require(actual == expected, "unexpected acceptance skill package contents")
@@ -103,6 +104,21 @@ def inspect_package():
     failure = " ".join(report.split())
     require("Leave commands, scope, narratives, and both handoffs empty." in failure,
             "invalid selections must not emit handoff material")
+
+    setup = read(PACKAGE / "references/setup.md")
+    for required in (
+        "## Install a new project",
+        "## Upgrade one module in a multi-module project",
+        "## Check the Gradle JVM and dependency resolution",
+        "## Install or update the project skill safely",
+        "## Set up a framework contributor checkout",
+        "id 'io.github.samzhu.topplecat' version '0.4.0'",
+        'id("io.github.samzhu.topplecat") version "0.4.0"',
+        "topplecat-junit:0.4.0",
+        "mavenLocal()",
+        "skills-lock.json",
+    ):
+        require(required in setup, f"consumer setup reference is missing {required}")
 
 
 def inspect_public(handoff, bindings, public_rows, yaml):

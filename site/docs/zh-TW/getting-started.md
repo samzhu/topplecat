@@ -17,8 +17,8 @@ copied_label: Copied
 
 # 把 ToppleCat 加進 Java 專案
 
-ToppleCat 0.4.0 的使用端必須以 Java 25 為編譯目標。以下步驟使用本機建置，
-在 Maven Central 發布前即可使用。契約編譯器使用 Gradle daemon 的 JDK 25 system compiler。
+ToppleCat 0.4.0 的使用端必須以 Java 25 為編譯目標。請從 Maven Central 安裝。契約編譯器使用 Gradle daemon 的 JDK 25 system compiler。
+完整的 Groovy 與 Kotlin 設定檔、多模組升級步驟及貢獻者專用流程，請見[使用端設定參考](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)。
 
 這一頁會帶你完成三件事：安裝 ToppleCat、讓 AI 能把已確認的規則寫成可執行檢查，並知道
 功能完成後該用哪個指令驗證。
@@ -53,26 +53,17 @@ JSON 或 YAML 案例列提供一台具體購物車，以及預期收到的收據
 - `topplecat-acceptance` skill 告訴 AI，怎麼把你選定的驗收條件寫成
   Java/JUnit 能執行的驗收方法與案例。
 
-請從本 checkout 建置 0.4.0 Maven 套件：
-
-```bash
-./gradlew publishToMavenLocal
-```
-
-接著在使用端專案的 `settings.gradle.kts` 把本機 Maven repository 放在前面：
+在使用端的 `settings.gradle.kts` 為外掛與相依套件設定 Maven Central。
 
 ```kotlin
 pluginManagement {
     repositories {
-        mavenLocal()
-        gradlePluginPortal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
@@ -95,16 +86,21 @@ dependencies {
 tasks.test { useJUnitPlatform() }
 ```
 
-接著，把這個 skill 安裝到 AI 要工作的專案：
+請在要驗收的專案根目錄操作。先閱讀[技能來源](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-acceptance)，更新前保存團隊自訂內容。Codex 使用者可透過 Node.js 和 npx 執行：
 
-```text
-npx skills@latest add samzhu/topplecat --skill topplecat-acceptance
+```bash
+npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agent codex -y
 ```
 
-在讓 agent 讀寫專案前，先讀
-[skill 原始碼](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-acceptance)。
-它不會替你補寫需求。它會協助 AI 問清楚規則，再把你選定的規則綁成 ToppleCat
-可以執行的 Java/JUnit 驗收內容。
+核對技能版本為 0.4.0，審查後將 `.agents/skills/topplecat-acceptance/` 和 `skills-lock.json` 一起納入版控。若找不到技能，請在同一專案開新對話。
+
+```text
+$topplecat-acceptance
+請先釐清再次登入時，外部服務能否覆蓋使用者已修改的信箱。
+區分已確認規則和觀察到的資料，列出待確認的問題，先不要改程式。
+```
+
+[複製完整提示詞，從安裝、撰寫驗收到檢查結果](https://github.com/samzhu/topplecat/blob/main/docs/guide/agent-prompts.zh-TW.md)。
 
 ## 和 AI 準備一次交付 {#prepare-with-an-ai}
 

@@ -10,24 +10,20 @@ and [Traditional Chinese documentation](https://topplecat.samzhu.dev/docs/zh-TW/
 ## Install ToppleCat
 
 Run the Gradle daemon on JDK 25 and target Java 25 in the adopting project.
-Before Maven Central publication, build ToppleCat 0.4.0 from this checkout
-with `./gradlew publishToMavenLocal`. See the [upgrade notes](../releases/0.4.0.md).
-
-In `settings.gradle.kts`, make the local plugin marker and libraries available
-to the consumer project:
+Use Maven Central for both the plugin marker and the libraries in
+`settings.gradle.kts`. See the [upgrade notes](../releases/0.4.0.md).
+For runnable Groovy and Kotlin setup files, multi-module Spring Boot upgrades,
+and separate contributor instructions, use the [consumer setup reference](../../.agents/skills/topplecat-acceptance/references/setup.md).
 
 ```kotlin
 pluginManagement {
     repositories {
-        mavenLocal()
-        gradlePluginPortal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
@@ -69,30 +65,28 @@ work planning, and delivery decision. ToppleCat turns the human-selected
 Acceptance Conditions into Java/JUnit checks, then independently verifies the
 implementation agent's done claim.
 
-This guide uses [Matt Pocock's skills](https://github.com/mattpocock/skills/tree/main/skills)
-as an example. For Codex and other agents, first install those skills in the
-consumer project:
+From the root of the project you are testing, review the [skill source](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-acceptance).
+Save any local customizations before installing or updating. For Codex with Node.js and npx, run:
 
-```text
-npx skills@latest add mattpocock/skills
+```bash
+npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agent codex -y
 ```
 
-Choose `setup-matt-pocock-skills`, `to-spec`, `to-tickets`, and `implement`.
-Run `$setup-matt-pocock-skills` once per repository to configure its issue
-tracker and domain-document locations. `implement` closes with `code-review`;
-it is not an extra ToppleCat gate.
-
-Then install the repository-local acceptance skill:
+Review and commit `.agents/skills/topplecat-acceptance/` and `skills-lock.json`
+together. Check that the skill targets ToppleCat 0.4.0. If needed, open a new
+Codex session in this project. Try this before asking for code:
 
 ```text
-npx skills@latest add samzhu/topplecat --skill topplecat-acceptance
+$topplecat-acceptance
+Review the repeat sign-in flow. Can the provider overwrite an email the user edited?
+Separate provider guarantees from observed data. List open questions and wait for
+my confirmation before writing Java tests or changing the implementation.
 ```
 
-The [skill source](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-acceptance)
-explains how it turns human-selected Acceptance Conditions (ACs) into Java/JUnit
-acceptance methods, public case rows, and separately prepared reviewer examples.
-It does not select a Spec, manage tickets, infer missing business rules, or
-accept a delivery.
+### Optional external workflow
+
+If you also use [Matt Pocock’s skills](https://github.com/mattpocock/skills/tree/main/skills),
+install them separately. ToppleCat does not require them.
 
 In one Codex conversation, use `$to-spec + $topplecat-acceptance` after the
 rules have been discussed. `$to-spec` records the agreed rules in a Spec;

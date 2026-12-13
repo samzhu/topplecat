@@ -84,24 +84,36 @@ Java 25 為編譯目標。詳見[升級說明](docs/releases/0.4.0.zh-TW.md)。
 
 ## 快速開始
 
-ToppleCat 0.4.0 尚未發布到 Maven Central。請在本專案執行
-`./gradlew publishToMavenLocal`，再於使用端的外掛和相依套件來源，
-將 `mavenLocal()` 放在 `mavenCentral()` 前面。
+請在要驗收的專案根目錄操作。先閱讀[技能來源](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-acceptance)，更新前保存團隊自訂內容。Codex 使用者可透過 Node.js 和 npx 執行：
+
+```bash
+npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agent codex -y
+```
+
+核對技能版本為 0.4.0，審查後將 `.agents/skills/topplecat-acceptance/` 和 `skills-lock.json` 一起納入版控。若找不到技能，請在同一專案開新對話。
+
+```text
+$topplecat-acceptance
+請先釐清再次登入時，外部服務能否覆蓋使用者已修改的信箱。
+區分已確認規則和觀察到的資料，列出待確認的問題，先不要改程式。
+```
+
+[複製完整提示詞，從安裝、撰寫驗收到檢查結果](docs/guide/agent-prompts.zh-TW.md)。
+
+Gradle 外掛與 JUnit 套件可從 Maven Central 取得。請合併以下設定。
+完整的 Groovy 與 Kotlin 範例、多模組升級步驟及貢獻者專用流程，請見[使用端設定參考](.agents/skills/topplecat-acceptance/references/setup.md)。
 
 `settings.gradle.kts`：
 
 ```kotlin
 pluginManagement {
     repositories {
-        mavenLocal()
-        gradlePluginPortal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }

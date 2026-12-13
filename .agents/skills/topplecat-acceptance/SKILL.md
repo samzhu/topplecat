@@ -26,8 +26,8 @@ and the assertion that compares the actual receipt.
   and [organize scenarios](references/authoring.md#scenario-reading-order)
   around the user's questions. Return the requested review or draft. Stop
   before changing the executable contract unless asked to bind confirmed rules.
-- **New project** — inspect the Gradle module, wrapper, daemon and existing
-  dependencies. Use the [JDK 25 setup](references/reports.md#project-setup).
+- **Install or upgrade** — inspect the module and wrapper, then follow the
+  [consumer setup reference](references/setup.md).
 - **Author or migrate a Spec** — follow sections 1–3. Replace hand-built HTML
   with `///` narrative and structured annotations. Keep executable values in
   the rows. Preserve existing checks, IDs and the language of approved prose.

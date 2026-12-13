@@ -18,8 +18,10 @@ copied_label: Copied
 # Add ToppleCat to a Java project
 
 ToppleCat 0.4.0 uses the Gradle daemon's JDK 25 compiler. Target Java 25 in
-the adopting project. The instructions below use a local build so you can
-start before Maven Central publication.
+the adopting project. Use the published 0.4.0 artifacts from Maven Central.
+Use the [consumer setup reference](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)
+for runnable Groovy and Kotlin files, targeted multi-module upgrades, and
+separate contributor instructions.
 
 By the end of this page, you will have installed ToppleCat, given your AI a
 clear way to turn approved rules into runnable checks, and know which command
@@ -55,27 +57,17 @@ To use ToppleCat with an implementation agent, install two things:
 - The `topplecat-acceptance` skill teaches an AI how to turn rules you have
   chosen into Java/JUnit acceptance code and case data.
 
-Build the local 0.4.0 artifact from this checkout:
-
-```bash
-./gradlew publishToMavenLocal
-```
-
-In the adopting project, put the local Maven repository first in
-`settings.gradle.kts`:
+Add Maven Central to both repository lists in `settings.gradle.kts`:
 
 ```kotlin
 pluginManagement {
     repositories {
-        mavenLocal()
-        gradlePluginPortal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
@@ -98,16 +90,23 @@ dependencies {
 tasks.test { useJUnitPlatform() }
 ```
 
-Then install the authoring skill in the project where the AI will work:
+From the root of the project you are testing, review the [skill source](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-acceptance).
+Save any local customizations before installing or updating. For Codex with Node.js and npx, run:
 
-```text
-npx skills@latest add samzhu/topplecat --skill topplecat-acceptance
+```bash
+npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agent codex -y
 ```
 
-Read the [skill source](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-acceptance)
-before granting an agent its normal project permissions. The skill does not
-invent a missing business rule. It helps the AI ask about unclear behaviour,
-then binds the rule you chose to Java/JUnit work that ToppleCat can run.
+Review and commit `.agents/skills/topplecat-acceptance/` and `skills-lock.json`
+together. Check that the skill targets ToppleCat 0.4.0. If needed, open a new
+Codex session in this project. Try this before asking for code:
+
+```text
+$topplecat-acceptance
+Review the repeat sign-in flow. Can the provider overwrite an email the user edited?
+Separate provider guarantees from observed data. List open questions and wait for
+my confirmation before writing Java tests or changing the implementation.
+```
 
 ## Prepare one delivery with an AI {#prepare-with-an-ai}
 
