@@ -42,6 +42,14 @@ conflict needs more detail:
 - **Authoritative inputs and their human or external owner**
 - **What ToppleCat owns**
 - **What remains outside ToppleCat**
+- **Project and infrastructure boundary:** For every proposal, apply the
+  [responsibility boundary](../../../docs/product.md#responsibility-boundary).
+  Identify its project tests, infrastructure, external workflow, and product
+  behavior. Ask what remains if a named dependency or service is replaced or
+  removed. For example, if a sign-in sample replaces PostgreSQL or Testcontainers
+  with another database, a readback API, or an in-memory store, classify its
+  setup, observations, and assertions by owner. Do not prescribe a technology
+  or add a compatibility claim.
 - **Affected safeguard, Gate, evidence, report, and audience**
 - **Existing implementation seam**
 - **Sources read**

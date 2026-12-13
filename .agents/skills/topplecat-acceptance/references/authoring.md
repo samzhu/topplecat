@@ -209,6 +209,11 @@ For a real contract use the project's agreed observation point.
 
 ## Structured model documentation
 
+For the released annotation signatures, required values, defaults, legal
+combinations, and report behavior, see the [0.4.0 Java API reference](java-api.md).
+Keep the reference as the canonical API definition; this section explains how
+to apply the declarations to an authored data model.
+
 For example, a confirmed sign-in model stores an account and its external
 identities. Put the following declarations above the acceptance class,
 after its `///` comment. Import `SpecTable`, `SpecColumn` and `SpecConstraint`

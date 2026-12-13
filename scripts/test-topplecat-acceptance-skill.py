@@ -71,6 +71,7 @@ def inspect_package():
         "SKILL.md",
         "agents/openai.yaml",
         "references/authoring.md",
+        "references/java-api.md",
         "references/reports.md",
         "references/safeguards.md",
         "references/setup.md",

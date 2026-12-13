@@ -1,0 +1,11 @@
+- caseId: identity-write-refused
+  acId: AC-IDENTITY-REFUSAL
+  inputs:
+    profile:
+      issuer: fictional-id
+      subject: subject-7
+      email: provider@example.invalid
+  expected:
+    response:
+      status: 409
+      code: IDENTITY_WRITE_REFUSED

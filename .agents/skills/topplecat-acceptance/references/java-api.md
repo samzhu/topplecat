@@ -1,0 +1,169 @@
+# Java API reference for 0.4.0
+
+This reference describes the released `topplecat-junit:0.4.0` authoring API.
+Acceptance source compiles with Java 25. The reference names each value that
+the Java compiler, ToppleCat compiler processor, JUnit runtime, or report uses.
+
+## Structured table declarations
+
+Place repeatable `@SpecTable` annotations on an acceptance class. Each table
+requires `name`, `title`, and at least one `columns` entry. `constraints` is
+optional and defaults to an empty array. These declarations describe the model
+in Spec Review. They do not connect to a database or prove that a write obeys
+the declaration.
+
+| Annotation | Placement | Required values | Defaults and limits | Report mapping |
+| --- | --- | --- | --- | --- |
+| `@SpecTable` | Type, repeatable | `name`, `title`, `columns` | `constraints = {}`. Table names must be nonblank and unique within the class. A table must declare at least one column. | Spec Review shows the table title, ordered columns, and ordered named constraints. |
+| `@SpecColumn` | Nested in `@SpecTable.columns` | `name`, `type`, `nullable`, `description` | `rule = ""`; `defaultValue = ""`. The Java `nullable` value is required. An empty default means unspecified. Use `"NULL"` only for an explicit SQL `DEFAULT NULL`. | Spec Review shows the declared type, nullability, description, rule, and default when supplied. |
+| `@SpecConstraint` | Nested in `@SpecTable.constraints` | `name`, `kind`, `columns` | `referencedTable = ""`; `referencedColumns = {}`. The constraint name must be nonblank and unique within its table. `columns` must name one or more distinct columns on that table. | Spec Review shows the constraint on the table where it is declared. |
+
+`SpecConstraint.Kind` has three values: `PRIMARY_KEY`, `UNIQUE`, and
+`FOREIGN_KEY`. Only a foreign key may set `referencedTable` or
+`referencedColumns`. A foreign key must name a referenced table and must pair
+each local column with one referenced column in the same order. If the target
+table is also declared on the class, the compiler processor checks that each
+referenced column exists. For an external table, it checks only that referenced
+names are nonblank. It does not connect to a database or enforce database
+behavior.
+
+Declare a key on the table that owns it. For example, the identity table owns
+the foreign key to the account table. This valid composite declaration pairs
+`tenant_id` with `tenant_id`, then `account_id` with `id`:
+
+```java
+@SpecConstraint(name = "fk_identity_account", kind = SpecConstraint.Kind.FOREIGN_KEY,
+    columns = {"tenant_id", "account_id"}, referencedTable = "user_account",
+    referencedColumns = {"tenant_id", "id"})
+```
+
+This declaration is invalid because it names one local column and two
+referenced columns:
+
+```java
+@SpecConstraint(name = "fk_identity_account", kind = SpecConstraint.Kind.FOREIGN_KEY,
+    columns = {"account_id"}, referencedTable = "user_account",
+    referencedColumns = {"tenant_id", "id"})
+```
+
+The 0.4.0 compiler reports:
+
+```text
+ToppleCat @SpecTable: foreign key 'fk_identity_account' must pair each local column with one referenced column
+```
+
+Put every local key column on the declaring table. A primary key or unique
+constraint cannot name a column from a different table.
+
+## Acceptance methods and steps
+
+Put `@ToppleAcceptanceTest` on one Acceptance Method. Its required
+`value` is a literal, approved AC ID. The annotation binds the method to each
+matching Typed Case Row. The method receives `ToppleCase`, one non-generic
+`ToppleScenario`, and one or more distinct concrete, non-private, non-final
+Stage types that extend `ToppleStage` and have accessible no-argument
+constructors. A nested Stage must be static. Each method statement must
+directly select one Step through `scenario.given(stage)`, `when(stage)`,
+`then(stage)`, or `and(stage)`.
+
+```java
+@ToppleAcceptanceTest("AC-IDENTITY-REFUSAL")
+@DisplayName("A refused identity write returns its expected response")
+public void refusesIdentityWrite(ToppleCase c, ToppleScenario scenario, SignInStage signIn) {
+    scenario.given(signIn).loads_profile(c.input("profile", Profile.class));
+    scenario.when(signIn).attempts_sign_in();
+    scenario.then(signIn).response_matches(c);
+}
+```
+
+Each selected Step is a method declared directly on its concrete Stage. It must
+be non-private, non-static, non-final, and return `void`. Put calls and
+assertions inside the Step method. Do not add control flow or helper calls
+between Scenario selections.
+
+`ToppleScenario` selects the phase for the next compiled Step and returns the
+supplied Stage proxy. A Scenario is one ordered sequence for one acceptance
+method and one Typed Case Row. ToppleCat's compiler processor records its Steps
+for Review; the JUnit runtime executes those Steps for each matching row.
+
+Place `@As` on each selected Stage method. Its required `value` is the
+Reviewer-facing Step sentence. A named placeholder such as `{profile.email}`
+may refer to a Step argument or its property. ToppleCat renders the sentence
+in Spec Review with values from the active row. Without `@As`, the processor
+derives a sentence from the Java method name. `@As` supplies display text; it
+does not add a rule or assertion.
+
+`@DisplayName` is a JUnit annotation, not a ToppleCat annotation. Put it on the
+acceptance class to title the Spec Review page and on each acceptance method
+to title its AC. Without a class display name, Review uses the simple class
+name. Without a method display name, ToppleCat derives a title from the method
+name. A Property method uses the same method-name fallback if it has no display
+name.
+
+## Typed case access
+
+ToppleCase represents one loaded Typed Case Row. Its methods do not create
+rows; Java and JSON or YAML remain the authoring inputs.
+
+| Method | Behavior |
+| --- | --- |
+| `caseId()` | Returns the current row's `caseId`. |
+| `acId()` | Returns the current row's `acId`. |
+| `input(key, Class<T>)` | Converts the named value in `inputs` to the requested Java class. The key must exist and the value must convert to the requested type. A `TypeReference<T>` overload supports generic types. |
+| `expected(key, Class<T>)` | Converts the named value in `expected`. The key must exist and the value must convert to the requested type. Reading it records `READ`, not an assertion. A `TypeReference<T>` overload supports generic types. |
+| `verify(key, actual)` | Deeply compares `actual` with `expected.<key>` and records the comparison. A missing key throws `ToppleCatException`; a mismatch throws `AssertionError`. This is the expected-value assertion used by acceptance Steps. |
+| `inputs()` and `expected()` | Return copies of the input and expected JSON values. Reading these trees does not assert expected values. |
+
+Use `c.verify("response", response)` for a response projection and a separate
+`c.verify("stored", readback)` for an independent database read. Verify
+evidence records whether each declared expected value was asserted. A Review
+page shows case inputs and expected values as prepared contract data; Review
+does not execute the method.
+
+The YAML row for the synthetic refusal example declares the agreed outcome:
+
+```yaml
+- caseId: identity-write-refused
+  acId: AC-IDENTITY-REFUSAL
+  inputs:
+    profile: {issuer: fictional-id, subject: subject-7, email: provider@example.invalid}
+  expected:
+    response: {status: 409, code: IDENTITY_WRITE_REFUSED}
+```
+
+The status and code are synthetic example values. The project Spec owner must
+confirm the rule before using them in an executable contract.
+
+## Properties
+
+Put `@ToppleProperty` on a JUnit method that returns `void` and accepts exactly
+one `PropertyTrials` parameter. Its required
+`value` is a literal AC ID already bound by an acceptance method. The method
+must call one `forAll(...).check(...)` chain. `@DisplayName` supplies its
+Reviewer-facing title.
+
+| Attribute | Type | Default | Valid range |
+| --- | --- | --- | --- |
+| `value` | `String` | Required | Literal existing AC ID. |
+| `tries` | `int` | `200` | 1 through 100,000. |
+| `maxDiscards` | `int` | `1,000` | Zero or greater. |
+| `maxShrinks` | `int` | `500` | Zero or greater. |
+
+For example, a title can state that a legal cart never has a negative payable
+total. The Java Property method contains the invariant. Review lists the
+Property declaration and its title. Review does not run generated trials.
+Verify runs the Property and records trial counts, failures, and discarded
+generated inputs as Property evidence. Generated trials do not become Typed
+Case Rows.
+
+## Output by phase
+
+| Authored item | Spec Review | JUnit runtime | Verify evidence |
+| --- | --- | --- | --- |
+| `@SpecTable`, `@SpecColumn`, and `@SpecConstraint` | Shows declared model and compiler-validated names and pairings. | No database access or constraint enforcement. | No independent database evidence. |
+| `@ToppleAcceptanceTest`, `ToppleScenario`, and `@As` | Shows the AC title, ordered Step sentences, and matching Typed Case Rows. | Executes the selected Java Steps once per matching row. | Records acceptance outcomes and expected-value consumption. |
+| `ToppleCase.input` and `ToppleCase.verify` | Shows authored inputs and expectations. | Converts inputs and compares actual values to expected values. | Records whether expected values were asserted and each acceptance result. |
+| `@ToppleProperty` | Shows the declared Property and title. | Runs generated trials through the JUnit extension. | Records Property trial outcomes and retained discard evidence. |
+
+Spec Review is a prepared view of the executable contract. Only Verify
+produces Current-run Evidence and an Aggregate Verdict.

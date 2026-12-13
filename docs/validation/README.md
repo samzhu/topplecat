@@ -19,7 +19,15 @@ repository-owned skill. It reads the `SKILL.md`, interface, reference
 files, and synthetic Spec draft and Java fixtures. The assertions check
 class-scoped and whole-contract commands, direct AC selection, and separate
 public and reviewer handoffs. This script validates the authored fixtures.
-See the Gradle TestKit suite for execution behavior.
+It does not access Maven repositories. See the Gradle TestKit suite for
+execution behavior.
+
+To check the acceptance skill against released artifacts, run
+`scripts/smoke-acceptance-skill-central.sh /path/to/evidence`. This separate,
+network-dependent smoke creates a temporary consumer with an isolated Gradle
+cache, resolves version `0.4.0` without `mavenLocal()`, captures the foreign
+key diagnostic, compiles the corrected Java and YAML example, and generates
+Spec Review. It does not run as part of `validate-skill.sh`.
 
 The consumer compatibility script runs the supported Java 25 source target
 on JDK 25 and completes ordinary acceptance and formal verification.
