@@ -26,14 +26,13 @@ checks the 400 receipt.
   around the user's questions. Return the requested review or draft. Stop
   before changing the executable contract unless asked to bind confirmed rules.
 - **Install or upgrade** — inspect the module and wrapper, then follow the
-  [consumer setup reference](references/setup.md). The [sign-in sample](https://github.com/samzhu/topplecat/tree/main/samples/spring-boot-signin)
-  shows HTTP and PostgreSQL checks. Its [downloadable artifact](https://github.com/samzhu/topplecat/actions/workflows/signin-example.yml)
-  contains the source and offline Review.
+  [consumer setup reference](references/setup.md).
 - **Author or migrate a Spec** — follow sections 1–3. Replace hand-built HTML
   with `///` narrative and structured annotations. Use the
   [0.4.0 Java API reference](references/java-api.md) for annotation signatures,
-  defaults and report behavior. Keep executable values in the rows. Preserve
-  existing checks, IDs and the language of approved prose.
+  defaults and report behavior. Use the [sign-in walkthrough](references/authoring.md#repeat-sign-in-example)
+  to read a Java and YAML contract. Keep executable values in the rows.
+  Preserve existing checks, IDs and the language of approved prose.
 - **Preview only** — prepare Check and Review for the Reviewer. Inspect the
   [offline bundle](references/reports.md#inspect-the-offline-spec-review)
   if supplied. Stop before Seal. A preview provides no execution verdict.
@@ -59,8 +58,7 @@ for state changes. Preserve Given/When/Then/And/But wording and order. Never rea
 For external data or a multi-step flow, follow the
 [authoring reference](references/authoring.md#document-external-data-and-flow).
 Label what each source supports and confirm the flow with the human before
-binding ACs. The adopting project owns storage and fixture management.
-ToppleCat does not manage them; the linked sample uses PostgreSQL.
+binding ACs.
 
 ## 2. Bind every AC
 
