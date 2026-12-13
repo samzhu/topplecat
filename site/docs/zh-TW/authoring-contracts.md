@@ -107,6 +107,8 @@ acceptance skill 可以把你提供的原始 Spec 草稿整理成 Java 驗收方
 敘述使用 Markdown Javadoc（`///`）。使用 `{@link #methodName}` 連結同一類別的方法。
 只有 compiler 能解析到已檢查 Acceptance Method 的引用才會成為連結。無法解析的引用保留原文。
 [合成離線登入範例](https://github.com/samzhu/topplecat/blob/main/docs/examples/spec-review-reading/README.md)展示兩張資料表與可執行案例列。
+[Spring Boot cart-orders 範例](https://github.com/samzhu/topplecat/tree/main/samples/spring-boot-cart-orders)
+則展示在 Spring 測試環境中使用相同的驗收契約。
 
 ## 確認預期結果真的有比較
 

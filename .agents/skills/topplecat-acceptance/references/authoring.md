@@ -205,9 +205,18 @@ Use separate Java Steps with `c.verify("response", response)` and
 `c.verify("stored", readback)`. Read state through an independent lookup.
 Reusing the response for both checks would miss a failed write. In a
 standalone teaching example a synthetic store can demonstrate the lookup.
-For a real contract use the project's agreed observation point.
+Adopting projects choose their storage technology and access style, or use no
+database. ToppleCat prescribes none; it runs Java/JUnit checks and compares
+values with the authored expectations. When a confirmed AC requires
+persistence, add a separate observation through the project's chosen access
+point.
 
 ## Structured model documentation
+
+For the released annotation signatures, required values, defaults, legal
+combinations, and report behavior, see the [0.4.0 Java API reference](java-api.md).
+Keep the reference as the canonical API definition; this section explains how
+to apply the declarations to an authored data model.
 
 For example, a confirmed sign-in model stores an account and its external
 identities. Put the following declarations above the acceptance class,
@@ -255,8 +264,31 @@ and defaults. Fix duplicate names and missing local columns in Java at the
 reported location. Never patch generated HTML. An annotation documents the
 model. To check a write, read it back in a Step and compare it to the row.
 
-In a ToppleCat checkout, `docs/examples/spec-review-reading/` contains the
-runnable sign-in example. For a standalone installation use the example below.
+## Repeat sign-in example
+
+The [Spring Boot cart-orders sample](https://github.com/samzhu/topplecat/tree/main/samples/spring-boot-cart-orders)
+shows acceptance tests in a Spring Boot project. The
+[synthetic sign-in walkthrough](https://github.com/samzhu/topplecat/tree/main/docs/examples/spec-review-reading)
+shows a Java contract and its rendered Review. Read its
+[Java Acceptance Methods](https://github.com/samzhu/topplecat/blob/main/docs/examples/spec-review-reading/src/test/java/example/signin/SignInAcceptanceTest.java)
+and [YAML Typed Case Rows](https://github.com/samzhu/topplecat/blob/main/docs/examples/spec-review-reading/src/test/resources/topplecat/cases/sign-in.yml).
+
+For the `repeat-synthetic-sign-in-keeps-edited-email` row, the response
+contains `new@example.invalid`. The separate stored-state expectation keeps
+that value on the account, leaves the identity email null, and expects one
+account and one identity row. The Java method checks the response, then reads
+the synthetic store independently. Its selected Steps and their `@As` labels
+project to the Scenario. Review projects the YAML row to Examples.
+
+From the repository root, generate the offline Review with:
+
+```bash
+./gradlew -p docs/examples/spec-review-reading toppleCatReview --language zh-TW
+```
+
+Open `docs/examples/spec-review-reading/build/topplecat/reports/review/index.html`.
+The full Review bundle works offline. For a standalone installation, use the
+example below.
 
 ## Annotations and Javadoc
 

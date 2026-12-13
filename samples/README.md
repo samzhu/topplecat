@@ -9,6 +9,9 @@ and Properties stay under `src/test`; reviewer-owned hidden rows stay under
 | [junit-cart-orders](junit-cart-orders) | You use plain JUnit and want to learn ToppleCat. | A standalone, bilingual five-safeguard learning project. |
 | [spring-boot-cart-orders](spring-boot-cart-orders) | You use Spring Boot tests. | The same acceptance contract with a Spring test context. |
 
+For a database-independent Java and YAML walkthrough, see the
+[synthetic sign-in example](../docs/examples/spec-review-reading/README.md).
+
 Run a demo from the repository root:
 
 ```bash

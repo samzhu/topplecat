@@ -124,6 +124,41 @@ for required in \
     || fail "authoring reference is missing current API: $required"
 done
 
+java_api_reference="$skill_root/references/java-api.md"
+[[ -s "$java_api_reference" ]] || fail "$java_api_reference was not found or is empty."
+grep -Fq '[0.4.0 Java API reference](references/java-api.md)' "$skill_root/SKILL.md" \
+  || fail "SKILL.md must route authors to the canonical Java API reference."
+grep -Fq '[0.4.0 Java API reference](java-api.md)' "$authoring_reference" \
+  || fail "authoring reference must link the canonical Java API reference."
+grep -Fq "topplecat-junit:$skill_version" "$java_api_reference" \
+  || fail "Java API reference version must match the installed skill version."
+for required in \
+  '@SpecTable' \
+  '@SpecColumn' \
+  '@SpecConstraint' \
+  '@ToppleAcceptanceTest' \
+  '@ToppleProperty' \
+  '@As' \
+  'ToppleCase' \
+  'ToppleScenario' \
+  'IDENTITY_WRITE_REFUSED' \
+  'Review does not run generated trials' \
+  'Only Verify' \
+  'produces Current-run Evidence'; do
+  grep -Fq -- "$required" "$java_api_reference" \
+    || fail "Java API reference is missing released API guidance: $required"
+done
+
+central_smoke="$root/scripts/smoke-acceptance-skill-central.sh"
+central_fixture="$root/scripts/fixtures/acceptance-skill-central"
+[[ -x "$central_smoke" ]] || fail "$central_smoke must be executable."
+[[ -s "$central_fixture/settings.gradle.kts" && -s "$central_fixture/build.gradle.kts" ]] \
+  || fail "Central smoke fixture is incomplete."
+! grep -R -Fq 'mavenLocal()' "$central_fixture" \
+  || fail "Central smoke fixture must not use Maven Local."
+grep -Fq '0.4.0' "$central_fixture/build.gradle.kts" \
+  || fail "Central smoke fixture must use published 0.4.0 artifacts."
+
 grep -Fq 'Step sentences' "$skill_root/references/reports.md" \
   || fail "reports reference must use the formal Step sentence term."
 ! grep -R -Fq 'Stage sentences' "$skill_root" \

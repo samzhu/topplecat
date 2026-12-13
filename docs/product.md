@@ -171,6 +171,15 @@ ToppleCat starts at the executable acceptance boundary. It is not an AI
 development platform, task or Spec manager, CI product, general test framework,
 approval system, or security boundary.
 
+The team decides which claims need proof and what evidence supports them. A
+project test owns its observation interface and assertions. For example, a
+sign-in test can check the HTTP response and read account and identity state
+through SQL or a readback API. The project or CI provides the service
+lifecycle, credentials, isolation, and cleanup. No database is required.
+ToppleCat runs the checked contract and evaluates its existing Gates and
+evidence. An HTTP response, mock, or schema annotation alone does not establish
+stored state. Missing readback does not create a new ToppleCat status.
+
 ## Independent evidence
 
 Hidden Tests, Property-Based Testing, and Mutation Testing answer different

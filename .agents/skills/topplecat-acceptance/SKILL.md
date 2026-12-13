@@ -18,9 +18,8 @@ Verify runs the sealed contract and produces evidence for the Reviewer.
 
 ## Choose the deliverable
 
-For example, if SAVE100 deducts 100, the Reviewer should be able to follow the
-rule from a Java method to a cart worth 500, the expected subtotal of 400,
-and the assertion that compares the actual receipt.
+For SAVE100, a Reviewer traces a cart worth 500 through the Java method and
+checks the 400 receipt.
 
 - **Discussion or draft** — [trace the feature flow](references/authoring.md#trace-the-feature-flow)
   and [organize scenarios](references/authoring.md#scenario-reading-order)
@@ -29,8 +28,11 @@ and the assertion that compares the actual receipt.
 - **Install or upgrade** — inspect the module and wrapper, then follow the
   [consumer setup reference](references/setup.md).
 - **Author or migrate a Spec** — follow sections 1–3. Replace hand-built HTML
-  with `///` narrative and structured annotations. Keep executable values in
-  the rows. Preserve existing checks, IDs and the language of approved prose.
+  with `///` narrative and structured annotations. Use the
+  [0.4.0 Java API reference](references/java-api.md) for annotation signatures,
+  defaults and report behavior. Use the [sign-in walkthrough](references/authoring.md#repeat-sign-in-example)
+  to read a Java and YAML contract. Keep executable values in the rows.
+  Preserve existing checks, IDs and the language of approved prose.
 - **Preview only** — prepare Check and Review for the Reviewer. Inspect the
   [offline bundle](references/reports.md#inspect-the-offline-spec-review)
   if supplied. Stop before Seal. A preview provides no execution verdict.
@@ -42,42 +44,35 @@ and the assertion that compares the actual receipt.
 
 ## 1. Ground the selected contract
 
-If the human provides a Spec draft, read the supplied document in full as
-authoring input. An ordinary `spec.md` is enough. Preserve approved meaning
-and existing AC IDs. Return unclear rules or proposed new AC IDs to their human
-owner for confirmation before binding them. Use existing production and test
-sources to locate integration points; the human confirms requirements.
+A supplied `spec.md` is enough. Read it in full as authoring input. Preserve
+confirmed meaning and existing AC IDs. Return unclear rules or proposed AC IDs
+to their owner.
+Use production and test sources to locate integration points, not to infer
+requirements.
 
-For Java-first work, use the confirmed rules and existing executable contract.
-For each AC, establish its stable identity, precondition, action, outcome,
-public examples and any independent reviewer rows. For state changes, use
-[readback checks](references/authoring.md#data-examples-and-readback-checks).
-Preserve authored Gherkin-style Given/When/Then/And/But narratives, including
-wording and group order. Never read or translate .feature files.
+For Java-first work, use confirmed rules and the existing contract. Give each
+AC a stable ID, precondition, action, outcome, public rows, and any independent
+reviewer rows. Use [readback checks](references/authoring.md#data-examples-and-readback-checks)
+for state changes. Preserve Given/When/Then/And/But wording and order. Never read or translate .feature files.
 
-When the contract depends on external data or a multi-step flow, follow
-[the authoring reference](references/authoring.md#document-external-data-and-flow).
-Gather source context, label what each source supports, and confirm the flow
-with the human before binding affected ACs.
+For external data or a multi-step flow, follow the
+[authoring reference](references/authoring.md#document-external-data-and-flow).
+Label what each source supports and confirm the flow with the human before
+binding ACs.
 
 ## 2. Bind every AC
 
 Read the [complete Java and YAML example](references/authoring.md#complete-checkout-example)
-before editing Java or case data. Bind each AC to one public `@ToppleAcceptanceTest` method and
-confirmed public rows. Use JDK 25 Markdown class Javadoc for feature context
-and method Javadoc for rationale. Consult the
-[table design checklist](references/authoring.md#table-design-checklist)
-and [structured model example](references/authoring.md#structured-model-documentation)
-for `@SpecTable`, `@SpecColumn` and `@SpecConstraint`. Use `@DisplayName` for
-titles, `@As` for Step sentences, and `c.verify(...)` for each expected
-result. The report derives Scenario and Examples from Java and case rows.
-Never maintain a second Examples table in Javadoc. In the reviewer workspace,
-prepare independent reviewer rows when Hidden Tests are enabled.
-Add `@ToppleProperty` for recorded invariants. Discarded generator inputs are Current-run Evidence.
-
-After authoring, the Java contract and JSON/YAML rows are what the team
-maintains and what ToppleCat checks. The human decides whether to retain the
-original draft.
+before editing Java or case data. Bind each AC to one public
+`@ToppleAcceptanceTest` method and confirmed rows. Use JDK 25 Markdown class Javadoc
+for context and method Javadoc for rationale. Follow the
+[table design checklist](references/authoring.md#table-design-checklist) and
+[structured model example](references/authoring.md#structured-model-documentation).
+Use `@DisplayName`, `@As`, and `c.verify(...)` for titles, Step sentences, and
+expected results. Review derives Scenarios and Examples from Java and case
+rows. Do not duplicate Examples in Javadoc. Prepare independent reviewer rows
+when Hidden Tests are enabled. Use `@ToppleProperty` for recorded invariants.
+Discarded generator inputs are Current-run Evidence.
 
 ## 3. Design the safeguards
 
