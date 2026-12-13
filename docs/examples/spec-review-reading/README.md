@@ -17,6 +17,13 @@ store. The YAML file contains multiple runnable rows. The two named ACs cover
 first sign-in and repeat sign-in. The write-failure branch remains pending and
 has no AC.
 
+To review repeat sign-in, follow the link from the business rule to its
+Scenario. Read the Steps once, then compare the Examples rows to see which
+email the account should retain. This follows the reading order of
+[Gherkin Scenario Outline and Examples](https://cucumber.io/docs/gherkin/reference/#scenario-outline).
+Edit the Java method and YAML rows to change the contract. The Markdown
+description links to the method and needs no separate AC marker.
+
 ## Generate the offline page
 
 From the repository root, run:

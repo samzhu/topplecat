@@ -80,6 +80,12 @@ The brand logo in the documentation header and mobile drawer returns to the
 project homepage at the artifact root; documentation navigation owns links to
 the English or Traditional Chinese documentation home.
 
+When sharing a checkout demonstration, link to the canonical HTML page and
+the runnable example so readers can reproduce the result. Check that both
+language versions are reachable through ordinary links. Treat the
+[llms.txt proposal](https://llmstxt.org/) as an optional discovery aid.
+Publishing a manifest gives no guarantee that a crawler will use it.
+
 ## Documentation content model
 
 Documentation Home owns first-time product understanding. Before it offers an

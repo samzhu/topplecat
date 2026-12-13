@@ -4,7 +4,7 @@
 
 這份說明讓讀者了解這個網站是如何設計出來的：五個本機設計 skill 各自
 負責哪一種判斷，以及最後落在網站哪些地方。Codex 實際讀取的是
-`/Users/samzhu/.codex/skills/` 下的安裝檔案；下方 GitHub 連結則是公開的
+`~/.codex/skills/` 下的安裝檔案；下方 GitHub 連結則是公開的
 上游檔案。
 
 簡單說，網站不是由一個 skill 自動套出來的模板：先由
@@ -157,12 +157,13 @@ site/package.json，再從整理過的清單推薦一個套件。
 
 | 需求 | ToppleCat Skill | 來源 |
 | --- | --- | --- |
+| Web 標準、瀏覽器相容性與無障礙 | [`modern-web-guidance`](../../.agents/skills/modern-web-guidance/SKILL.md) | [Google Chrome 上游版本與授權](../../.agents/skills/modern-web-guidance/SOURCE.md) |
+| 使用 Herdr 分工與驗收 | `herdr-lead` | [專案協作手冊](../../.agents/skills/herdr-lead/SKILL.md) |
 | 產品行為、範圍與 Product Frame | `topplecat-product-design` | [`samzhu/topplecat/.agents/skills/topplecat-product-design`](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-product-design) |
 | Java／JUnit 驗收契約與案例資料 | `topplecat-acceptance` | [`samzhu/topplecat/.agents/skills/topplecat-acceptance`](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-acceptance) |
 | Release 準備與驗證 | `topplecat-release` | [`samzhu/topplecat/.agents/skills/topplecat-release`](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-release) |
 
-網站視覺工作以本文件前五個設計 skill 為主；只有在需要改動產品行為、Java
-驗收或 Release 流程時，才另外使用這些專案 skill。它們彼此分工，不互相取代。
+使用 Herdr 時，整合前先核對每個工作目錄的差異與測試結果。確認變更已合併後，移除該次任務的工作目錄。
 
 ## 選擇原則
 
