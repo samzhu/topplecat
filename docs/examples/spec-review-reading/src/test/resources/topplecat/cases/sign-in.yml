@@ -61,3 +61,11 @@
         displayName: external-001
       accountRows: 1
       identityRows: 1
+- caseId: account-settings-shows-edited-email
+  acId: AC-LOGIN-003
+  inputs:
+    account:
+      userId: U001
+      email: new@example.invalid
+  expected:
+    email: new@example.invalid

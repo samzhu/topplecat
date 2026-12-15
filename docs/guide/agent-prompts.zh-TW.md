@@ -1,4 +1,4 @@
-# ToppleCat 0.4.0｜在自己的專案安裝技能、準備驗收
+# ToppleCat 0.5.0｜在自己的專案安裝技能、準備驗收
 
 把這份說明交給使用 Java、JUnit 和 Gradle 的團隊。以會員登入為例，先請 Agent 釐清「再次登入能否覆蓋使用者改過的信箱」，確認規則後才寫測試。審閱者能直接讀產生的 HTML，無須手寫網頁。
 
@@ -20,7 +20,7 @@ npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agen
 若有團隊自訂內容，先列出差異與保留方式，等我確認再覆蓋。
 若沒有自訂內容，請執行
 npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agent codex -y
-核對 .agents/skills/topplecat-acceptance/SKILL.md 的 topplecat-version 為 0.4.0，
+核對 .agents/skills/topplecat-acceptance/SKILL.md 的 topplecat-version 為 0.5.0，
 以及 references/ 和 skills-lock.json 的來源與版本。回報變更，先不改業務程式。
 ```
 
@@ -33,7 +33,7 @@ $topplecat-acceptance
 請先讀專案內的技能，檢查 ./gradlew --version、目標模組和現有 JUnit 設定。
 確認 Gradle daemon 使用完整 JDK 25，編譯目標為 Java 25。若不符，先列出需要調整的地方。
 從 Maven Central 解析 Gradle 外掛 io.github.samzhu.topplecat 和
-測試依賴 io.github.samzhu.topplecat:topplecat-junit，兩者皆用 0.4.0。
+測試依賴 io.github.samzhu.topplecat:topplecat-junit，兩者皆用 0.5.0。
 檢查外掛與相依套件兩處的倉庫設定。沿用團隊的鏡像與版本管理，直接使用已發布套件，略過舊版技能中的本機發布步驟。
 只補缺漏，保留既有測試。執行 ./gradlew tasks --all 確認目標模組提供 toppleCatCheck 和 toppleCatReview。
 ```

@@ -32,7 +32,7 @@ with a [Traditional Chinese home](https://topplecat.samzhu.dev/docs/zh-TW/).
 | Architecture | Current implemented module responsibilities, execution model, evidence flow, and product boundaries |
 | ToppleCat glossary | One canonical meaning for each ToppleCat domain term |
 | Design workspace | Accepted decisions awaiting implementation; completed designs do not remain here |
-| Release notes | What changed in one published version; they are historical and are not silently rewritten |
+| Release notes | Published changes or the explicitly labelled current development target; historical notes are not silently rewritten |
 | Development and validation docs | Contributor routing and repository verification commands |
 
 Current product behavior belongs in the Product definition, Architecture, and
@@ -44,8 +44,10 @@ conflict. Do not silently copy one version into more files.
 
 ## Releases and maintainers
 
+- 0.5.0 development notes: [English notes](releases/0.5.0.md) ·
+  [繁體中文開發說明](releases/0.5.0.zh-TW.md)
 - 0.4.0 release notes: [English notes](releases/0.4.0.md) ·
-  [繁體中文發行說明](releases/0.4.0.zh-TW.md)
+  [繁體中文](releases/0.4.0.zh-TW.md)
 - Earlier release notes: [0.3.0](releases/0.3.0.md) ·
   [繁體中文](releases/0.3.0.zh-TW.md) ·
   [0.2.0 history](releases/0.2.0.md) ·

@@ -54,7 +54,9 @@ final class CompilerReviewSourceWriter {
                 title,
                 javadoc(trees.getPath(owner)),
                 new ReviewDocument(
-                    isMarkdown(trees.getPath(owner)), links(trees.getPath(owner)), tables(owner))));
+                    isMarkdown(trees.getPath(owner)),
+                    links(trees.getPath(owner)),
+                    tables(binaryName, owner))));
   }
 
   void addMethod(String identity, ExecutableElement method) {
@@ -238,8 +240,29 @@ final class CompilerReviewSourceWriter {
     return tree.getReference().getSignature();
   }
 
-  private List<Table> tables(TypeElement owner) {
+  private List<Table> tables(String ownerName, TypeElement owner) {
     List<Table> tables = new ArrayList<>();
+    appendTables(tables, ownerName, owner);
+    var references = owner.getAnnotationMirrors().stream()
+        .filter(mirror -> mirror.getAnnotationType().toString().equals(SpecTables.class.getCanonicalName()))
+        .findFirst();
+    if (references.isPresent()) {
+      for (var entry : environment.getElementUtils()
+          .getElementValuesWithDefaults(references.get()).entrySet()) {
+        if (!entry.getKey().getSimpleName().contentEquals("value")) continue;
+        for (Object raw : (List<?>) entry.getValue().getValue()) {
+          Object literal = ((javax.lang.model.element.AnnotationValue) raw).getValue();
+          if (literal instanceof javax.lang.model.type.TypeMirror typeMirror
+              && environment.getTypeUtils().asElement(typeMirror) instanceof TypeElement tableType) {
+            appendTables(tables, environment.getElementUtils().getBinaryName(tableType).toString(), tableType);
+          }
+        }
+      }
+    }
+    return List.copyOf(tables);
+  }
+
+  private void appendTables(List<Table> tables, String sourceClass, TypeElement owner) {
     for (SpecTable table : owner.getAnnotationsByType(SpecTable.class)) {
       List<Column> columns = new ArrayList<>();
       for (SpecColumn column : table.columns()) {
@@ -250,7 +273,8 @@ final class CompilerReviewSourceWriter {
                 column.nullable(),
                 column.description(),
                 column.rule(),
-                column.defaultValue()));
+                column.defaultValue(),
+                column.generation()));
       }
       List<Constraint> constraints = new ArrayList<>();
       for (SpecConstraint constraint : table.constraints()) {
@@ -262,9 +286,9 @@ final class CompilerReviewSourceWriter {
                 constraint.referencedTable(),
                 List.of(constraint.referencedColumns())));
       }
-      tables.add(new Table(table.name(), table.title(), columns, constraints));
+      tables.add(
+          new Table(table.name(), table.title(), columns, constraints, sourceClass, "", List.of()));
     }
-    return List.copyOf(tables);
   }
 
   private static String javadocText(DocTree tree) {
@@ -322,6 +346,7 @@ final class CompilerReviewSourceWriter {
                           + ",\"document\":"
                           + jsonDocument(item.document())
                           + "}")
+              + ",\"sourceDigests\":{}"
               + "}\n");
     } catch (IOException exception) {
       environment
@@ -363,6 +388,11 @@ final class CompilerReviewSourceWriter {
         + jsonList(table.columns(), CompilerReviewSourceWriter::jsonColumn)
         + ",\"constraints\":"
         + jsonList(table.constraints(), CompilerReviewSourceWriter::jsonConstraint)
+        + ",\"sourceClass\":"
+        + quoted(table.sourceClass())
+        + ",\"anchor\":"
+        + quoted(table.anchor())
+        + ",\"referencingSpecs\":[]"
         + "}";
   }
 
@@ -379,6 +409,8 @@ final class CompilerReviewSourceWriter {
         + quoted(column.rule())
         + ",\"defaultValue\":"
         + quoted(column.defaultValue())
+        + ",\"generation\":"
+        + quoted(column.generation())
         + "}";
   }
 

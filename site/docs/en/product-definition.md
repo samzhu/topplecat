@@ -39,6 +39,15 @@ ToppleCat is most useful when:
 - people can state observable rules and examples before implementation; and
 - the team wants current evidence before accepting or merging the result.
 
+When several acceptance classes describe the same table, the team can
+reference one shared Java definition and review it from each offline Spec
+page. Running `toppleCatSchema` needs no schema block. With one main-resource
+Liquibase root and declared PostgreSQL driver evidence, the plugin applies
+migrations in its own disposable database, independent of tests and the
+project database. With no migrations or explicit snapshot, it succeeds as
+unmanaged. The team still chooses which definitions to commit and which
+business behavior to test.
+
 The person responsible for acceptance does not have to write Java. They may be
 a developer, product owner, tester, or another person who understands the
 expected business result and is accountable for the delivery. A developer or
@@ -77,6 +86,7 @@ whether the rules are complete and the evidence is enough.
 | Rerunning verification and keeping each check's result separate | Deciding whether it runs locally, in CI, or elsewhere |
 | Producing private reports and AI feedback that omits reviewer material | Managing tasks, delivery history, pull requests, and releases |
 | Running ToppleCat's fixed mutation checks | Ordinary unit/QA tests, performance, and security work |
+| Resolving shared table references and showing authorized Spec links | Choosing schema sources, granting access, and accepting generated table changes |
 
 ## What ToppleCat will not do {#what-topplecat-does-not-own}
 

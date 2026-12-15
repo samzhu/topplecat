@@ -1,0 +1,22 @@
+databaseChangeLog:
+  - changeSet:
+      id: first
+      author: synthetic
+      changes:
+        - sqlFile:
+            path: schema.sql
+            splitStatements: false
+  - changeSet:
+      id: second
+      author: synthetic
+      changes:
+        - sqlFile:
+            path: adjust.sql
+            splitStatements: false
+  - changeSet:
+      id: application-schema
+      author: synthetic
+      changes:
+        - sqlFile:
+            path: application-schema.sql
+            splitStatements: false

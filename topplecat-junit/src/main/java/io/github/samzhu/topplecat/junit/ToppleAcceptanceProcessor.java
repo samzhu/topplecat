@@ -67,7 +67,8 @@ import javax.tools.StandardLocation;
   "io.github.samzhu.topplecat.junit.ToppleAcceptanceTest",
   "io.github.samzhu.topplecat.junit.property.ToppleProperty",
   "io.github.samzhu.topplecat.junit.SpecTable",
-  "io.github.samzhu.topplecat.junit.SpecTable.List"
+  "io.github.samzhu.topplecat.junit.SpecTable.List",
+  "io.github.samzhu.topplecat.junit.SpecTables"
 })
 @SupportedOptions({"org.gradle.annotation.processing.isolating", CompilerReviewSources.OPTION})
 public final class ToppleAcceptanceProcessor extends AbstractProcessor {
@@ -88,6 +89,7 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
   private final Set<String> descriptorFiles = new LinkedHashSet<>();
   private final Set<String> propertyDescriptorFiles = new LinkedHashSet<>();
   private final Set<String> handledSpecTables = new LinkedHashSet<>();
+  private final Map<String, Set<String>> sharedTableReferences = new LinkedHashMap<>();
   private boolean wroteIndex;
 
   /** The processor accepts the JDK 25 source and documentation model. */
@@ -126,6 +128,9 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
           validateSpecTables(type);
         }
       }
+      for (Element element : round.getElementsAnnotatedWith(SpecTables.class)) {
+        if (element instanceof TypeElement type) validateSharedSpecTables(type);
+      }
       for (Element element : round.getElementsAnnotatedWith(ToppleAcceptanceTest.class)) {
         if (element.getKind() == ElementKind.METHOD
             && handledMethods.add("scenario:" + methodKey((ExecutableElement) element))) {
@@ -143,6 +148,7 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
       if (reviewSources != null) {
         reviewSources.write();
       }
+      writeSharedTableReferences();
     }
     return false;
   }
@@ -256,6 +262,81 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
     return name != null && !name.isBlank();
   }
 
+  private void validateSharedSpecTables(TypeElement owner) {
+    AnnotationMirror reference = owner.getAnnotationMirrors().stream()
+        .filter(mirror -> mirror.getAnnotationType().toString().equals(SpecTables.class.getCanonicalName()))
+        .findFirst().orElse(null);
+    if (reference == null) return;
+    List<? extends javax.lang.model.element.AnnotationValue> values =
+        elements.getElementValuesWithDefaults(reference).entrySet().stream()
+            .filter(entry -> entry.getKey().getSimpleName().contentEquals("value"))
+            .flatMap(entry -> ((List<?>) entry.getValue().getValue()).stream())
+            .map(value -> (javax.lang.model.element.AnnotationValue) value)
+            .toList();
+    if (values.isEmpty()) {
+      specTablesError(owner, "must reference at least one table class");
+      return;
+    }
+    Set<String> classNames = new LinkedHashSet<>();
+    Set<String> tableNames = new LinkedHashSet<>();
+    Map<String, SpecTable> definitionsByName = new LinkedHashMap<>();
+    for (SpecTable table : owner.getAnnotationsByType(SpecTable.class)) {
+      tableNames.add(table.name());
+      definitionsByName.putIfAbsent(table.name(), table);
+    }
+    for (var value : values) {
+      if (!(value.getValue() instanceof TypeMirror mirror)
+          || !(types.asElement(mirror) instanceof TypeElement tableType)) {
+        specTablesError(owner, "contains an unresolved table class");
+        continue;
+      }
+      String binaryName = elements.getBinaryName(tableType).toString();
+      if (!classNames.add(binaryName)) {
+        specTablesError(owner, "references table class more than once: " + binaryName);
+      }
+      if (trees.getPath(tableType) == null) {
+        specTablesError(owner, "table class must be a project test source: " + binaryName);
+      }
+      List<SpecTable> definitions = List.of(tableType.getAnnotationsByType(SpecTable.class));
+      if (definitions.isEmpty()) {
+        specTablesError(owner, "class has no @SpecTable definition: " + binaryName);
+      }
+      for (SpecTable table : definitions) {
+        if (!tableNames.add(table.name())) {
+          specTablesError(owner, "duplicate or ambiguous table definition '" + table.name() + "'");
+        }
+        definitionsByName.putIfAbsent(table.name(), table);
+      }
+    }
+    for (SpecTable table : definitionsByName.values()) {
+      for (SpecConstraint constraint : table.constraints()) {
+        SpecTable target = definitionsByName.get(constraint.referencedTable());
+        if (constraint.kind() != SpecConstraint.Kind.FOREIGN_KEY || target == null) continue;
+        Set<String> targetColumns = java.util.Arrays.stream(target.columns())
+            .map(SpecColumn::name)
+            .collect(java.util.stream.Collectors.toSet());
+        for (String column : constraint.referencedColumns()) {
+          if (!targetColumns.contains(column)) {
+            specTablesError(
+                owner,
+                "foreign key '"
+                    + constraint.name()
+                    + "' refers to unknown column '"
+                    + column
+                    + "' in table '"
+                    + target.name()
+                    + "'");
+          }
+        }
+      }
+    }
+  }
+
+  private void specTablesError(TypeElement owner, String message) {
+    processingEnv.getMessager().printMessage(
+        Diagnostic.Kind.ERROR, "ToppleCat @SpecTables: " + message, owner);
+  }
+
   private void specTableError(TypeElement owner, String message) {
     processingEnv
         .getMessager()
@@ -361,6 +442,7 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
     }
     TypeElement owner = (TypeElement) method.getEnclosingElement();
     String ownerBinary = elements.getBinaryName(owner).toString();
+    collectSharedTableReferences(ownerBinary, owner);
     String descriptor = methodDescriptor(method);
     String scenarioId = acId + "|" + ownerBinary + "#" + method.getSimpleName() + descriptor;
     CompilerScenarioDescriptor output =
@@ -386,6 +468,50 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
               ? owner.getSimpleName().toString()
               : classTitle);
       reviewSources.addMethod(ownerBinary + "#" + method.getSimpleName() + descriptor, method);
+    }
+  }
+
+  private void collectSharedTableReferences(String ownerBinary, TypeElement owner) {
+    for (AnnotationMirror mirror : owner.getAnnotationMirrors()) {
+      if (!mirror.getAnnotationType().toString().equals(SpecTables.class.getCanonicalName())) continue;
+      for (var entry : elements.getElementValuesWithDefaults(mirror).entrySet()) {
+        if (!entry.getKey().getSimpleName().contentEquals("value")) continue;
+        for (Object raw : (List<?>) entry.getValue().getValue()) {
+          if (raw instanceof javax.lang.model.element.AnnotationValue value
+              && value.getValue() instanceof TypeMirror type
+              && types.asElement(type) instanceof TypeElement table) {
+            sharedTableReferences.computeIfAbsent(ownerBinary, ignored -> new LinkedHashSet<>())
+                .add(elements.getBinaryName(table).toString());
+          }
+        }
+      }
+    }
+  }
+
+  private void writeSharedTableReferences() {
+    try (Writer writer =
+        processingEnv.getFiler()
+            .createResource(StandardLocation.CLASS_OUTPUT, "", CompilerSharedTableReferences.RESOURCE)
+            .openWriter()) {
+      writer.write("{\"references\":{");
+      boolean firstOwner = true;
+      for (var entry : new java.util.TreeMap<>(sharedTableReferences).entrySet()) {
+        if (!firstOwner) writer.write(",");
+        firstOwner = false;
+        writer.write("\"" + jsonEscape(entry.getKey()) + "\":[");
+        boolean firstTable = true;
+        for (String table : entry.getValue().stream().sorted().toList()) {
+          if (!firstTable) writer.write(",");
+          firstTable = false;
+          writer.write("\"" + jsonEscape(table) + "\"");
+        }
+        writer.write("]");
+      }
+      writer.write("}}\n");
+    } catch (IOException exception) {
+      processingEnv.getMessager().printMessage(
+          Diagnostic.Kind.ERROR,
+          "ToppleCat could not write shared table references: " + exception.getMessage());
     }
   }
 

@@ -17,7 +17,7 @@ copied_label: Copied
 
 # 把 ToppleCat 加進 Java 專案
 
-ToppleCat 0.4.0 的使用端必須以 Java 25 為編譯目標。請從 Maven Central 安裝。契約編譯器使用 Gradle daemon 的 JDK 25 system compiler。
+ToppleCat 0.5.0 仍在開發中，使用端必須以 Java 25 為編譯目標。Maven Central 目前提供 0.4.0。請執行 `./gradlew publishToMavenLocal` 建置候選版本，並在下方兩處 repository 加入 `mavenLocal()`。契約編譯器使用 Gradle daemon 的 JDK 25 system compiler。
 完整的 Groovy 與 Kotlin 設定檔、多模組升級步驟及貢獻者專用流程，請見[使用端設定參考](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)。
 
 這一頁會帶你完成三件事：安裝 ToppleCat、讓 AI 能把已確認的規則寫成可執行檢查，並知道
@@ -58,12 +58,14 @@ JSON 或 YAML 案例列提供一台具體購物車，以及預期收到的收據
 ```kotlin
 pluginManagement {
     repositories {
+        mavenLocal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
+        mavenLocal()
         mavenCentral()
     }
 }
@@ -74,11 +76,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.4.0"
+    id("io.github.samzhu.topplecat") version "0.5.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -92,7 +94,7 @@ tasks.test { useJUnitPlatform() }
 npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agent codex -y
 ```
 
-核對技能版本為 0.4.0，審查後將 `.agents/skills/topplecat-acceptance/` 和 `skills-lock.json` 一起納入版控。若找不到技能，請在同一專案開新對話。
+核對技能版本為 0.5.0，審查後將 `.agents/skills/topplecat-acceptance/` 和 `skills-lock.json` 一起納入版控。若找不到技能，請在同一專案開新對話。
 
 ```text
 $topplecat-acceptance

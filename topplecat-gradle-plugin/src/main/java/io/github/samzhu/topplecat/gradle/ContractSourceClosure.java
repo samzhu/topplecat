@@ -56,7 +56,8 @@ final class ContractSourceClosure {
       Path projectRoot,
       Collection<Path> sourceRoots,
       Collection<Path> compileClasspath,
-      ContractDefinition definition) {
+      ContractDefinition definition,
+      Set<String> sharedTableTypes) {
     Set<String> requiredMethods = requiredMethods(definition);
     Set<String> requiredTypes = requiredStageTypes(definition);
     if (requiredMethods.isEmpty() && requiredTypes.isEmpty()) {
@@ -97,6 +98,24 @@ final class ContractSourceClosure {
       if (source == null) {
         throw new ToppleCatException(
             "ToppleCat cannot seal a Scenario Stage whose javac symbol has no project test source: "
+                + binaryName
+                + ".");
+      }
+      add(source, selected, pending);
+    }
+    for (String binaryName : sharedTableTypes) {
+      TypeElement type = analysis.types().get(binaryName);
+      if (type == null) {
+        throw new ToppleCatException(
+            "ToppleCat cannot seal a shared table definition that is not a project test-side"
+                + " source: "
+                + binaryName
+                + ".");
+      }
+      Path source = sourceFor(type, analysis.trees(), analysis.sources());
+      if (source == null) {
+        throw new ToppleCatException(
+            "ToppleCat cannot seal a shared table definition without a project test source: "
                 + binaryName
                 + ".");
       }
@@ -411,7 +430,8 @@ final class ContractSourceClosure {
     @Override
     public Void scan(com.sun.source.tree.Tree tree, Void unused) {
       if (tree != null && getCurrentPath() != null) {
-        Path source = sourceFor(trees.getElement(getCurrentPath()), trees, sources);
+        Element element = trees.getElement(getCurrentPath());
+        Path source = sourceFor(element, trees, sources);
         if (source != null) {
           add(source, selected, pending);
         }

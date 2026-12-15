@@ -370,6 +370,15 @@ Both HTML bundles are offline and self-contained. Spec Review renders common
 Javadoc markup such as headings, paragraphs, lists, tables, code, and safe
 links. Unsupported markup has a visible fallback. Reports load bundled assets.
 
+An acceptance class may reference shared Java table definitions with
+`@SpecTables`. Each Spec Review page links to the tables it references. A table
+links back only to the Specs included in the selected bundle, so selecting one
+class does not reveal unrelated acceptance classes. Review reads referenced
+Java sources from the working tree, including uncommitted changes. A preview
+shows the prepared model and links; it does not approve the model or establish
+database behavior. The [authoring guide](authoring.md#share-table-definitions-and-refresh-them)
+describes how to generate and inspect those sources.
+
 Class Javadoc can explain an authored data model, evidence sources, and an
 ordered flow. The page keeps that explanation beside the compiler-described
 Scenario, Typed Case Rows, and assertion source. It does not turn prose into

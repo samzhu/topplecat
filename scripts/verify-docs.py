@@ -11,7 +11,7 @@ from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parent.parent
-CURRENT_RELEASE_VERSION = "0.4.0"
+CURRENT_RELEASE_VERSION = "0.5.0"
 MAVEN_CENTRAL_VERSION = "0.4.0"
 PRIVATE_SECTIONS = {"grimo", "history", "decisions", "deepwiki", "maintainers"}
 SECRET_TOKENS = ("coupon-hidden-800", "customer-2", "ReviewerBoundary")
@@ -107,6 +107,8 @@ EXPECTED_RELEASE_FILES = {
     "0.2.2.zh-TW.md",
     "0.3.0.md",
     "0.3.0.zh-TW.md",
+    "0.4.0.md",
+    "0.4.0.zh-TW.md",
     *CURRENT_RELEASE_FILES,
 }
 RELEASE_NOTE = re.compile(r"^(\d+\.\d+\.\d+)(\.zh-TW)?\.md$")
@@ -338,14 +340,16 @@ def main() -> int:
         "docs/guide/verification-and-evidence.md",
         "docs/guide/troubleshooting.md",
         "docs/validation/README.md",
-        "docs/releases/0.4.0.md",
-        "docs/releases/0.4.0.zh-TW.md",
+        "docs/releases/0.5.0.md",
+        "docs/releases/0.5.0.zh-TW.md",
         "site/docs/en/getting-started.md",
         "site/docs/zh-TW/getting-started.md",
         "site/docs/en/authoring-contracts.md",
         "site/docs/zh-TW/authoring-contracts.md",
         "site/docs/en/release-notes.md",
         "site/docs/zh-TW/release-notes.md",
+        "docs/guide/getting-started.md",
+        ".agents/skills/topplecat-acceptance/references/setup.md",
     )
     for relative in current_policy_documents:
         text = (ROOT / relative).read_text(encoding="utf-8")

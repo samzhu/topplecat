@@ -1,16 +1,18 @@
 package io.github.samzhu.topplecat.gradle;
 
+import com.fasterxml.jackson.annotation.JsonSerializeAs;
 import io.github.samzhu.topplecat.core.ContractDefinition;
 import io.github.samzhu.topplecat.core.ContractDefinitionJson;
 import io.github.samzhu.topplecat.core.Hashing;
 import io.github.samzhu.topplecat.junit.ToppleJunit;
 import io.github.samzhu.topplecat.pitest.ToppleCatManagedMutationProfile;
 import io.github.samzhu.topplecat.report.ReportLanguage;
+import io.github.samzhu.topplecat.gradle.schema.SchemaRebuildRuntime;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -28,6 +30,8 @@ import org.gradle.api.tasks.testing.Test;
 import org.gradle.api.tasks.testing.TestDescriptor;
 import org.gradle.api.tasks.testing.TestListener;
 import org.gradle.api.tasks.testing.TestResult;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Gradle entry point for the rebuilt ToppleCat verification workflow. */
 public final class ToppleCatPlugin implements Plugin<Project> {
@@ -49,6 +53,10 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     extension.getMutationTesting().getEnabled().convention(true);
     extension.getExpectedConsumption().getEnabled().convention(true);
     extension.getPropertyBasedTesting().getEnabled().convention(true);
+    extension.getSchema().getNamespaces().convention(List.of());
+    extension.getSchema().getShareableTables().convention(List.of());
+    extension.getSchema().getPackageName().convention("");
+    extension.getSchema().getRebuildSettings().convention(java.util.Map.of());
     extension.getCommandLineVerifyClasses().convention(List.of());
     extension.getCommandLineAcceptanceConditionIds().convention(List.of());
     extension.getCommandLineAcceptanceConditionsProvided().convention(false);
@@ -77,6 +85,14 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     }
   }
 
+  private static Path codeLocation(Class<?> type) {
+    try {
+      return Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI());
+    } catch (Exception exception) {
+      throw new GradleException("Cannot locate isolated ToppleCat schema runtime classes", exception);
+    }
+  }
+
   private static void configureJavaProject(Project project, ToppleCatExtension extension) {
     Directory runDirectory =
         project.getLayout().getBuildDirectory().dir("topplecat/runs/current").get();
@@ -86,6 +102,27 @@ public final class ToppleCatPlugin implements Plugin<Project> {
         project.getExtensions().getByType(JavaPluginExtension.class).getSourceSets();
     SourceSet main = sourceSets.getByName(SourceSet.MAIN_SOURCE_SET_NAME);
     SourceSet test = sourceSets.getByName(SourceSet.TEST_SOURCE_SET_NAME);
+    project
+        .getTasks()
+        .register(
+            "toppleCatSchema",
+            ToppleCatSchemaTask.class,
+            task -> {
+              task.setGroup("topplecat");
+              task.setDescription("Rebuilds shared table definitions from Liquibase migrations or an explicit snapshot.");
+              task.getModuleDirectory().set(project.getLayout().getProjectDirectory());
+              task.getNamespaces().set(extension.getSchema().getNamespaces());
+              task.getShareableTables().set(extension.getSchema().getShareableTables());
+              task.getPackageName().set(extension.getSchema().getPackageName());
+              task.getSnapshotFile().set(extension.getSchema().getSnapshotFile());
+              task.getRebuildSettings().set(extension.getSchema().getRebuildSettings());
+              task.getMainResourceRoots().from(main.getResources().getSourceDirectories());
+              task.getDeclaredDatabaseDrivers().set(project.provider(() -> declaredDatabaseDrivers(project, main.getRuntimeClasspathConfigurationName())));
+              task.getRuntimeClasspath().from(schemaWorkerRuntimeClasspath());
+              task.getRebuildRuntimeClasspath().from(
+                  SchemaRebuildRuntime.classpath(project, java.util.Map.of()));
+              task.getSchemaOutputDirectory().set(project.getLayout().getBuildDirectory().dir("topplecat/schema"));
+            });
     SourceSet hidden = sourceSets.maybeCreate("hiddenTest");
     hidden.setCompileClasspath(
         hidden
@@ -665,6 +702,30 @@ public final class ToppleCatPlugin implements Plugin<Project> {
             contractIntegrity,
             contractIntegrityResult,
             compileContracts));
+  }
+
+  private static List<Path> schemaWorkerRuntimeClasspath() {
+    LinkedHashSet<Path> files = new LinkedHashSet<>();
+    files.add(codeLocation(ToppleCatSchemaWorker.class));
+    files.add(codeLocation(JsonMapper.class));
+    files.add(codeLocation(JsonParser.class));
+    files.add(codeLocation(JsonSerializeAs.class));
+    return List.copyOf(files);
+  }
+
+  private static List<String> declaredDatabaseDrivers(Project project, String runtimeConfiguration) {
+    List<String> declarations = new java.util.ArrayList<>();
+    project.getConfigurations().getByName(runtimeConfiguration).getAllDependencies().forEach(dependency -> {
+      boolean databaseDriver =
+          ("org.postgresql".equals(dependency.getGroup()) && "postgresql".equals(dependency.getName()))
+              || ("com.h2database".equals(dependency.getGroup()) && "h2".equals(dependency.getName()))
+              || ("com.mysql".equals(dependency.getGroup()) && "mysql-connector-j".equals(dependency.getName()))
+              || ("org.mariadb.jdbc".equals(dependency.getGroup()) && "mariadb-java-client".equals(dependency.getName()))
+              || ("com.oracle.database.jdbc".equals(dependency.getGroup()) && dependency.getName().startsWith("ojdbc"));
+      if (databaseDriver) declarations.add(dependency.getGroup() + ":" + dependency.getName()
+          + (dependency.getVersion() == null || dependency.getVersion().isBlank() ? "" : ":" + dependency.getVersion()));
+    });
+    return declarations.stream().distinct().sorted().toList();
   }
 
   private static void configureCaseProperties(

@@ -205,9 +205,10 @@ class ReportBundleDomTest {
                     "workspace",
                     "工作區",
                     List.of(
-                        new ReviewDocument.Column("id", "VARCHAR(64)", false, "識別碼", "", ""),
                         new ReviewDocument.Column(
-                            "role", "VARCHAR(32)", true, "角色", "建立時指定", "MEMBER")),
+                            "id", "BIGINT", false, "識別碼", "", "", "GENERATED ALWAYS AS IDENTITY"),
+                        new ReviewDocument.Column(
+                            "role", "VARCHAR(32)", true, "角色 <img src=x>", "建立時指定", "MEMBER")),
                     List.of(
                         new ReviewDocument.Constraint(
                             "pk_workspace", "PRIMARY_KEY", List.of("id", "role"), "", List.of()),
@@ -216,7 +217,13 @@ class ReportBundleDomTest {
                             "FOREIGN_KEY",
                             List.of("id"),
                             "account",
-                            List.of("id"))))));
+                            List.of("id")))),
+                new ReviewDocument.Table(
+                    "audit_log",
+                    "稽核記錄",
+                    List.of(new ReviewDocument.Column(
+                        "event", "VARCHAR(80)", false, "事件", "", "")),
+                    List.of())));
     var cases =
         List.of(
             new ReviewCase(
@@ -305,6 +312,9 @@ class ReportBundleDomTest {
       var bundledColumns = bundledJson.get("document").get("tables").get(0).get("columns");
       assertTrue(bundledColumns.get(0).get("nullable").isBoolean());
       assertFalse(bundledColumns.get(0).get("nullable").booleanValue());
+      assertEquals(
+          "GENERATED ALWAYS AS IDENTITY",
+          bundledColumns.get(0).get("generation").stringValue());
       assertTrue(bundledColumns.get(1).get("nullable").booleanValue());
       try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
         client.getOptions().setThrowExceptionOnScriptError(true);
@@ -334,7 +344,7 @@ class ReportBundleDomTest {
         assertEquals(
             "workspace · 工作區",
             page.querySelector(".review-document-table caption").getTextContent());
-        assertEquals(2, page.querySelectorAll(".review-document-table table").size());
+        assertEquals(3, page.querySelectorAll(".review-document-table table").size());
         String no = language == ReportLanguage.EN ? "No" : "否";
         String yes = language == ReportLanguage.EN ? "Yes" : "是";
         String unspecified = language == ReportLanguage.EN ? "Not specified" : "未指定";
@@ -347,9 +357,21 @@ class ReportBundleDomTest {
         assertEquals(no, idRow.querySelectorAll("td").get(1).getTextContent());
         assertEquals(unspecified, idRow.querySelectorAll("td").get(3).getTextContent());
         assertEquals(unspecified, idRow.querySelectorAll("td").get(4).getTextContent());
+        String generationHeading = language == ReportLanguage.EN ? "Generation" : "產生方式";
+        assertEquals(generationHeading,
+            page.querySelectorAll(".review-document-table table").get(0)
+                .querySelectorAll("thead th").get(6).getTextContent());
+        assertEquals("GENERATED ALWAYS AS IDENTITY", idRow.querySelectorAll("td").get(5).getTextContent());
+        var ordinaryHeaders = page.querySelectorAll(".review-document-table table").get(2)
+            .querySelectorAll("thead th");
+        assertEquals(6, ordinaryHeaders.size());
+        assertFalse(ordinaryHeaders.stream().anyMatch(header -> header.getTextContent().equals(generationHeading)));
         HtmlElement roleRow = (HtmlElement) dictionaryRows.get(1);
         assertEquals("role", roleRow.querySelector("th[scope='row']").getTextContent());
         assertEquals(yes, roleRow.querySelectorAll("td").get(1).getTextContent());
+        assertEquals("角色 <img src=x>", roleRow.querySelectorAll("td").get(2).getTextContent());
+        assertEquals(0, roleRow.querySelectorAll("img").size());
+        assertEquals(unspecified, roleRow.querySelectorAll("td").get(5).getTextContent());
         HtmlElement primaryKeyRow =
             (HtmlElement)
                 page.querySelectorAll(".review-document-table table")

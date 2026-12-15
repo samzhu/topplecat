@@ -5,7 +5,7 @@ and [Traditional Chinese documentation](https://topplecat.samzhu.dev/docs/zh-TW/
 
 ## Use a JDK 25 runtime and Java 25 source
 
-ToppleCat 0.4.0 uses JDK 25 for the Gradle daemon and contract
+ToppleCat 0.5.0 uses JDK 25 for the Gradle daemon and contract
 compiler. Configure the adopting project to compile acceptance source with
 `--release 25` as well.
 
@@ -13,6 +13,30 @@ Before using the current build in an existing project, manually remove stale
 generated Spec Review HTML and `evidence.json` under `build/topplecat/`. Keep
 reviewer custody in `.topplecat/` and authored Java sources and case data in
 `src/test/` and `src/hiddenTest/`.
+
+## Schema refresh cannot start PostgreSQL
+
+`toppleCatSchema` needs a working Docker-compatible runtime when it rebuilds a
+database from Liquibase migrations. Start Docker Desktop or the compatible
+daemon. If the task cannot start PostgreSQL, run `docker info` to check CLI
+connectivity. Fix connection or permission errors before retrying. The runtime
+must be able to access the pinned PostgreSQL image.
+
+The plugin resolves its separate, pinned Testcontainers, PostgreSQL JDBC, and
+Liquibase dependencies through the project's configured repositories. It does
+not resolve the project's test runtime. If Gradle cannot resolve those plugin
+dependencies, check the repositories and network access used by this build.
+
+If the task reports multiple Liquibase entry points, set
+`toppleCat.schema.rebuildSettings["changelog"]` to the intended module-relative
+file. The file must exist, and the path cannot contain unresolved placeholders.
+The project must declare a PostgreSQL JDBC driver outside its test-only
+dependencies. For a container startup error, check Docker availability,
+permissions, and access to the pinned image. For a Liquibase worker error, check
+the changelog path, syntax, and migration prerequisites. These early failures
+appear in Gradle output and do not guarantee a `report.md`; the task writes that
+report after unmanaged discovery, an inventory with reported gaps, or a
+completed refresh.
 
 ## The acceptance method breaks Scenario authoring
 

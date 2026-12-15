@@ -97,7 +97,8 @@ public abstract class ToppleCatCompileContractsTask extends DefaultTask {
                 "-d",
                 output.toString()));
     boolean review = getReviewSources().get();
-    List<String> sourceDigests = review ? sourceDigests(sources) : List.of();
+    java.util.Map<String, String> sourceDigests =
+        review ? sourceDigests(sources) : java.util.Map.of();
     if (review) {
       options.add("-A" + CompilerReviewSources.OPTION + "=true");
     }
@@ -121,18 +122,27 @@ public abstract class ToppleCatCompileContractsTask extends DefaultTask {
       throw new GradleException(
           "Java test sources changed during Spec Review compilation. Retry Review.");
     }
+    if (review) {
+      try {
+        CompilerReviewSources.bindSourceDigests(output, sourceDigests);
+      } catch (IOException exception) {
+        clean(output);
+        throw new GradleException(
+            "Cannot bind Java test sources to the checked Spec Review.", exception);
+      }
+    }
   }
 
-  private static List<String> sourceDigests(List<Path> sources) {
-    List<String> digests = new ArrayList<>();
+  private static java.util.Map<String, String> sourceDigests(List<Path> sources) {
+    java.util.Map<String, String> digests = new java.util.TreeMap<>();
     for (Path source : sources) {
       try {
-        digests.add(Hashing.sha256(Files.readAllBytes(source)));
+        digests.put(source.toAbsolutePath().normalize().toString(), Hashing.sha256(Files.readAllBytes(source)));
       } catch (IOException exception) {
         throw new GradleException("Cannot read Java test source " + source, exception);
       }
     }
-    return digests;
+    return java.util.Map.copyOf(digests);
   }
 
   private static String classpath(List<Path> files) {

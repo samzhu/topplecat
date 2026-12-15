@@ -42,14 +42,14 @@ const superpowersUrl = "https://github.com/obra/superpowers";
 const engineeringSkillsUrl = "https://github.com/mattpocock/skills/tree/main";
 const gettingStartedUrl =
   `${import.meta.env.BASE_URL}docs/getting-started/`;
-const pluginLine = 'id("io.github.samzhu.topplecat") version "0.4.0"';
+const pluginLine = 'id("io.github.samzhu.topplecat") version "0.5.0"';
 const gradleSetup = `plugins {
     java
     ${pluginLine}
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -338,7 +338,7 @@ const copyByLocale = {
         "ToppleCat works alongside any SDD workflow: keep using Spec Kit, Superpowers, Matt Pocock skills, or your own project skills. Your workflow owns the Spec and delivery decision; the ToppleCat acceptance skill turns chosen conditions into Java/JUnit checks that can run.",
       workflowLinksLabel: "Workflow and skill references",
       setupKicker: "1. Install ToppleCat and the acceptance skill",
-      setupBody: "Run Gradle on JDK 25. Add mavenCentral() to both plugin and dependency repositories in settings.gradle.kts, then use ToppleCat 0.4.0 in build.gradle.kts.",
+      setupBody: "ToppleCat 0.5.0 is in development. Build it locally with ./gradlew publishToMavenLocal, add mavenLocal() to both repositories, and use 0.5.0 in build.gradle.kts.",
       setupReference: "Groovy, Kotlin, and multi-module setup",
       copy: "Copy build.gradle.kts",
       copied: "Copied",
@@ -611,7 +611,7 @@ const copyByLocale = {
         "ToppleCat 可以和任何 SDD 工作流一起用。Spec Kit、Superpowers、Matt Pocock skills，或你自己專案裡的 skills 都照常用；工作流負責 Spec 和交付決定，ToppleCat acceptance skill 則把選定的條件寫成可執行的 Java/JUnit 檢查。",
       workflowLinksLabel: "工作流與 skill 參考",
       setupKicker: "1. 安裝 ToppleCat 與 acceptance skill",
-      setupBody: "請使用 JDK 25 執行 Gradle。在 settings.gradle.kts 的外掛與相依套件來源加入 mavenCentral()，再於 build.gradle.kts 設定 ToppleCat 0.4.0。",
+      setupBody: "ToppleCat 0.5.0 仍在開發中。請執行 ./gradlew publishToMavenLocal 本機建置，在兩處 repository 加入 mavenLocal()，並於 build.gradle.kts 設定 0.5.0。",
       setupReference: "Groovy、Kotlin 與多模組設定",
       copy: "複製 build.gradle.kts",
       copied: "已複製",

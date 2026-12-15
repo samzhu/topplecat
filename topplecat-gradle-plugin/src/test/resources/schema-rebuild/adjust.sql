@@ -1,0 +1,11 @@
+DO $$ BEGIN ALTER TABLE account ALTER COLUMN email TYPE varchar(254); END $$;
+COMMENT ON COLUMN account.email IS '聯絡信箱';
+CREATE SEQUENCE external_sequence START WITH 7 INCREMENT BY 3;
+CREATE DOMAIN positive_amount AS numeric(12,4) CHECK (VALUE >= 0);
+CREATE TYPE account_state AS ENUM ('active', 'locked');
+CREATE TYPE account_contact AS (email text, phone varchar(32));
+CREATE VIEW account_email AS SELECT id, email FROM account;
+CREATE FUNCTION normalize_key(value text) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT lower(value) $$;
+CREATE FUNCTION normalize_key(value integer) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT value::text $$;
+CREATE FUNCTION account_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.email := NEW.email; RETURN NEW; END $$;
+CREATE TRIGGER account_audit_update BEFORE UPDATE ON account FOR EACH ROW EXECUTE FUNCTION account_audit();

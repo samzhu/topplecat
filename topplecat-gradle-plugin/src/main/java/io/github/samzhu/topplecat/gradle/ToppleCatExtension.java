@@ -41,6 +41,9 @@ public abstract class ToppleCatExtension {
   @Nested
   public abstract ToppleCatExpectedConsumptionExtension getExpectedConsumption();
 
+  @Nested
+  public abstract ToppleCatSchemaExtension getSchema();
+
   public void hiddenTests(Action<? super ToppleCatHiddenTestsExtension> action) {
     action.execute(getHiddenTests());
   }
@@ -55,5 +58,9 @@ public abstract class ToppleCatExtension {
 
   public void expectedConsumption(Action<? super ToppleCatExpectedConsumptionExtension> action) {
     action.execute(getExpectedConsumption());
+  }
+
+  public void schema(Action<? super ToppleCatSchemaExtension> action) {
+    action.execute(getSchema());
   }
 }

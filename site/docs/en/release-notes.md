@@ -1,6 +1,6 @@
 ---
-title: ToppleCat 0.4.0 release notes
-description: Upgrade to JDK 25 and write structured Java Spec Reviews.
+title: ToppleCat 0.5.0 development notes
+description: Share reviewed Java table definitions and refresh them with an explicit schema task.
 page_id: release-notes
 language_code: en
 language_name: English
@@ -15,57 +15,83 @@ copy_label: Copy Markdown
 copied_label: Copied
 ---
 
-# ToppleCat 0.4.0 release notes {#current-release}
+# ToppleCat 0.5.0 development notes {#current-release}
 
-Write a readable Spec Review in Java without hand-coding HTML or maintaining a second copy of the test cases.
+ToppleCat 0.5.0 is in development and has not been published. Maven Central's
+latest release remains 0.4.0. Build the candidate locally with
+`./gradlew publishToMavenLocal` before using these examples.
 
-## Upgrade to JDK 25 {#jdk-25}
+Share one Java table definition across acceptance classes. Refresh generated
+table classes with an explicit Gradle task, then review the source changes
+before you commit them.
 
-**Breaking change.** Run Gradle and the contract compiler on a full JDK 25.
-Set the consuming project's Java toolchain and compilation target to 25.
-The four modules ship Java 25 bytecode. Changing only the test toolchain
-leaves the Gradle daemon on its previous JVM.
+## Java compatibility and installation {#jdk-25}
 
-Install the Gradle plugin and `topplecat-junit` from Maven Central. Both use
-version `0.4.0`. Add Maven Central to `pluginManagement.repositories` and
-`dependencyResolutionManagement.repositories` in the consumer's settings.
-See the [consumer setup reference](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)
-for Groovy, Kotlin, and multi-module examples.
+Run Gradle and the contract compiler on a full JDK 25. Compile the adopting
+project's acceptance source for Java 25. After release, install `0.5.0` from
+Maven Central. Before release, use the repository's
+`publishToMavenLocal` workflow and `mavenLocal()` as described in the
+[consumer setup reference](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md).
 
-## Write the explanation once
+## Share table definitions
 
-Describe the flow in `///` Markdown Javadoc. Link a branch to its Acceptance
-Method with `{@link #methodName}`. Declare each table with `@SpecTable`,
-its fields with `@SpecColumn`, and its named keys with `@SpecConstraint`.
-Check reports invalid declarations at their Java source. Existing traditional
-Javadoc remains readable.
+Put a `@SpecTable` on a class under `src/test/java`. Reference it from each
+acceptance class with `@SpecTables`. Spec Review links each Spec to its tables
+and each table back only to Specs in the selected bundle. Inline
+`@SpecTable` declarations remain supported.
 
-In the [sign-in example](https://github.com/samzhu/topplecat/tree/main/docs/examples/spec-review-reading), a reviewer
-can follow repeat sign-in to the rule that preserves an edited email, then
-compare the response with the stored account. The updated `topplecat-acceptance`
-skill guides agents through that distinction. Java Steps and typed JSON or
-YAML rows remain the executable contract.
+Referenced Java sources enter the complete Mechanical Seal, even when Review
+selects one acceptance class. A changed sealed input requires the existing
+Review and Reseal process. A table definition describes structure. It does not
+create an assertion or prove application behavior.
 
-## Read the offline report
+## Refresh a schema
 
-The navigation pairs AC IDs with scenario titles. Examples show the inputs
-and expected values of each row alongside the compiled Scenario. Tables
-scroll within their sections on narrow screens. Valid JSON objects and arrays
-get indentation and syntax highlighting without changing number precision or
-key order. Other snippets retain their text. Keep the complete report folder
-together when opening `build/topplecat/reports/review/index.html`.
+Run `./gradlew toppleCatSchema`, qualifying the task for a subproject. No
+schema block is needed. The task checks main-resource files and declared
+dependencies without resolving them, starting Spring, or running project tests.
+The default Spring Boot Liquibase root is
+`src/main/resources/db/changelog/db.changelog-master.yaml`. With one unambiguous
+root and declared evidence of a supported PostgreSQL driver, the plugin applies
+migrations in its own disposable PostgreSQL instance. It never uses the project
+`DataSource`, URL, credentials, test runtime, or development database.
 
-## Select the right scope
+An empty `namespaces` list discovers application namespaces after migrations.
+The task excludes internal, extension-owned, and Liquibase tables. It generates
+all returned tables unless `shareableTables` narrows the output. With no
+changelog and no explicit snapshot, it succeeds as unmanaged. Manual Liquibase
+JSON import uses `snapshotFile`, `namespaces`, and `shareableTables`. Check,
+test, Review, and Verify do not initiate capture. The private inventory and
+report stay under `build/topplecat/schema/`. The task preserves handwritten and
+out-of-scope files and keeps its previous managed set on failure.
 
-The retired `--spec` selector is unnecessary. Check and `toppleCatSeal` cover
-the complete contract. Review and Verify both accept `--test-class`. Only
-Verify accepts repeated `--ac` selections. Choose one selection mode per run.
-A Spec Review shows what will be checked. Use current Verify evidence for results.
+A schema difference is a review item. It does not change a Gate verdict.
+Keep business rules in the Acceptance Methods and prove them with assertions
+and readback checks.
 
-## Clean up previous output manually {#manual-output-cleanup}
+## Remove previous reports manually {#manual-output-cleanup}
 
 Before upgrading, remove stale Spec Review HTML and `evidence.json` under
-`build/topplecat/`. Keep the reviewer’s custody state, Java sources and case data intact.
-Regenerate the review and verification evidence for the new run.
+`build/topplecat/`. Keep Reviewer Custody and project source files intact.
+Run Check and Review after upgrading. Run Verify for new current-run evidence.
 
-[Authoring guide](authoring-contracts.md) · [Verification guide](verification-and-evidence.md)
+Read [how to share table definitions and refresh them](authoring-contracts.md#shared-table-catalog)
+and [how offline links work](verification-and-evidence.md#shared-table-links).
+
+## 0.4.0 release history {#release-040}
+
+ToppleCat 0.4.0 is the latest version published to Maven Central. Its release
+introduced Java-authored Spec Reviews and requires JDK 25 for Gradle and the
+contract compiler. The four modules ship Java 25 bytecode.
+
+Version 0.4.0 added Markdown Javadoc with `///`, `{@link #methodName}` links,
+and structured `@SpecTable`, `@SpecColumn`, and `@SpecConstraint` declarations.
+The sign-in example followed a repeat login through the rule that preserves an
+edited email, then compared the response with the stored account. Java Steps
+and typed JSON or YAML rows remained the executable contract.
+
+The release also documented offline Spec Review navigation, narrow-screen
+table scrolling, JSON formatting, and scope selection. Check and
+`toppleCatSeal` covered the complete contract. Review and Verify accepted
+`--test-class`; Verify also accepted repeated `--ac` selections, one selection
+mode per run.

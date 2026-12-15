@@ -5,6 +5,7 @@ import io.github.samzhu.topplecat.core.CaseDefinition;
 import io.github.samzhu.topplecat.core.ContractDefinition;
 import io.github.samzhu.topplecat.core.ContractDefinitionJson;
 import io.github.samzhu.topplecat.core.ContractQualityAdvisor;
+import io.github.samzhu.topplecat.core.Hashing;
 import io.github.samzhu.topplecat.core.SelectedSpecScope;
 import io.github.samzhu.topplecat.core.StepTemplate;
 import io.github.samzhu.topplecat.core.ToppleCaseData;
@@ -25,7 +26,9 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
@@ -86,6 +89,7 @@ public abstract class ToppleCatReviewTask extends ToppleCatScopedTask {
       throw new GradleException(
           "Checked Java Spec Review source differs from the contract. Retry Review.");
     }
+    verifyCheckedSources(checked.sources());
     String selected = JavaScopeResolver.selectedClass(getTestClasses().get());
     var contracts =
         selected == null
@@ -111,6 +115,44 @@ public abstract class ToppleCatReviewTask extends ToppleCatScopedTask {
     HtmlBundleWriter.reviewClasses(
         output, classes, ReportLanguage.fromTag(getReportLanguage().get()));
     getLogger().lifecycle("ToppleCat reviewer review written: {}", output.resolve("index.html"));
+  }
+
+  private void verifyCheckedSources(CompilerReviewSources sources) {
+    Set<String> sharedTableFiles =
+        sources.classes().values().stream()
+            .flatMap(classSource -> classSource.document().tables().stream())
+            .map(table -> table.sourceClass())
+            .filter(name -> name != null && !name.isBlank())
+            .map(name -> name.replace('.', '/') + ".java")
+            .collect(java.util.stream.Collectors.toSet());
+    if (sharedTableFiles.isEmpty()) return;
+
+    Map<String, String> current = new TreeMap<>();
+    var sourceSets =
+        getProject().getExtensions().getByType(JavaPluginExtension.class).getSourceSets();
+    for (var file : sourceSets.getByName("test").getAllJava().getFiles()) {
+      String normalizedPath = file.toPath().toAbsolutePath().normalize().toString().replace('\\', '/');
+      if (sharedTableFiles.stream().noneMatch(path -> normalizedPath.endsWith("/" + path))) continue;
+      try {
+        current.put(
+            file.toPath().toAbsolutePath().normalize().toString(),
+            Hashing.sha256(Files.readAllBytes(file.toPath())));
+      } catch (IOException exception) {
+        throw new GradleException(
+            "Cannot verify checked Java Spec Review source " + file + ".", exception);
+      }
+    }
+    Map<String, String> checked = new TreeMap<>();
+    for (var entry : sources.sourceDigests().entrySet()) {
+      String normalizedPath = entry.getKey().replace('\\', '/');
+      if (sharedTableFiles.stream().anyMatch(path -> normalizedPath.endsWith("/" + path))) {
+        checked.put(entry.getKey(), entry.getValue());
+      }
+    }
+    if (checked.size() != sharedTableFiles.size() || !checked.equals(current)) {
+      throw new GradleException(
+          "Java test sources changed after Spec Review check. Retry Review.");
+    }
   }
 
   private static JavaClassReview classView(

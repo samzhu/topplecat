@@ -129,3 +129,13 @@ the evidence is enough to accept the delivery.
 
 If a result is unexpected, start with [Troubleshooting](troubleshooting.md#symptom-map).
 For the trust and information flow, read [From rules to results](architecture.md#execution-flow).
+
+## Read shared table links {#shared-table-links}
+
+An acceptance class can reference a shared Java table definition with
+`@SpecTables`. Spec Review links each page to its referenced tables. A table
+links back only to Specs included in the selected Review bundle. Selecting one
+class therefore does not reveal unrelated acceptance classes. Review reads
+the current Java sources, including uncommitted changes. The links show the
+prepared model and its references. They do not approve the model or prove
+database behavior. See [how to share table definitions and refresh them](authoring-contracts.md#shared-table-catalog).

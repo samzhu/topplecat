@@ -2,7 +2,7 @@
 name: topplecat-acceptance
 description: Bind human-confirmed Acceptance Conditions to ToppleCat Java/JUnit executable contracts. Use when discussing feature flows, reviewing API and data rules, setting up ToppleCat, converting a Spec draft or handwritten HTML to Markdown Javadoc and @SpecTable, writing BDD Scenarios and JSON/YAML Typed Case Rows, preparing HTML Spec Review, or interpreting Verify evidence and Property-Based Testing results.
 metadata:
-  topplecat-version: "0.4.0"
+  topplecat-version: "0.5.0"
 ---
 
 # ToppleCat acceptance
@@ -29,9 +29,11 @@ checks the 400 receipt.
   [consumer setup reference](references/setup.md).
 - **Author or migrate a Spec** — follow sections 1–3. Replace hand-built HTML
   with `///` narrative and structured annotations. Use the
-  [0.4.0 Java API reference](references/java-api.md) for annotation signatures,
+  [Java API reference](references/java-api.md) for annotation signatures,
   defaults and report behavior. Use the [sign-in walkthrough](references/authoring.md#repeat-sign-in-example)
   to read a Java and YAML contract. Keep executable values in the rows.
+  For tables shared across acceptance classes, read the
+  [shared table and schema capture workflow](references/schema-capture.md).
   Preserve existing checks, IDs and the language of approved prose.
 - **Preview only** — prepare Check and Review for the Reviewer. Inspect the
   [offline bundle](references/reports.md#inspect-the-offline-spec-review)

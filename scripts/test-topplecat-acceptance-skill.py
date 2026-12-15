@@ -73,6 +73,7 @@ def inspect_package():
         "references/authoring.md",
         "references/java-api.md",
         "references/reports.md",
+        "references/schema-capture.md",
         "references/safeguards.md",
         "references/setup.md",
     }
@@ -113,9 +114,9 @@ def inspect_package():
         "## Check the Gradle JVM and dependency resolution",
         "## Install or update the project skill safely",
         "## Set up a framework contributor checkout",
-        "id 'io.github.samzhu.topplecat' version '0.4.0'",
-        'id("io.github.samzhu.topplecat") version "0.4.0"',
-        "topplecat-junit:0.4.0",
+        "id 'io.github.samzhu.topplecat' version '0.5.0'",
+        'id("io.github.samzhu.topplecat") version "0.5.0"',
+        "topplecat-junit:0.5.0",
         "mavenLocal()",
         "skills-lock.json",
     ):

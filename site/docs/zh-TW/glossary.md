@@ -90,6 +90,16 @@ Mutation Testing 會暫時改動程式行為，再看原本的公開 Acceptance 
 和實際會執行的 Java 步驟與案例。**Verification Report** 是 AI 宣稱完成後使用的私人頁面，
 說明本次驗證結果與需要追查的問題。
 
+## Reviewed Table Catalog／審閱資料表目錄與 Observed Schema／觀測到的資料庫結構
+
+**Reviewed Table Catalog** 是驗收類別明確引用的一組共用 Java 資料表定義。Spec Review
+會解析並顯示這些定義。Catalog 描述資料結構，不代表 Acceptance Method 真的寫入或讀取了
+這些資料。
+
+**Observed Schema** 是由 plugin 擁有的一次性資料庫根據專案 migrations 擷取，或從明確指定的
+snapshot 匯入的結構清單。它的涵蓋狀態表示來源提供了哪些應用程式物件，與 Reviewed Table Catalog
+及可執行契約不同。
+
 完整正式詞彙請查
 [GLOSSARY.md](https://github.com/samzhu/topplecat/blob/main/GLOSSARY.md)。詞彙背後的
 資訊流向請讀[從規則到結果](architecture.md#information-boundary)。

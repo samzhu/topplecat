@@ -19,4 +19,6 @@ public @interface SpecColumn {
   String rule() default "";
 
   String defaultValue() default "";
+
+  String generation() default "";
 }

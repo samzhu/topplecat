@@ -126,9 +126,9 @@ done
 
 java_api_reference="$skill_root/references/java-api.md"
 [[ -s "$java_api_reference" ]] || fail "$java_api_reference was not found or is empty."
-grep -Fq '[0.4.0 Java API reference](references/java-api.md)' "$skill_root/SKILL.md" \
+grep -Fq '[Java API reference](references/java-api.md)' "$skill_root/SKILL.md" \
   || fail "SKILL.md must route authors to the canonical Java API reference."
-grep -Fq '[0.4.0 Java API reference](java-api.md)' "$authoring_reference" \
+grep -Fq '[0.5.0 Java API reference](java-api.md)' "$authoring_reference" \
   || fail "authoring reference must link the canonical Java API reference."
 grep -Fq "topplecat-junit:$skill_version" "$java_api_reference" \
   || fail "Java API reference version must match the installed skill version."
@@ -146,7 +146,7 @@ for required in \
   'Only Verify' \
   'produces Current-run Evidence'; do
   grep -Fq -- "$required" "$java_api_reference" \
-    || fail "Java API reference is missing released API guidance: $required"
+    || fail "Java API reference is missing 0.5.0 API guidance: $required"
 done
 
 central_smoke="$root/scripts/smoke-acceptance-skill-central.sh"
@@ -158,6 +158,26 @@ central_fixture="$root/scripts/fixtures/acceptance-skill-central"
   || fail "Central smoke fixture must not use Maven Local."
 grep -Fq '0.4.0' "$central_fixture/build.gradle.kts" \
   || fail "Central smoke fixture must use published 0.4.0 artifacts."
+grep -Fq 'Maven Central currently provides 0.4.0' "$skill_root/references/setup.md" \
+  || fail "Consumer setup must distinguish the published 0.4.0 from the 0.5.0 development candidate."
+schema_reference="$skill_root/references/schema-capture.md"
+for required in \
+  'No schema block is needed' \
+  'db/changelog/db.changelog-master.yaml' \
+  'resolving them' \
+  'own disposable PostgreSQL instance' \
+  'succeeds as unmanaged' \
+  'snapshotFile' \
+  'namespaces' \
+  'shareableTables'; do
+  grep -Fq -- "$required" "$schema_reference" \
+    || fail "Schema capture reference is missing the default rebuild contract: $required."
+done
+for obsolete in 'mode = "DATA_SOURCE"' 'mode = "FILES"' 'initializerClass' \
+  'initializerMethod' 'initializerCloseMethod' 'sourceName' 'rebuildEnabled'; do
+  ! grep -Fq -- "$obsolete" "$schema_reference" \
+    || fail "Schema capture reference still describes removed configuration: $obsolete."
+done
 
 grep -Fq 'Step sentences' "$skill_root/references/reports.md" \
   || fail "reports reference must use the formal Step sentence term."

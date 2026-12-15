@@ -1,9 +1,9 @@
 package example.signin;
 
+import example.schema.UserAccountTable;
+import example.schema.UserOauthIdentityTable;
 import io.github.samzhu.topplecat.junit.As;
-import io.github.samzhu.topplecat.junit.SpecColumn;
-import io.github.samzhu.topplecat.junit.SpecConstraint;
-import io.github.samzhu.topplecat.junit.SpecTable;
+import io.github.samzhu.topplecat.junit.SpecTables;
 import io.github.samzhu.topplecat.junit.ToppleAcceptanceTest;
 import io.github.samzhu.topplecat.junit.ToppleCase;
 import io.github.samzhu.topplecat.junit.ToppleScenario;
@@ -46,124 +46,7 @@ import org.junit.jupiter.api.DisplayName;
 /// ```json
 /// {"userId":"U001","displayName":"使用者","contact":{"email":null},"active":true,"count":1,"literal":"\\u4f7f\\u7528\\u8005"}
 /// ```
-@SpecTable(
-    name = "user_account",
-    title = "使用者帳號",
-    columns = {
-      @SpecColumn(
-          name = "user_id",
-          type = "VARCHAR(64)",
-          nullable = false,
-          description = "內部帳號識別碼",
-          rule = "首次建帳時由應用程式產生，之後固定"),
-      @SpecColumn(
-          name = "email",
-          type = "VARCHAR(254)",
-          nullable = true,
-          description = "使用者聯絡信箱",
-          rule = "由使用者維護；再次登入不得覆蓋已修改值"),
-      @SpecColumn(
-          name = "created_by",
-          type = "VARCHAR(64)",
-          nullable = false,
-          description = "建立者",
-          defaultValue = "system"),
-      @SpecColumn(
-          name = "created_at",
-          type = "TIMESTAMPTZ",
-          nullable = false,
-          description = "建立時間",
-          defaultValue = "CURRENT_TIMESTAMP"),
-      @SpecColumn(
-          name = "updated_by",
-          type = "VARCHAR(64)",
-          nullable = false,
-          description = "最後異動者",
-          defaultValue = "system"),
-      @SpecColumn(
-          name = "updated_at",
-          type = "TIMESTAMPTZ",
-          nullable = false,
-          description = "最後異動時間",
-          defaultValue = "CURRENT_TIMESTAMP")
-    },
-    constraints = {
-      @SpecConstraint(
-          name = "pk_user_account",
-          kind = SpecConstraint.Kind.PRIMARY_KEY,
-          columns = {"user_id"})
-    })
-@SpecTable(
-    name = "user_oauth_identity",
-    title = "外部登入身分",
-    columns = {
-      @SpecColumn(name = "id", type = "VARCHAR(64)", nullable = false, description = "身分綁定識別碼"),
-      @SpecColumn(
-          name = "user_id",
-          type = "VARCHAR(64)",
-          nullable = false,
-          description = "內部帳號識別碼",
-          rule = "多筆身分可指向同一帳號"),
-      @SpecColumn(name = "issuer", type = "VARCHAR(255)", nullable = false, description = "識別碼發行者"),
-      @SpecColumn(
-          name = "subject",
-          type = "VARCHAR(255)",
-          nullable = false,
-          description = "外部識別碼",
-          rule = "只保存合成來源 A 的值，不代表服務商保證"),
-      @SpecColumn(
-          name = "email",
-          type = "VARCHAR(254)",
-          nullable = true,
-          description = "來源信箱",
-          rule = "本例未從服務商取得"),
-      @SpecColumn(
-          name = "display_name",
-          type = "VARCHAR(255)",
-          nullable = false,
-          description = "顯示名稱",
-          rule = "缺少名稱時使用 subject"),
-      @SpecColumn(
-          name = "created_by",
-          type = "VARCHAR(64)",
-          nullable = false,
-          description = "建立者",
-          defaultValue = "system"),
-      @SpecColumn(
-          name = "created_at",
-          type = "TIMESTAMPTZ",
-          nullable = false,
-          description = "建立時間",
-          defaultValue = "CURRENT_TIMESTAMP"),
-      @SpecColumn(
-          name = "updated_by",
-          type = "VARCHAR(64)",
-          nullable = false,
-          description = "最後異動者",
-          defaultValue = "system"),
-      @SpecColumn(
-          name = "updated_at",
-          type = "TIMESTAMPTZ",
-          nullable = false,
-          description = "最後異動時間",
-          defaultValue = "CURRENT_TIMESTAMP")
-    },
-    constraints = {
-      @SpecConstraint(
-          name = "pk_user_oauth_identity",
-          kind = SpecConstraint.Kind.PRIMARY_KEY,
-          columns = {"id"}),
-      @SpecConstraint(
-          name = "fk_identity_account",
-          kind = SpecConstraint.Kind.FOREIGN_KEY,
-          columns = {"user_id"},
-          referencedTable = "user_account",
-          referencedColumns = {"user_id"}),
-      @SpecConstraint(
-          name = "uk_identity_subject",
-          kind = SpecConstraint.Kind.UNIQUE,
-          columns = {"issuer", "subject"})
-    })
+@SpecTables({UserAccountTable.class, UserOauthIdentityTable.class})
 @DisplayName("外部登入與帳號建立")
 class SignInAcceptanceTest {
   /// 首次登入建立內部帳號與外部身分綁定。
