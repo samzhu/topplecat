@@ -50,7 +50,9 @@ coding agents while a human remains accountable for acceptance.
    results, and source of the checks before the agent starts work. Class
    Javadoc can explain source context, an authored data model, and how covered
    and pending flow branches relate to ACs. The page links only ACs in the
-   checked contract and preserves explanatory examples as context.
+   checked contract and preserves explanatory examples as context. Multiple
+   classes may reference the same versioned Java table definition, with
+   offline links between the table and the Specs in the selected Review bundle.
 2. **After the agent's done claim:** formal Verify produces Current-run Evidence
    and Verification Report so the human can judge the delivery before accepting
    it or submitting a PR.
@@ -70,7 +72,7 @@ or upstream workflow decides which work to pursue and whether to keep the draft.
 
 ## Java adoption boundary
 
-ToppleCat 0.4.0 requires JDK 25 to build and run ToppleCat.
+ToppleCat 0.5.0 requires JDK 25 to build and run ToppleCat.
 Its Java modules and the adopting project's acceptance source target Java 25.
 The Gradle daemon and contract compiler run on JDK 25.
 
@@ -165,6 +167,7 @@ Contract, no runtime translation, and no delivery evidence surface.
 | Fresh formal verification, independent Gate results, and current-run evidence | Deciding who runs ToppleCat and whether it runs locally, in CI, or elsewhere |
 | Reviewer-only reports and safe implementation-agent feedback | PR creation, merge enforcement, task management, and Spec lifecycle |
 | The fixed managed PIT profile, exact Acceptance Method attribution, and Mutation Gate policy | Ordinary unit/QA tests, custom PIT, performance, and security programs |
+| Resolving shared table references and projecting them in offline Spec Review | Authorizing schema sources and deciding which generated table definitions to commit |
 | Plaintext Reviewer Custody as a mechanical handoff safeguard | Encryption, hostile-process isolation, CI isolation, and operating-system security |
 
 ToppleCat starts at the executable acceptance boundary. It is not an AI
@@ -179,6 +182,24 @@ lifecycle, credentials, isolation, and cleanup. No database is required.
 ToppleCat runs the checked contract and evaluates its existing Gates and
 evidence. An HTTP response, mock, or schema annotation alone does not establish
 stored state. Missing readback does not create a new ToppleCat status.
+
+An Adopting Team may run `toppleCatSchema` to refresh shared table classes. With
+no schema configuration, the plugin looks for one Liquibase main-resource root
+and static evidence of a supported PostgreSQL driver. The usual Spring Boot
+root is `src/main/resources/db/changelog/db.changelog-master.yaml`. The plugin
+does not resolve project dependencies during discovery, start Spring, run
+tests, or use a project database. A rebuild requires a working
+Docker-compatible runtime and resolves separate capture dependencies with
+pinned defaults through the project's configured repositories, without
+resolving its test runtime. It applies the migrations to its own disposable PostgreSQL instance
+and inventories application tables after migrations. With no migrations and no
+explicit snapshot, the task succeeds as unmanaged and leaves table sources
+alone. Ambiguous or unsupported project evidence fails clearly.
+An explicit Liquibase JSON snapshot remains available through
+`snapshotFile`, `namespaces`, and `shareableTables`. The task compares observed
+structure with generated Java and reports coverage gaps. A schema difference
+does not change a Gate verdict or prove acceptance tests exercise the affected
+behavior.
 
 ## Independent evidence
 

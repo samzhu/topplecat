@@ -275,6 +275,140 @@ class ReviewFixture {
   }
 
   @Test
+  void resolvesSharedSpecTableClassLiteralsForEachAcceptanceSpec() throws Exception {
+    Compilation compilation =
+        compile(
+            Map.of(
+                "fixture/schema/UserAccountTable.java",
+                """
+                package fixture.schema;
+                import io.github.samzhu.topplecat.junit.*;
+                @SpecTable(name = "public.user_account", title = "User account", columns = {
+                  @SpecColumn(name = "id", type = "BIGINT", nullable = false, description = "Identifier", generation = "GENERATED ALWAYS AS IDENTITY"),
+                  @SpecColumn(name = "email", type = "VARCHAR(254)", nullable = true, description = "Contact address"),
+                  @SpecColumn(name = "balance", type = "NUMERIC(12,3)", nullable = false, description = "Balance")
+                })
+                public final class UserAccountTable {}
+                """,
+                "fixture/SignInTest.java",
+                """
+                package fixture;
+                import io.github.samzhu.topplecat.junit.*;
+                import fixture.schema.UserAccountTable;
+                @SpecTables(UserAccountTable.class)
+                class SignInTest {
+                  @ToppleAcceptanceTest("AC-SIGN-IN") void signIn(ToppleCase c, ToppleScenario s, Stage stage) { s.then(stage).check(c); }
+                  static class Stage extends ToppleStage { void check(ToppleCase c) {} }
+                }
+                """,
+                "fixture/AccountSettingsTest.java",
+                """
+                package fixture;
+                import io.github.samzhu.topplecat.junit.*;
+                import fixture.schema.UserAccountTable;
+                @SpecTables({UserAccountTable.class})
+                class AccountSettingsTest {
+                  @ToppleAcceptanceTest("AC-ACCOUNT-SETTINGS") void update(ToppleCase c, ToppleScenario s, Stage stage) { s.then(stage).check(c); }
+                  static class Stage extends ToppleStage { void check(ToppleCase c) {} }
+                }
+                """),
+            "25",
+            true);
+
+    assertTrue(compilation.success(), compilation.messages());
+    var sources = CompilerReviewSources.read(compilation.classes());
+    var signIn = sources.classes().get("fixture.SignInTest").document().tables().getFirst();
+    var settings =
+        sources.classes().get("fixture.AccountSettingsTest").document().tables().getFirst();
+    assertEquals("fixture.schema.UserAccountTable", signIn.sourceClass());
+    assertEquals(signIn.name(), settings.name());
+    assertEquals(
+        List.of("id", "email", "balance"),
+        signIn.columns().stream().map(column -> column.name()).toList());
+    assertEquals("GENERATED ALWAYS AS IDENTITY", signIn.columns().getFirst().generation());
+    assertEquals("VARCHAR(254)", signIn.columns().get(1).type());
+    assertEquals("NUMERIC(12,3)", signIn.columns().get(2).type());
+    assertEquals("", signIn.columns().get(1).generation());
+  }
+
+  @Test
+  void rejectsDuplicateAndUnresolvedSharedTableReferences() throws Exception {
+    Compilation compilation =
+        compile(
+            Map.of(
+                "fixture/Shared.java",
+                """
+                package fixture;
+                import io.github.samzhu.topplecat.junit.*;
+                @SpecTable(name = "orders", title = "Orders", columns = {
+                  @SpecColumn(name = "id", type = "BIGINT", nullable = false, description = "ID")
+                }) public class Shared {}
+                """,
+                "fixture/InvalidReferences.java",
+                """
+                package fixture;
+                import io.github.samzhu.topplecat.junit.*;
+                @SpecTables({Shared.class, Shared.class, Missing.class})
+                class InvalidReferences {}
+                """));
+
+    assertFalse(compilation.success());
+    assertTrue(
+        compilation.messages().contains("references table class more than once"),
+        compilation.messages());
+    assertTrue(compilation.messages().contains("cannot find symbol"), compilation.messages());
+  }
+
+  @Test
+  void rejectsAmbiguousSharedDefinitionsAndBrokenCrossTableForeignKeys() throws Exception {
+    Compilation compilation =
+        compile(
+            Map.of(
+                "fixture/AccountTable.java",
+                """
+                package fixture;
+                import io.github.samzhu.topplecat.junit.*;
+                @SpecTable(name = "account", title = "Account", columns = {
+                  @SpecColumn(name = "id", type = "BIGINT", nullable = false, description = "ID")
+                }) public class AccountTable {}
+                """,
+                "fixture/OrderTable.java",
+                """
+                package fixture;
+                import io.github.samzhu.topplecat.junit.*;
+                @SpecTable(name = "orders", title = "Orders", columns = {
+                  @SpecColumn(name = "account_id", type = "BIGINT", nullable = false, description = "Account")
+                }, constraints = {
+                  @SpecConstraint(name = "fk_orders_account", kind = SpecConstraint.Kind.FOREIGN_KEY,
+                    columns = {"account_id"}, referencedTable = "account", referencedColumns = {"missing_id"})
+                }) public class OrderTable {}
+                """,
+                "fixture/DuplicateAccountTable.java",
+                """
+                package fixture;
+                import io.github.samzhu.topplecat.junit.*;
+                @SpecTable(name = "account", title = "Other account", columns = {
+                  @SpecColumn(name = "id", type = "BIGINT", nullable = false, description = "ID")
+                }) public class DuplicateAccountTable {}
+                """,
+                "fixture/AmbiguousSpec.java",
+                """
+                package fixture;
+                import io.github.samzhu.topplecat.junit.*;
+                @SpecTables({AccountTable.class, OrderTable.class, DuplicateAccountTable.class})
+                class AmbiguousSpec {}
+                """));
+
+    assertFalse(compilation.success());
+    assertTrue(
+        compilation.messages().contains("duplicate or ambiguous table definition 'account'"),
+        compilation.messages());
+    assertTrue(
+        compilation.messages().contains("unknown column 'missing_id' in table 'account'"),
+        compilation.messages());
+  }
+
+  @Test
   void preservesUnicodeAndLiteralEscapesInCompilerProjectedJavadoc() throws Exception {
     Compilation compilation =
         compile(

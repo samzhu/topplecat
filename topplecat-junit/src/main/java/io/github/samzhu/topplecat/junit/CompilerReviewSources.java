@@ -13,10 +13,13 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Compiler output consumed by the offline Spec Review. */
 public record CompilerReviewSources(
-    String schemaVersion, Map<String, ClassSource> classes, Map<String, MethodSource> methods) {
+    String schemaVersion,
+    Map<String, ClassSource> classes,
+    Map<String, MethodSource> methods,
+    Map<String, String> sourceDigests) {
   public static final String OPTION = "topplecat.reviewSources";
   public static final String RESOURCE = "META-INF/topplecat/review/sources.json";
-  static final String SCHEMA_VERSION = "topplecat.compiler-review-sources.v2";
+  static final String SCHEMA_VERSION = "topplecat.compiler-review-sources.v3";
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   public CompilerReviewSources {
@@ -25,11 +28,28 @@ public record CompilerReviewSources(
     }
     classes = Collections.unmodifiableMap(new TreeMap<>(classes));
     methods = Collections.unmodifiableMap(new TreeMap<>(methods));
+    sourceDigests = Collections.unmodifiableMap(new TreeMap<>(sourceDigests));
+  }
+
+  public CompilerReviewSources(
+      String schemaVersion, Map<String, ClassSource> classes, Map<String, MethodSource> methods) {
+    this(schemaVersion, classes, methods, Map.of());
   }
 
   public static CompilerReviewSources read(Path compilerOutputDirectory) throws IOException {
     return JSON.readValue(
         Files.readString(compilerOutputDirectory.resolve(RESOURCE)), CompilerReviewSources.class);
+  }
+
+  public static void bindSourceDigests(Path compilerOutputDirectory, Map<String, String> digests)
+      throws IOException {
+    Path output = compilerOutputDirectory.resolve(RESOURCE);
+    CompilerReviewSources sources = read(compilerOutputDirectory);
+    Files.writeString(
+        output,
+        JSON.writeValueAsString(
+            new CompilerReviewSources(
+                SCHEMA_VERSION, sources.classes(), sources.methods(), digests)));
   }
 
   public record ClassSource(String title, String javadoc, ReviewDocument document) {

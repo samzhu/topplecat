@@ -1,14 +1,13 @@
 # Install or upgrade a consumer
 
-Use this reference to add the released ToppleCat 0.4.0 plugin and JUnit
-library to a Gradle project. Both artifacts resolve from Maven Central. Run
-Gradle with JDK 25, use a Java 25 toolchain, and compile acceptance tests for
-Java 25.
+Use this reference to add the ToppleCat 0.5.0 plugin and JUnit library to a
+Gradle project. Add Maven Central to both repository lists below. Run Gradle
+with JDK 25, use a Java 25 toolchain, and compile acceptance tests for Java 25.
 
 ## Install a new project
 
-Create `settings.gradle` and `build.gradle` for Groovy DSL. Keep Maven Central
-in both repository lists so Gradle can resolve the plugin marker and library.
+Create `settings.gradle` and `build.gradle` for Groovy DSL. Use Maven Central
+for plugin and dependency resolution.
 
 **`settings.gradle`**
 
@@ -33,7 +32,7 @@ rootProject.name = 'acceptance-consumer'
 ```groovy
 plugins {
     id 'java'
-    id 'io.github.samzhu.topplecat' version '0.4.0'
+    id 'io.github.samzhu.topplecat' version '0.5.0'
 }
 
 java {
@@ -47,7 +46,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 dependencies {
-    testImplementation 'io.github.samzhu.topplecat:topplecat-junit:0.4.0'
+    testImplementation 'io.github.samzhu.topplecat:topplecat-junit:0.5.0'
     testImplementation 'org.junit.jupiter:junit-jupiter:6.1.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.1'
 }
@@ -64,12 +63,14 @@ Create `settings.gradle.kts` and `build.gradle.kts` for Kotlin DSL.
 ```kotlin
 pluginManagement {
     repositories {
+        mavenLocal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
+        mavenLocal()
         mavenCentral()
     }
 }
@@ -82,7 +83,7 @@ rootProject.name = "acceptance-consumer"
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.4.0"
+    id("io.github.samzhu.topplecat") version "0.5.0"
 }
 
 java {
@@ -96,7 +97,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -119,8 +120,8 @@ The Review index is `build/topplecat/reports/review/index.html`.
 
 For example, add ToppleCat to `:identity-service` in a Spring Boot build. Keep
 the existing repository mirrors, Spring Boot plugin versions, dependency
-management, source sets, and test tasks. Add Maven Central only if your
-approved repositories do not already resolve the released artifacts.
+management, source sets, and test tasks. Resolve ToppleCat 0.5.0 from Maven
+Central.
 
 In the root `settings.gradle` or `settings.gradle.kts`, add Maven Central to
 `pluginManagement.repositories` and
@@ -134,7 +135,7 @@ if the subproject convention does not already manage plugin versions.
 
 ```groovy
 plugins {
-    id 'io.github.samzhu.topplecat' version '0.4.0' apply false
+    id 'io.github.samzhu.topplecat' version '0.5.0' apply false
 }
 ```
 
@@ -142,7 +143,7 @@ plugins {
 
 ```kotlin
 plugins {
-    id("io.github.samzhu.topplecat") version "0.4.0" apply false
+    id("io.github.samzhu.topplecat") version "0.5.0" apply false
 }
 ```
 
@@ -158,7 +159,7 @@ plugins {
 }
 
 dependencies {
-    testImplementation 'io.github.samzhu.topplecat:topplecat-junit:0.4.0'
+    testImplementation 'io.github.samzhu.topplecat:topplecat-junit:0.5.0'
     testImplementation 'org.junit.jupiter:junit-jupiter:6.1.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.1'
 }
@@ -172,7 +173,7 @@ plugins {
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -212,7 +213,7 @@ Use the diagnostic that matches the failure:
 | Symptom | Check |
 | --- | --- |
 | Gradle cannot find `io.github.samzhu.topplecat` as a plugin | Check `pluginManagement.repositories` in settings and confirm Maven Central or an approved mirror can reach the plugin marker. |
-| Gradle finds the plugin but cannot resolve `topplecat-junit:0.4.0` | Check `dependencyResolutionManagement.repositories` and inspect the module's `testRuntimeClasspath`. |
+| Gradle finds the plugin but cannot resolve `topplecat-junit:0.5.0` | Check `dependencyResolutionManagement.repositories` and inspect the module's `testRuntimeClasspath`. |
 | Contract compilation reports a missing compiler, wrong release, or unsupported class version | Check `./gradlew --version`, `javaToolchains`, the JDK 25 daemon, and the Java 25 toolchain and release target. |
 
 ## Install or update the project skill safely
@@ -239,13 +240,14 @@ npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agen
 
 Review the installer output and the project diff. Compare the new skill with
 the saved copy before merging local instructions. Check that `SKILL.md`
-declares ToppleCat 0.4.0, then commit the skill and `skills-lock.json`
+declares ToppleCat 0.5.0, then commit the skill and `skills-lock.json`
 together. Start a new Codex session if the skill list does not refresh.
 
 ## Set up a framework contributor checkout
 
-Framework contributors can publish local artifacts from a ToppleCat checkout.
-This path is not needed by Adopting Projects.
+Framework contributors can publish local artifacts from the ToppleCat
+contributor checkout. Run this command in that checkout, not in the Adopting
+Project. Adopting Projects do not need this step.
 
 ```bash
 ./gradlew publishToMavenLocal

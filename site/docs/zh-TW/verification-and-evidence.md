@@ -110,3 +110,11 @@ AI 可以摘要公開文件，也可以協助修改公開實作。私人報告�
 
 如果結果不符合預期，先看[排除問題](troubleshooting.md#symptom-map)。信任邊界與
 資訊流向請讀[從規則到結果](architecture.md#execution-flow)。
+
+## 閱讀共用資料表連結 {#shared-table-links}
+
+驗收類別可以使用 `@SpecTables` 引用共用 Java 資料表定義。Spec Review 會從各頁連到
+引用的資料表；資料表只會反向連到目前 Review bundle 內的 Specs。選擇單一類別時，其他
+驗收類別不會因此出現在報表中。Review 會讀取目前工作目錄中的 Java 原始碼，也包含尚未
+提交的修改。這些連結呈現的是準備審閱的模型與引用關係，不代表模型已核准，也無法證明
+資料庫行為。詳見[如何共用資料表並更新定義](authoring-contracts.md#shared-table-catalog)。

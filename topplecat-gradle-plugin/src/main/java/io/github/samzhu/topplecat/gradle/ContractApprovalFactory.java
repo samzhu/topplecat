@@ -12,6 +12,7 @@ import io.github.samzhu.topplecat.core.ReviewerContractApproval;
 import io.github.samzhu.topplecat.core.SelectedSpecScope;
 import io.github.samzhu.topplecat.core.ToppleCatException;
 import io.github.samzhu.topplecat.core.VerificationPolicy;
+import io.github.samzhu.topplecat.junit.CompilerSharedTableReferences;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -57,8 +58,34 @@ final class ContractApprovalFactory {
       VerificationPolicy policy,
       SelectedSpecScope selectedSpecScope) {
     Path root = normalizedRoot(buildRoot);
+    return create(
+        root,
+        publicSourceRoots,
+        compileClasspath,
+        publicCaseRoot,
+        definition,
+        policy,
+        selectedSpecScope,
+        root.resolve("build/topplecat/compiler"));
+  }
+
+  static ReviewerContractApproval create(
+      Path buildRoot,
+      Collection<Path> publicSourceRoots,
+      Collection<Path> compileClasspath,
+      Path publicCaseRoot,
+      ContractDefinition definition,
+      VerificationPolicy policy,
+      SelectedSpecScope selectedSpecScope,
+      Path compilerOutputDirectory) {
+    Path root = normalizedRoot(buildRoot);
     Set<Path> files = new HashSet<>();
-    ContractSourceClosure.resolve(root, publicSourceRoots, compileClasspath, definition)
+    ContractSourceClosure.resolve(
+            root,
+            publicSourceRoots,
+            compileClasspath,
+            definition,
+            sharedTableTypes(compilerOutputDirectory, definition))
         .forEach(source -> files.add(checkedFile(root, source)));
     addTree(root, publicCaseRoot, files);
     addGradleLogic(root, files);
@@ -66,6 +93,25 @@ final class ContractApprovalFactory {
         files.stream().map(path -> entry(root, path)).sorted().toList();
     return ReviewerContractApproval.create(
         entries, publicProjection(definition).digest(), policy, selectedSpecScope);
+  }
+
+  private static Set<String> sharedTableTypes(Path compilerOutput, ContractDefinition definition) {
+    if (!Files.isRegularFile(compilerOutput.resolve(CompilerSharedTableReferences.RESOURCE))) {
+      if (!definition.acceptanceConditions().isEmpty()) {
+        throw new ToppleCatException(
+            "Compiler-owned shared table references are missing. Retry ToppleCat Check.");
+      }
+      return Set.of();
+    }
+    try {
+      var sources = CompilerSharedTableReferences.read(compilerOutput);
+      Set<String> result = new HashSet<>();
+      sources.references().values().forEach(result::addAll);
+      return Set.copyOf(result);
+    } catch (IOException exception) {
+      throw new ToppleCatException(
+          "Cannot read compiler-owned shared table references for the Mechanical Seal.", exception);
+    }
   }
 
   static ContractIntegrityResult compare(

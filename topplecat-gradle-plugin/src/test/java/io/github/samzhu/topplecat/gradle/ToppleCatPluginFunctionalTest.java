@@ -45,6 +45,137 @@ class ToppleCatPluginFunctionalTest {
   }
 
   @Test
+  void explicitSnapshotWorksWithoutModeAndGeneratesEveryTableByDefault() throws Exception {
+    writeProject(
+        """
+        toppleCat {
+            schema {
+                namespaces.set(['public'])
+                shareableTables.set(['public.account'])
+                packageName.set('example.schema')
+                snapshotFile.set(layout.projectDirectory.file('schema.snapshot.json'))
+            }
+        }
+        """);
+    writeMinimalSchemaSnapshot(project.resolve("schema.snapshot.json"), "account");
+
+    var result = runner("toppleCatSchema").build();
+
+    assertEquals(TaskOutcome.SUCCESS, result.task(":toppleCatSchema").getOutcome());
+    assertTrue(Files.exists(project.resolve("src/test/java/example/schema/AccountTable.java")));
+    assertNull(result.task(":test"));
+    assertNull(result.task(":compileTestJava"));
+  }
+
+  @Test
+  void noChangelogIsSuccessfulUnmanagedNoopWithoutResolvingTestDependencies() throws Exception {
+    writeProject(
+        """
+        dependencies { testImplementation 'missing.example:never-resolve:1.0' }
+        """);
+    Path handwritten = project.resolve("src/test/java/example/schema/Handwritten.java");
+    Files.createDirectories(handwritten.getParent());
+    Files.writeString(handwritten, "package example.schema; final class Handwritten {}\n");
+
+    var result = runner("toppleCatSchema").build();
+
+    assertEquals(TaskOutcome.SUCCESS, result.task(":toppleCatSchema").getOutcome());
+    assertTrue(
+        Files.readString(project.resolve("build/topplecat/schema/report.md"))
+            .contains("unmanaged"));
+    assertEquals(
+        "package example.schema; final class Handwritten {}\n", Files.readString(handwritten));
+    assertNull(result.task(":test"));
+    assertNull(result.task(":compileTestJava"));
+  }
+
+  @Test
+  void automaticLiquibaseRootWithUnsupportedDriverFailsBeforeRuntimeResolution() throws Exception {
+    writeProject(
+        """
+        dependencies { runtimeOnly 'com.h2database:h2:2.3.232' }
+        """);
+    Path root = project.resolve("src/main/resources/db/changelog/db.changelog-master.yaml");
+    Files.createDirectories(root.getParent());
+    Files.writeString(root, "databaseChangeLog: []\n");
+
+    var result = runner("toppleCatSchema").buildAndFail();
+
+    assertTrue(
+        result.getOutput().contains("unsupported or ambiguous declared database driver"),
+        result.getOutput());
+    assertNull(result.task(":compileTestJava"));
+    assertNull(result.task(":test"));
+  }
+
+  @Test
+  void multipleMainResourceLiquibaseRootsFailWithClearDiagnostic() throws Exception {
+    writeProject("");
+    Path resources = project.resolve("src/main/resources/db/changelog");
+    Files.createDirectories(resources);
+    Files.writeString(resources.resolve("db.changelog-master.yaml"), "databaseChangeLog: []\n");
+    Files.writeString(resources.resolve("master.xml"), "<databaseChangeLog/>\n");
+
+    var result = runner("toppleCatSchema").buildAndFail();
+
+    assertTrue(
+        result.getOutput().contains("Multiple main-resource Liquibase changelogs"),
+        result.getOutput());
+    assertNull(result.task(":compileTestJava"));
+    assertNull(result.task(":test"));
+  }
+
+  @Test
+  void uniqueLiquibaseRootWithoutPostgresEvidenceFailsWithoutGuessingAnEngine() throws Exception {
+    writeProject("");
+    Path root = project.resolve("src/main/resources/db/changelog/master.yaml");
+    Files.createDirectories(root.getParent());
+    Files.writeString(root, "databaseChangeLog: []\n");
+
+    var result = runner("toppleCatSchema").buildAndFail();
+
+    assertTrue(
+        result.getOutput().contains("no PostgreSQL JDBC driver is declared"), result.getOutput());
+    assertNull(result.task(":compileTestJava"));
+  }
+
+  @Test
+  void testOnlyPostgresDriverIsNotEngineEvidence() throws Exception {
+    writeProject(
+        """
+        dependencies { testRuntimeOnly 'org.postgresql:postgresql' }
+        """);
+    Path root = project.resolve("src/main/resources/db/changelog/master.yaml");
+    Files.createDirectories(root.getParent());
+    Files.writeString(root, "databaseChangeLog: []\n");
+
+    var result = runner("toppleCatSchema").buildAndFail();
+
+    assertTrue(
+        result.getOutput().contains("no PostgreSQL JDBC driver is declared"), result.getOutput());
+    assertNull(result.task(":compileTestJava"));
+    assertNull(result.task(":test"));
+  }
+
+  @Test
+  void missingExplicitSnapshotFailsWithoutGradleInputValidationError() throws Exception {
+    writeProject(
+        """
+        toppleCat { schema {
+            namespaces.set(['public'])
+            shareableTables.set(['public.account'])
+            snapshotFile.set(layout.projectDirectory.file('missing.json'))
+        } }
+        """);
+
+    var result = runner("toppleCatSchema").buildAndFail();
+
+    assertTrue(
+        result.getOutput().contains("Configured Liquibase snapshot file does not exist"),
+        result.getOutput());
+  }
+
+  @Test
   void ordinaryTestLoadsCompilerOwnedDescriptorsForNewScenarioAuthoring() throws Exception {
     writeProject("");
     writeScenarioAcceptance();
@@ -195,6 +326,107 @@ class ToppleCatPluginFunctionalTest {
     assertTrue(
         invalid.getOutput().contains("No ToppleCat Acceptance Methods"), invalid.getOutput());
     assertFalse(Files.exists(root.resolve("index.html")));
+  }
+
+  @Test
+  void sharedTableReviewNavigatesOfflineAndSealCoversReferencedSource() throws Exception {
+    writeProject("");
+    Files.createDirectories(project.resolve("src/test/java/example/schema"));
+    Files.writeString(
+        project.resolve("src/test/java/example/schema/UserAccountTable.java"),
+        """
+        package example.schema;
+        import io.github.samzhu.topplecat.junit.*;
+        @SpecTable(name = "public.user_account", title = "User account", columns = {
+          @SpecColumn(name = "email", type = "VARCHAR(120)", nullable = true, description = "Contact address")
+        })
+        public final class UserAccountTable {}
+        """);
+    Files.writeString(
+        project.resolve("src/test/java/example/SignInAcceptanceTest.java"),
+        sharedTableAcceptance("SignInAcceptanceTest", "AC-SIGN-IN"));
+    Files.writeString(
+        project.resolve("src/test/java/example/AccountSettingsAcceptanceTest.java"),
+        sharedTableAcceptance("AccountSettingsAcceptanceTest", "AC-ACCOUNT-SETTINGS"));
+    writePublicCase("sign-in", "AC-SIGN-IN", 100);
+    writePublicCase("account-settings", "AC-ACCOUNT-SETTINGS", 100);
+
+    runner("toppleCatReview").build();
+    Path bundle = project.resolve("build/topplecat/reports/review");
+    try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
+      client.getOptions().setThrowExceptionOnScriptError(true);
+      HtmlPage index = client.getPage(bundle.resolve("index.html").toUri().toURL());
+      HtmlPage firstSpec =
+          ((org.htmlunit.html.HtmlElement) index.querySelector(".review-class-list a")).click();
+      client.waitForBackgroundJavaScript(100);
+      assertEquals(1, firstSpec.querySelectorAll(".review-schema-table h3").getLength());
+      assertEquals(
+          "User account", firstSpec.querySelector(".review-schema-table h3").getTextContent());
+      assertEquals(
+          1,
+          firstSpec
+              .querySelectorAll("nav[aria-label='Specs that reference this table'] a")
+              .getLength());
+      assertEquals(
+          1,
+          firstSpec.querySelectorAll("nav[aria-label='Shared table definitions'] a").getLength());
+      HtmlPage nextSpec =
+          ((org.htmlunit.html.HtmlElement)
+                  firstSpec.querySelector("nav[aria-label='Specs that reference this table'] a"))
+              .click();
+      client.waitForBackgroundJavaScript(100);
+      assertTrue(nextSpec.asNormalizedText().contains("User account"));
+    }
+
+    runner("toppleCatReview", "--test-class", "example.SignInAcceptanceTest").build();
+    String selected = Files.readString(bundle.resolve("index.html"));
+    assertTrue(selected.contains("example.SignInAcceptanceTest"));
+    assertFalse(selected.contains("example.AccountSettingsAcceptanceTest"));
+    Path selectedPage =
+        bundle.resolve(
+            "classes/"
+                + io.github.samzhu.topplecat.core.Hashing.sha256(
+                    "example.SignInAcceptanceTest"
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                + "/data.json");
+    assertTrue(Files.readString(selectedPage).contains("VARCHAR(120)"));
+    assertFalse(Files.readString(selectedPage).contains("AccountSettingsAcceptanceTest"));
+
+    String lateEdit =
+        """
+        tasks.register('editSharedTableAfterCheck') {
+            doLast { file('src/test/java/example/schema/UserAccountTable.java').text = file('src/test/java/example/schema/UserAccountTable.java').text.replace('VARCHAR(120)', 'VARCHAR(121)') }
+        }
+        tasks.named('editSharedTableAfterCheck') { mustRunAfter('toppleCatCheck') }
+        tasks.named('toppleCatReview') { dependsOn('editSharedTableAfterCheck') }
+        """;
+    Path buildFile = project.resolve("build.gradle");
+    Files.writeString(buildFile, Files.readString(buildFile) + "\n" + lateEdit);
+    var staleReview = runner("toppleCatReview").buildAndFail();
+    assertTrue(
+        staleReview.getOutput().contains("changed after Spec Review check"),
+        staleReview.getOutput());
+    Files.writeString(buildFile, Files.readString(buildFile).replace(lateEdit, ""));
+    runner("toppleCatReview", "--test-class", "example.SignInAcceptanceTest").build();
+    assertTrue(Files.readString(selectedPage).contains("VARCHAR(121)"));
+
+    writeHiddenCase("reviewer-sign-in", "AC-SIGN-IN", 100);
+    writeHiddenCustodyMarker();
+    runner("toppleCatSeal").build();
+    Files.writeString(
+        project.resolve("src/test/java/example/schema/UserAccountTable.java"),
+        Files.readString(project.resolve("src/test/java/example/schema/UserAccountTable.java"))
+            .replace("VARCHAR(121)", "VARCHAR(254)"));
+    runner("toppleCatContractIntegrity").build();
+    String integrity =
+        Files.readString(project.resolve("build/topplecat/runs/current/contract-integrity.json"));
+    assertTrue(integrity.contains("UserAccountTable.java"), integrity);
+    var verify = runner("toppleCatVerify").buildAndFail();
+    assertTrue(verify.getOutput().contains("contract integrity"), verify.getOutput());
+    String feedback = Files.readString(project.resolve("build/topplecat/agent-feedback.json"));
+    assertFalse(feedback.contains("UserAccountTable"), feedback);
+    assertFalse(feedback.contains("AccountSettingsAcceptanceTest"), feedback);
+    assertFalse(feedback.contains("reviewer-sign-in"), feedback);
   }
 
   @Test
@@ -1352,6 +1584,22 @@ class ToppleCatPluginFunctionalTest {
     writeProject("", configuration);
   }
 
+  private static void writeMinimalSchemaSnapshot(Path path, String table) throws Exception {
+    Files.writeString(
+        path,
+        """
+        {"snapshot":{"objects":{
+          "liquibase.structure.core.Schema":[{"schema":{"snapshotId":"s","name":"public"}}],
+          "liquibase.structure.core.Table":[{"table":{"snapshotId":"t","name":"%s","schema":"schema#s"}}],
+          "liquibase.structure.core.Column":[{"column":{"snapshotId":"c","name":"id","order":"1","nullable":false,"relation":"table#t","type":{"typeName":"INTEGER"}}}],
+          "liquibase.structure.core.PrimaryKey":[],
+          "liquibase.structure.core.UniqueConstraint":[],
+          "liquibase.structure.core.ForeignKey":[]
+        }}}
+        """
+            .formatted(table));
+  }
+
   private void writeProjectWithConsumerPit(String configuration) throws Exception {
     writeProject(
         """
@@ -1422,6 +1670,20 @@ class ToppleCatPluginFunctionalTest {
             }
         }
         """);
+  }
+
+  private static String sharedTableAcceptance(String className, String acId) {
+    return """
+    package example;
+    import io.github.samzhu.topplecat.junit.*;
+    import example.schema.UserAccountTable;
+    @SpecTables(UserAccountTable.class)
+    class %s {
+      @ToppleAcceptanceTest("%s") void accepts(ToppleCase c, ToppleScenario s, Stage stage) { s.then(stage).check(c); }
+      static class Stage extends ToppleStage { void check(ToppleCase c) {} }
+    }
+    """
+        .formatted(className, acId);
   }
 
   private void writeTraditionalChineseScenarioAcceptance() throws Exception {

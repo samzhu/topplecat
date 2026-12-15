@@ -79,8 +79,8 @@ agent feedback。報告也會在 Mutation Testing 與容易陌生的卡片術語
 並用所選報告語言提供短說明。滑鼠移入或鍵盤聚焦會顯示說明；點擊或點按會讓說明保持開啟，
 直到審閱者關閉它。即使不打開說明，原本可見的結果與技術揭露仍然可讀。
 
-ToppleCat 0.4.0 需要以 JDK 25 啟動 Gradle daemon，使用端的驗收程式也必須以
-Java 25 為編譯目標。詳見[升級說明](docs/releases/0.4.0.zh-TW.md)。
+ToppleCat 0.5.0 使用 JDK 25 啟動 Gradle daemon，使用端的驗收程式也必須以 Java 25
+為編譯目標。詳見[0.5.0 發行說明](docs/releases/0.5.0.zh-TW.md)。
 
 ## 快速開始
 
@@ -90,7 +90,7 @@ Java 25 為編譯目標。詳見[升級說明](docs/releases/0.4.0.zh-TW.md)。
 npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agent codex -y
 ```
 
-核對技能版本為 0.4.0，審查後將 `.agents/skills/topplecat-acceptance/` 和 `skills-lock.json` 一起納入版控。若找不到技能，請在同一專案開新對話。
+核對技能版本為 0.5.0，審查後將 `.agents/skills/topplecat-acceptance/` 和 `skills-lock.json` 一起納入版控。若找不到技能，請在同一專案開新對話。
 
 ```text
 $topplecat-acceptance
@@ -100,7 +100,7 @@ $topplecat-acceptance
 
 [複製完整提示詞，從安裝、撰寫驗收到檢查結果](docs/guide/agent-prompts.zh-TW.md)。
 
-Gradle 外掛與 JUnit 套件可從 Maven Central 取得。請合併以下設定。
+請在下方兩處 repository 加入 Maven Central，並將設定合併至既有設定。
 完整的 Groovy 與 Kotlin 範例、多模組升級步驟及貢獻者專用流程，請見[使用端設定參考](.agents/skills/topplecat-acceptance/references/setup.md)。
 
 `settings.gradle.kts`：
@@ -124,11 +124,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.4.0"
+    id("io.github.samzhu.topplecat") version "0.5.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -177,6 +177,13 @@ Integrity 五條完全合成的路徑。每次 `./demo.sh <lesson>` 後，都能
 Class Javadoc 也能整理外部資料依據、資料模型與流程。Spec Review 只會把已檢查契約中的 AC 連到流程分支；待驗收分支與示意值仍是說明內容。請參考
 [合成登入範例](docs/examples/spec-review-reading/README.md)，查看 Java、YAML
 與離線繁體中文頁面。
+
+多個 Spec 共用資料表時，可將 `@SpecTable` 宣告在同一個 Java 類別，再由各驗收類別以
+`@SpecTables` 引用。若模組只有一個 Liquibase 入口檔，且主程式執行階段已宣告 PostgreSQL JDBC
+驅動程式，執行 `./gradlew toppleCatSchema` 即可更新共用的 Java 資料表定義，不必另外設定 schema。
+ToppleCat 會透過 Docker 相容環境，在暫時的 PostgreSQL 資料庫中套用資料庫遷移。擷取所需套件會另外載入，
+不會解析專案的測試相依套件。若沒有資料庫遷移或 snapshot，現有資料表定義會保留。設定與疑難排解請見
+[撰寫指南](docs/guide/authoring.md#share-table-definitions-and-refresh-them)。
 
 ## 最小驗收契約
 
@@ -256,6 +263,7 @@ ToppleCat 從可執行驗收邊界開始：
 - [架構](docs/architecture.md)
 - [詞彙表](GLOSSARY.md)
 - [文件索引](docs/README.md)
+- [0.5.0 發行說明](docs/releases/0.5.0.zh-TW.md)
 - [0.4.0 發行說明](docs/releases/0.4.0.zh-TW.md)
 - [上一版發行說明：0.3.0](docs/releases/0.3.0.zh-TW.md)
 - [0.2.0 發行說明](docs/releases/0.2.0.zh-TW.md)

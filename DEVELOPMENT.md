@@ -29,6 +29,7 @@ additional reading.
 | Change HTML/JSON reports or audience boundaries | [`docs/architecture.md`](docs/architecture.md), [`docs/guide/verification-and-evidence.md`](docs/guide/verification-and-evidence.md) | `topplecat-report/` |
 | Change Gradle tasks, source-set custody, verification runs, or PIT integration | [`docs/architecture.md`](docs/architecture.md), [`docs/guide/verification-and-evidence.md`](docs/guide/verification-and-evidence.md), [`docs/guide/troubleshooting.md`](docs/guide/troubleshooting.md) | `topplecat-gradle-plugin/` |
 | Change a reproducible consumer example | [`samples/README.md`](samples/README.md) and that sample's `README.md` and `TUTORIAL.md` | `samples/` |
+| Change shared table refresh behavior or its user guidance | [`docs/architecture.md`](docs/architecture.md) and [`docs/guide/authoring.md`](docs/guide/authoring.md#share-table-definitions-and-refresh-them) | Product docs, guides, skills, READMEs, and bilingual site |
 | Change release-gate infrastructure | [`CONTRIBUTING.md`](CONTRIBUTING.md), [`docs/validation/README.md`](docs/validation/README.md), [CI workflow](.github/workflows/ci.yml) | Maintainer test infrastructure and `scripts/` |
 | Change the project website | [`site/README.md`](site/README.md) | `site/` |
 | Change the hero animation, composition, or timing | [`site/ANIMATION.md`](site/ANIMATION.md), [`site/src/assets/README.md`](site/src/assets/README.md), [visual reference](docs/images/topplecat-readme-hero.png) | `site/src/App.jsx`, `site/src/styles.css`, `site/src/assets/` |
@@ -87,7 +88,7 @@ then delete the record.
 
 ## Local prerequisites
 
-ToppleCat 0.4.0 builds and runs on JDK 25. Its Java modules
+ToppleCat 0.5.0 builds and runs on JDK 25. Its Java modules
 compile with `--release 25`, and adopting acceptance source also compiles with
 `--release 25`. Core development also uses:
 

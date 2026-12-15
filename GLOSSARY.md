@@ -45,6 +45,20 @@ table, column, and constraint declarations. It describes the authored model;
 it does not establish a business rule or database behavior.
 _Avoid_: generated schema, inferred requirement
 
+**Reviewed Table Catalog／審閱資料表目錄**:
+The explicitly shared Java table definitions referenced by one or more
+acceptance classes. Spec Review resolves and displays those definitions from
+the checked compiler projection. A catalog describes structure; it does not
+prove that an Acceptance Method writes or reads the described data.
+_Avoid_: inferred schema, database truth
+
+**Observed Schema／觀測到的資料庫結構**:
+The structural inventory captured by the plugin-owned disposable rebuild from
+project migrations, or imported from an explicit snapshot. Its coverage
+describes which application objects the source made available; it is not the
+Reviewed Table Catalog or an Executable Contract.
+_Avoid_: database state, restored database
+
 ## Verification safeguards
 
 **Hidden Tests／隱藏測試**:

@@ -10,8 +10,9 @@ and [Traditional Chinese documentation](https://topplecat.samzhu.dev/docs/zh-TW/
 ## Install ToppleCat
 
 Run the Gradle daemon on JDK 25 and target Java 25 in the adopting project.
-Use Maven Central for both the plugin marker and the libraries in
-`settings.gradle.kts`. See the [upgrade notes](../releases/0.4.0.md).
+ToppleCat 0.5.0 uses JDK 25 for Gradle and Java 25 for consumer acceptance
+source. Add Maven Central to both repositories in `settings.gradle.kts`. See
+the [0.5.0 release notes](../releases/0.5.0.md).
 For runnable Groovy and Kotlin setup files, multi-module Spring Boot upgrades,
 and separate contributor instructions, use the [consumer setup reference](../../.agents/skills/topplecat-acceptance/references/setup.md).
 
@@ -29,16 +30,21 @@ dependencyResolutionManagement {
 }
 ```
 
+For a pre-publication preview before `0.5.0` is available from Maven Central,
+run `./gradlew publishToMavenLocal` in the ToppleCat checkout and put
+`mavenLocal()` before `mavenCentral()` in both repository lists. Remove the
+local repository entry when you use the published artifact.
+
 Then configure `build.gradle.kts`:
 
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.4.0"
+    id("io.github.samzhu.topplecat") version "0.5.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -46,7 +52,7 @@ dependencies {
 tasks.test { useJUnitPlatform() }
 ```
 
-ToppleCat 0.4.0 runs on JDK 25 and uses Java 25 bytecode.
+ToppleCat 0.5.0 runs on JDK 25 and uses Java 25 bytecode.
 Consumer acceptance source also targets Java 25. `toppleCatInit` can add a
 non-destructive starter to an empty consumer project.
 
@@ -73,7 +79,7 @@ npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agen
 ```
 
 Review and commit `.agents/skills/topplecat-acceptance/` and `skills-lock.json`
-together. Check that the skill targets ToppleCat 0.4.0. If needed, open a new
+together. Check that the skill targets ToppleCat 0.5.0. If needed, open a new
 Codex session in this project. Try this before asking for code:
 
 ```text

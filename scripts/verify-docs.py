@@ -11,8 +11,7 @@ from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parent.parent
-CURRENT_RELEASE_VERSION = "0.4.0"
-MAVEN_CENTRAL_VERSION = "0.4.0"
+CURRENT_RELEASE_VERSION = "0.5.0"
 PRIVATE_SECTIONS = {"grimo", "history", "decisions", "deepwiki", "maintainers"}
 SECRET_TOKENS = ("coupon-hidden-800", "customer-2", "ReviewerBoundary")
 LEGACY_REPORT_NAMES = ("spec.html", "review.html")
@@ -107,6 +106,8 @@ EXPECTED_RELEASE_FILES = {
     "0.2.2.zh-TW.md",
     "0.3.0.md",
     "0.3.0.zh-TW.md",
+    "0.4.0.md",
+    "0.4.0.zh-TW.md",
     *CURRENT_RELEASE_FILES,
 }
 RELEASE_NOTE = re.compile(r"^(\d+\.\d+\.\d+)(\.zh-TW)?\.md$")
@@ -323,8 +324,38 @@ def main() -> int:
                 )
     site_release = (ROOT / "site/docs/en/release-notes.md").read_text(encoding="utf-8")
     site_release_zh = (ROOT / "site/docs/zh-TW/release-notes.md").read_text(encoding="utf-8")
-    if "Maven Central" not in site_release or "Maven Central" not in site_release_zh:
-        failures.append("site current release notes must state the Maven Central publication boundary")
+    for relative, text in (("site/docs/en/release-notes.md", site_release),
+                           ("site/docs/zh-TW/release-notes.md", site_release_zh)):
+        if CURRENT_RELEASE_VERSION not in text or not unpublished_claim_is_safe(text):
+            failures.append(f"{relative}: current notes must use {CURRENT_RELEASE_VERSION} without claiming Central availability")
+        if relative.endswith("/en/release-notes.md"):
+            if "retired Markdown `--spec` option remains unsupported" not in text:
+                failures.append(f"{relative}: must identify retired Markdown --spec as unsupported")
+        elif "已停用的 Markdown `--spec` 選項仍不受支援" not in text:
+            failures.append(f"{relative}: must identify retired Markdown --spec as unsupported")
+    for relative in ("docs/releases/0.5.0.md", "docs/releases/0.5.0.zh-TW.md"):
+        if "{#" in (ROOT / relative).read_text(encoding="utf-8"):
+            failures.append(f"{relative}: GitHub release notes must not contain MkDocs anchor attributes")
+    coordinate_surfaces = (
+        "README.md",
+        "README.zh-TW.md",
+        ".agents/skills/topplecat-acceptance/references/setup.md",
+        "site/docs/en/getting-started.md",
+        "site/docs/zh-TW/getting-started.md",
+        "site/src/App.jsx",
+        "samples/junit-cart-orders/build.gradle.kts",
+        "samples/spring-boot-cart-orders/build.gradle.kts",
+        "integration-tests/mutation-gate/build.gradle.kts",
+    )
+    for relative in coordinate_surfaces:
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        if f'version "{CURRENT_RELEASE_VERSION}"' not in text:
+            failures.append(f"{relative}: missing Gradle plugin coordinate {CURRENT_RELEASE_VERSION}")
+        if f"topplecat-junit:{CURRENT_RELEASE_VERSION}" not in text:
+            failures.append(f"{relative}: missing JUnit coordinate {CURRENT_RELEASE_VERSION}")
+    example_build = (ROOT / "docs/examples/spec-review-reading/build.gradle.kts").read_text(encoding="utf-8")
+    if f"topplecat-junit:{CURRENT_RELEASE_VERSION}" not in example_build:
+        failures.append("docs/examples/spec-review-reading: JUnit coordinate does not match the current release")
     current_policy_documents = (
         "README.md",
         "README.zh-TW.md",
@@ -338,14 +369,16 @@ def main() -> int:
         "docs/guide/verification-and-evidence.md",
         "docs/guide/troubleshooting.md",
         "docs/validation/README.md",
-        "docs/releases/0.4.0.md",
-        "docs/releases/0.4.0.zh-TW.md",
+        "docs/releases/0.5.0.md",
+        "docs/releases/0.5.0.zh-TW.md",
         "site/docs/en/getting-started.md",
         "site/docs/zh-TW/getting-started.md",
         "site/docs/en/authoring-contracts.md",
         "site/docs/zh-TW/authoring-contracts.md",
         "site/docs/en/release-notes.md",
         "site/docs/zh-TW/release-notes.md",
+        "docs/guide/getting-started.md",
+        ".agents/skills/topplecat-acceptance/references/setup.md",
     )
     for relative in current_policy_documents:
         text = (ROOT / relative).read_text(encoding="utf-8")
@@ -360,25 +393,21 @@ def main() -> int:
             failures.append(f"{relative}: only Verify supports --ac, use --test-class with Review")
         if re.search(r"toppleCat(?:Check|Review|Verify) +--spec\b", workflow_text):
             failures.append(f"{relative}: current workflow selects Java classes or ACs")
-    for readme, required_unreleased in (
-        (ROOT / "README.md", "not been published to Maven Central"),
-        (ROOT / "README.zh-TW.md", "尚未發布到 Maven Central"),
-    ):
+    for readme in (ROOT / "README.md", ROOT / "README.zh-TW.md"):
         readme_text = readme.read_text(encoding="utf-8")
-        normalized_readme = " ".join(readme_text.split())
         if CURRENT_RELEASE_VERSION not in readme_text:
             failures.append(f"{readme.name}: missing current release {CURRENT_RELEASE_VERSION}")
-        if CURRENT_RELEASE_VERSION == MAVEN_CENTRAL_VERSION:
-            if required_unreleased in normalized_readme or "mavenLocal()" in readme_text or "publishToMavenLocal" in readme_text:
-                failures.append(f"{readme.name}: remove obsolete local publication steps")
-            for block in ("pluginManagement", "dependencyResolutionManagement"):
-                if not re.search(rf"{block}\s*{{\s*repositories\s*{{[^}}]*mavenCentral\(\)", readme_text):
-                    failures.append(f"{readme.name}: {block} must include Maven Central")
-            continue
-        if required_unreleased not in normalized_readme or not unpublished_claim_is_safe(readme_text):
-            failures.append(f"{readme.name}: {CURRENT_RELEASE_VERSION} must not be described as published to Maven Central")
-        if "publishToMavenLocal" not in readme_text or "mavenLocal()" not in readme_text:
-            failures.append(f"{readme.name}: candidate setup must show publishToMavenLocal and mavenLocal()")
+        if not unpublished_claim_is_safe(readme_text):
+            failures.append(f"{readme.name}: do not claim {CURRENT_RELEASE_VERSION} is available from Maven Central")
+        if "publishToMavenLocal" in readme_text or "mavenLocal()" in readme_text:
+            failures.append(f"{readme.name}: consumer setup must use Maven Central coordinates")
+        for block in ("pluginManagement", "dependencyResolutionManagement"):
+            if not re.search(rf"{block}\s*{{\s*repositories\s*{{[^}}]*mavenCentral\(\)", readme_text):
+                failures.append(f"{readme.name}: {block} must include Maven Central")
+        if f'io.github.samzhu.topplecat") version "{CURRENT_RELEASE_VERSION}"' not in readme_text:
+            failures.append(f"{readme.name}: Gradle plugin coordinate must use {CURRENT_RELEASE_VERSION}")
+        if f"topplecat-junit:{CURRENT_RELEASE_VERSION}" not in readme_text:
+            failures.append(f"{readme.name}: JUnit coordinate must use {CURRENT_RELEASE_VERSION}")
     false_claim = f"ToppleCat {CURRENT_RELEASE_VERSION} has been published to Maven Central."
     if unpublished_claim_is_safe(false_claim):
         failures.append(f"README guard self-test did not reject a {CURRENT_RELEASE_VERSION} Maven Central claim")
@@ -547,7 +576,11 @@ def main() -> int:
             "--test-class",
             "--ac",
             "toppleCatSeal",
-            "publishToMavenLocal",
+            "snapshotFile",
+            "namespaces",
+            "shareableTables",
+            "VARCHAR(120)",
+            "VARCHAR(254)",
             CURRENT_RELEASE_VERSION,
         )
         for release in (english_release, chinese_release):
@@ -557,6 +590,16 @@ def main() -> int:
                     failures.append(
                         f"{release.relative_to(ROOT)}: missing synchronized {CURRENT_RELEASE_VERSION} change {marker}"
                     )
+            if release == english_release:
+                if "retired Markdown `--spec` option remains unsupported" not in text:
+                    failures.append(f"{release.relative_to(ROOT)}: must identify retired Markdown --spec as unsupported")
+                if re.search(r"(?:--spec).{0,80}(?:remain|remains|still) supported", text, re.IGNORECASE):
+                    failures.append(f"{release.relative_to(ROOT)}: must not claim --spec is supported")
+            else:
+                if "已停用的 Markdown `--spec` 選項仍不受支援" not in text:
+                    failures.append(f"{release.relative_to(ROOT)}: must identify retired Markdown --spec as unsupported")
+                if re.search(r"`--spec`.{0,40}(?:仍受支援|仍可使用|可直接使用)", text):
+                    failures.append(f"{release.relative_to(ROOT)}: must not claim --spec is supported")
 
     for relative in SDK_REFERENCE_DOCUMENTS:
         document = ROOT / relative

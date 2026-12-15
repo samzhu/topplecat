@@ -15,6 +15,35 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+val schemaRebuildTestRuntime by configurations.creating {
+    isCanBeResolved = true
+    isCanBeConsumed = false
+}
+
+dependencies {
+    schemaRebuildTestRuntime("org.testcontainers:testcontainers-postgresql:2.0.5")
+    schemaRebuildTestRuntime("org.postgresql:postgresql:42.7.14")
+    schemaRebuildTestRuntime("org.liquibase:liquibase-core:5.0.4")
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform {
+        excludeTags("schema-rebuild")
+    }
+}
+
+tasks.register<Test>("schemaRebuildTest") {
+    group = "verification"
+    description = "Runs opt-in PostgreSQL schema rebuild integration tests."
+    val testSourceSet = sourceSets.getByName("test")
+    testClassesDirs = testSourceSet.output.classesDirs
+    classpath = testSourceSet.runtimeClasspath + schemaRebuildTestRuntime
+    useJUnitPlatform {
+        excludeTags.clear()
+        includeTags("schema-rebuild")
+    }
+}
+
 gradlePlugin {
     plugins {
         create("topplecat") {

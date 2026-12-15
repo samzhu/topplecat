@@ -1,6 +1,7 @@
 package io.github.samzhu.topplecat.report;
 
 import io.github.samzhu.topplecat.core.Hashing;
+import io.github.samzhu.topplecat.core.ReviewDocument;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -65,8 +66,10 @@ public final class HtmlBundleWriter {
     copy("assets/report.js", assets.resolve("report.js"));
     List<ReviewIndexEntry> index = new ArrayList<>();
     Set<String> paths = new HashSet<>();
-    for (JavaClassReview view :
-        classes.stream().sorted(Comparator.comparing(JavaClassReview::className)).toList()) {
+    List<JavaClassReview> ordered =
+        classes.stream().sorted(Comparator.comparing(JavaClassReview::className)).toList();
+    for (JavaClassReview original : ordered) {
+      JavaClassReview view = withTableNavigation(original, ordered);
       String directory =
           "classes/" + Hashing.sha256(view.className().getBytes(StandardCharsets.UTF_8));
       if (!paths.add(directory)) {
@@ -79,6 +82,60 @@ public final class HtmlBundleWriter {
       index.add(new ReviewIndexEntry(view.className(), view.title(), directory + "/index.html"));
     }
     writePage(output, ReportJson.writeJavaClassReviewIndex(index), language, "assets/");
+  }
+
+  private static JavaClassReview withTableNavigation(
+      JavaClassReview view, List<JavaClassReview> selectedClasses) {
+    List<ReviewDocument.Table> tables =
+        view.document().tables().stream()
+            .map(table -> {
+              boolean shared =
+                  !table.sourceClass().isBlank() && !table.sourceClass().equals(view.className());
+              String anchor =
+                  shared
+                      ? "review-shared-table-"
+                          + Hashing.sha256(table.name().getBytes(StandardCharsets.UTF_8))
+                              .substring(0, 16)
+                      : "";
+              List<ReviewDocument.SpecReference> references =
+                  shared
+                      ? selectedClasses.stream()
+                          .filter(candidate -> !candidate.className().equals(view.className()))
+                          .filter(candidate ->
+                              candidate.document().tables().stream()
+                                  .anyMatch(candidateTable ->
+                                      candidateTable.sourceClass().equals(table.sourceClass())
+                                          && candidateTable.name().equals(table.name())))
+                          .map(candidate ->
+                              new ReviewDocument.SpecReference(
+                                  candidate.className(),
+                                  "../../classes/"
+                                      + Hashing.sha256(
+                                          candidate.className().getBytes(StandardCharsets.UTF_8))
+                                      + "/index.html"))
+                          .toList()
+                      : List.of();
+              return new ReviewDocument.Table(
+                  table.name(),
+                  table.title(),
+                  table.columns(),
+                  table.constraints(),
+                  table.sourceClass(),
+                  anchor,
+                  references);
+            })
+            .toList();
+    ReviewDocument document =
+        new ReviewDocument(view.document().markdown(), view.document().links(), tables);
+    return new JavaClassReview(
+        view.className(),
+        view.title(),
+        view.classJavadoc(),
+        view.view(),
+        view.acceptanceJavadocs(),
+        view.stepSources(),
+        document,
+        view.acceptanceDocuments());
   }
 
   record ReviewIndexEntry(String className, String title, String path) {}

@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: classpath-root-sql
+      author: synthetic
+      changes:
+        - sqlFile:
+            path: db/changelog/create-profile.sql
+            splitStatements: false
+  - changeSet:
+      id: changelog-relative-sql
+      author: synthetic
+      changes:
+        - sqlFile:
+            path: profile-extra.sql
+            relativeToChangelogFile: true
+            splitStatements: false

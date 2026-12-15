@@ -22,12 +22,14 @@ public and reviewer handoffs. This script validates the authored fixtures.
 It does not access Maven repositories. See the Gradle TestKit suite for
 execution behavior.
 
-To check the acceptance skill against released artifacts, run
+To check the acceptance skill against a published artifact, run
 `scripts/smoke-acceptance-skill-central.sh /path/to/evidence`. This separate,
-network-dependent smoke creates a temporary consumer with an isolated Gradle
-cache, resolves version `0.4.0` without `mavenLocal()`, captures the foreign
-key diagnostic, compiles the corrected Java and YAML example, and generates
-Spec Review. It does not run as part of `validate-skill.sh`.
+network-dependent historical smoke creates a temporary consumer with an
+isolated Gradle cache, resolves the previously published `0.4.0` without
+`mavenLocal()`, captures the foreign key diagnostic, compiles the corrected
+Java and YAML example, and generates Spec Review. It does not run as part of
+`validate-skill.sh`; current `0.5.0` coordinates are checked without requiring
+that version to exist on Maven Central.
 
 The consumer compatibility script runs the supported Java 25 source target
 on JDK 25 and completes ordinary acceptance and formal verification.

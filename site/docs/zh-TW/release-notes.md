@@ -1,6 +1,6 @@
 ---
-title: ToppleCat 0.4.0 發行說明
-description: 升級至 JDK 25，使用結構化 Java 註解撰寫離線規格書。
+title: ToppleCat 0.5.0 發行說明
+description: 共用經審閱的 Java 資料表定義，並用明確的結構擷取工作更新。
 page_id: release-notes
 language_code: zh-TW
 language_name: 繁體中文
@@ -15,48 +15,44 @@ copy_label: 複製 Markdown
 copied_label: 已複製
 ---
 
-# ToppleCat 0.4.0 發行說明 {#current-release}
+# ToppleCat 0.5.0 {#current-release}
 
-現在可以直接用 Java 撰寫易讀的規格書，不必手寫 HTML，也不用另外維護一份測試案例表。
+Liquibase 將 `email` 從 `VARCHAR(120)` 擴大到 `VARCHAR(254)` 後，執行一次 `./gradlew toppleCatSchema`。提交前檢查產生的差異，並確認相關 Spec 都反映更新後的欄位；例如登入與帳戶設定若共用帳號資料表，兩邊都要一併確認。驗收仍會分別核對 API 回應，並獨立讀回資料庫中的信箱。
 
-## 升級至 JDK 25 {#jdk-25}
+## 共用資料表定義
 
-**不相容變更。** Gradle 與契約編譯器都需要完整的 JDK 25。請將採用專案的 Java
-工具鏈與編譯目標一併設為 25。四個模組都使用 Java 25 位元碼。只調整測試工具鏈，
-不會更換 Gradle daemon 使用的 JVM。
+在 `src/test/java` 的 Java 類別上宣告 `@SpecTable`，再由驗收類別使用 `@SpecTables` 引用。Spec Review 會建立 Spec 與資料表的連結；資料表只會反向連到目前選取契約中的 Specs。既有在驗收類別內宣告的 `@SpecTable` 仍可使用。
 
-請從 Maven Central 安裝 Gradle 外掛與 `topplecat-junit`，兩者版本皆為 `0.4.0`。
-在採用專案的 settings 中，將 Maven Central 加入
-`pluginManagement.repositories` 與 `dependencyResolutionManagement.repositories`。
-Groovy、Kotlin 與多模組範例請見[使用端設定參考](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)。
+引用的 Java 原始碼會納入完整 Mechanical Seal，即使 Review 只選一個類別也一樣。已封存內容變更時，仍須重新 Review 和 Reseal。資料表定義描述結構，不會增加斷言，也無法證明資料庫行為。
 
-## 在 Java 中寫清楚業務流程
+## 更新資料表目錄
 
-用 `///` Markdown Javadoc 說明流程，以 `{@link #methodName}` 將分支連到驗收方法。
-使用 `@SpecTable` 宣告資料表、`@SpecColumn` 描述欄位、`@SpecConstraint` 列出具名約束。
-宣告有誤時，Check 會指出 Java 原始碼位置。既有的傳統 Javadoc 仍可閱讀。
+執行 `./gradlew toppleCatSchema` 可更新目前模組；子專案請使用限定 task 路徑。不需要 schema 設定。工作會檢查主程式資源與已宣告的 PostgreSQL driver，不解析使用端依賴、不啟動 Spring，也不執行測試。
 
-在[登入範例](https://github.com/samzhu/topplecat/tree/main/docs/examples/spec-review-reading)中，審閱者可以從再次登入的流程，
-找到保留使用者已修改信箱的規則，再比對 API 回應與實際儲存的帳號資料。
-新版 `topplecat-acceptance` 技能也會引導 Agent 分別核對兩者。
-可執行契約仍由 Java 步驟與 JSON 或 YAML 型別案例組成。
+若要套用資料庫結構變更檔，主程式資源中必須只有一個明確的 Liquibase 主入口，主程式執行階段也必須宣告 PostgreSQL JDBC driver。符合這些條件後，重建還需要 Docker 相容的容器執行環境。ToppleCat 會使用固定版本的獨立擷取相依套件，在自己的暫時 PostgreSQL 容器中套用變更檔；不會連接專案的 `DataSource`、使用專案憑證，也不會使用測試執行階段。Liquibase 管理的資料表不會列入產生目錄。設定與診斷方式請見[撰寫指南](https://github.com/samzhu/topplecat/blob/0.5.0/docs/guide/authoring.md#share-table-definitions-and-refresh-them)。
 
-## 離線閱讀規格書
+`namespaces` 留空時，工作會尋找應用程式使用的資料庫結構，並排除 PostgreSQL 系統資料表、由擴充功能管理的資料表，以及 Liquibase 資料表。`shareableTables` 可限制產生的內容。沒有資料庫結構變更檔且未提供 snapshot 時，工作會正常結束，不會管理或產生資料表類別。離線匯入 JSON snapshot 時，請設定 `snapshotFile`、`namespaces` 和 `shareableTables`。Check、test、Review 和 Verify 都不會啟動擷取。私有結構清單和報告留在 `build/topplecat/schema/`。擷取失敗時，手寫檔案和上一版產生結果都會保留。提交前請檢查產生的 Java 差異，不要手動修改產生檔案。結構差異不會改變 Gate 判定。
 
-導覽列會並列 AC 編號與情境標題。審閱者可以對照編譯出的 Scenario 和 Examples，
-逐筆查看輸入與預期值。在窄螢幕上，寬表可在區塊內捲動。有效的 JSON 物件與陣列
-會自動縮排及上色，保留數字精度與鍵順序。其他程式碼範例保留原文。
-開啟 `build/topplecat/reports/review/index.html` 時，請保留整份報表資料夾。
+## 封存完整契約
 
-## 選擇驗收範圍
+已停用的 Markdown `--spec` 選項仍不受支援。Review 和 Verify 可用 `--test-class` 指定 Java 測試類別，Verify 也可用 `--ac` 指定 AC。`toppleCatSeal` 永遠封存完整契約。
 
-舊的 `--spec` 選項已停用。Check 和 `toppleCatSeal` 涵蓋完整契約。
-Review 和 Verify 都支援 `--test-class`。只有 Verify 支援重複指定 `--ac`，
-每次執行擇一使用。規格書呈現待驗收內容，執行結果請查看當次 Verify 的證據。
+## 升級
 
-## 手動清理舊輸出 {#manual-output-cleanup}
+Gradle plugin 和 JUnit library 都使用版本 `0.5.0`。既有在驗收類別內宣告的 `@SpecTable` 仍受支援。請將已停用的 `--spec` 選項改為 `--test-class`，或在 Verify 使用 `--ac`。
 
-升級前，請手動移除 `build/topplecat/` 下過期的規格書 HTML 與 `evidence.json`。
-請保留審閱者保管的資料、Java 原始碼與所有案例。升級後重新產生規格書與驗證證據。
+## 需求 {#jdk-25}
 
-[撰寫指南](authoring-contracts.md) · [驗證指南](verification-and-evidence.md)
+請使用 JDK 25 執行 Gradle，使用端驗收程式碼必須以 Java 25 為目標。若擷取工作需要套用資料庫結構變更檔，必須使用 Docker 相容的容器執行環境。
+
+## 手動移除舊報告 {#manual-output-cleanup}
+
+升級前，請刪除 `build/topplecat/` 下過期的 Spec Review HTML 與 `evidence.json`。保留 Reviewer Custody 和專案原始碼。升級後執行 Check 和 Review，再執行 Verify 產生新的當次證據。
+
+## 完整變更
+
+[比較 0.4.0 與 0.5.0](https://github.com/samzhu/topplecat/compare/0.4.0...0.5.0)
+
+## 0.4.0 發行紀錄 {#release-040}
+
+ToppleCat 0.4.0 推出以 Java 撰寫的 Spec Review，並要求使用 JDK 25 執行 Gradle 和契約編譯器。四個模組都以 Java 25 編譯。此版新增 Markdown Javadoc、結構化 Java 資料表宣告、離線 Review 導覽、範圍選擇，以及更清楚的 JSON 和報告閱讀方式。請看 [0.4.0 發行說明](https://github.com/samzhu/topplecat/blob/0.5.0/docs/releases/0.4.0.zh-TW.md)。

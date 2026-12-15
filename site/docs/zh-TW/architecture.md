@@ -22,7 +22,7 @@ copied_label: Copied
 
 要把這套流程加進專案，先讀[開始使用](getting-started.md#ai-assisted-authoring)。
 
-ToppleCat 0.4.0 使用 JDK 25 建置與執行，編譯目標為 Java 25，並使用 daemon 的 JDK 25
+ToppleCat 0.5.0 使用 JDK 25 建置與執行，編譯目標為 Java 25，並使用 daemon 的 JDK 25
 system compiler。使用端 source target 為 Java 25。
 
 ## 一次交付的完整流程 {#execution-flow}
@@ -67,11 +67,32 @@ ToppleCat 判斷結果的依據。產生的 JSON 與 HTML 只說明檢查內容�
 | 模組 | 負責內容 |
 | --- | --- |
 | `topplecat-core` | 案例、證據、審閱資料保管、性質檢查與安全回饋的資料模型 |
-| `topplecat-junit` | 驗收標記、案例資料、情境執行、預期值檢查與性質導向測試 |
-| `topplecat-report` | 私人的 Spec Review 與 Verification Report |
-| `topplecat-gradle-plugin` | Gradle 命令、執行順序、驗證範圍、完整性與 mutation 檢查 |
+| `topplecat-junit` | 驗收標記、案例資料、共用資料表引用、情境執行、預期值檢查與性質導向測試 |
+| `topplecat-report` | 私人的 Spec Review 與 Verification Report，包含共用資料表連結 |
+| `topplecat-gradle-plugin` | Gradle 命令、結構擷取、原始碼更新、執行順序、驗證範圍、完整性與 mutation 檢查 |
 
 公開網站和可執行範例用來說明、驗收產品本身，不是額外的執行模組。
+
+## 共用資料表與結構擷取 {#shared-table-catalog}
+
+驗收類別可保留 inline `@SpecTable`，也可用 `@SpecTables` 引用 Java 類別。Compiler 會將引用的
+Java 原始碼納入完整契約封存。Review 會建立 Spec 與資料表連結，反向連結只列出目前選取 bundle
+中的 Specs。
+
+採用團隊執行 `toppleCatSchema` 以更新共用資料表類別，不需要 schema 設定。工作只檢查 main resources
+和已宣告的依賴，不解析依賴、不啟動 Spring，也不執行專案測試。Spring Boot 預設 Liquibase root 是
+`src/main/resources/db/changelog/db.changelog-master.yaml`。若 root 唯一，且專案宣告支援的
+PostgreSQL driver，plugin 會進行自有的一次性 rebuild。證據模糊或不支援時會清楚失敗。Plugin 會在
+自己的暫時 PostgreSQL instance 套用 migrations，再回傳經篩選的 `inventory.tables()`，包含應用程式
+namespaces，並排除 internal、extension-owned 與 Liquibase 資料表。`namespaces` 留空會自動尋找這些
+namespace；預設產生全部回傳資料表，只有設定 `shareableTables` 才會縮小輸出。
+
+沒有 changelog 且未提供明確 snapshot 時，工作會以 unmanaged 成功結束並保留來源。手動 Liquibase JSON
+snapshot 使用 `snapshotFile`、`namespaces` 和 `shareableTables`。工作不會使用專案的 `DataSource`、URL、
+credentials、test runtime 或開發資料庫。Check、test、Review 和 Verify 都不會啟動擷取。
+
+私有 inventory 和報告留在 `build/topplecat/schema/`，不會成為契約輸入。工作先驗證再替換受管理的 Java，
+保留手寫與範圍外檔案，失敗時保留舊版。結構差異和涵蓋缺口供人審閱，不會改變 Gate 判定，也無法證明業務行為。
 
 ## 為什麼要分開檢查
 

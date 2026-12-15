@@ -16,7 +16,7 @@
       'property.declarations': 'Property declarations', 'property.tries': '{0} tries, at most {1} discards and {2} shrinks.', 'property.details': 'Property source and technical details',
       'advisory.heading': 'Contract Quality Advisories', 'advisory.description': 'These reviewer-only observations are non-blocking. They do not add a business rule, change an execution result, or alter a Gate.', 'advisory.for': 'for', 'advisory.publicRows': 'Public rows: {0}.', 'advisory.reviewerRows': 'Reviewer rows: {0}.',
       'review.material': 'Executable Scenario and typed cases', 'review.noRows': 'No typed case rows were recorded.',
-      'review.schema': 'Structured data model', 'review.column': 'Column', 'review.type': 'Type', 'review.nullable': 'Nullable', 'review.description': 'Description', 'review.rule': 'Rule', 'review.default': 'Default value', 'review.yes': 'Yes', 'review.no': 'No', 'review.unspecified': 'Not specified', 'review.constraints': 'Constraints for {0}', 'review.constraint': 'Constraint', 'review.kind': 'Kind', 'review.columns': 'Columns', 'review.references': 'References', 'review.PRIMARY_KEY': 'Primary key', 'review.UNIQUE': 'Unique', 'review.FOREIGN_KEY': 'Foreign key',
+      'review.schema': 'Structured data model', 'review.column': 'Column', 'review.type': 'Type', 'review.nullable': 'Nullable', 'review.description': 'Description', 'review.rule': 'Rule', 'review.default': 'Default value', 'review.generation': 'Generation', 'review.yes': 'Yes', 'review.no': 'No', 'review.unspecified': 'Not specified', 'review.constraints': 'Constraints for {0}', 'review.constraint': 'Constraint', 'review.kind': 'Kind', 'review.columns': 'Columns', 'review.references': 'References', 'review.PRIMARY_KEY': 'Primary key', 'review.UNIQUE': 'Unique', 'review.FOREIGN_KEY': 'Foreign key', 'review.sharedTables': 'Shared table definitions', 'review.usedBy': 'Specs that reference this table',
       'review.examples': 'Examples. Prepared, not executed', 'review.commonScenario': 'Common Scenario from the compiler', 'review.exampleCaseId': 'caseId', 'review.exampleVisibility': 'Visibility', 'review.publicCase': 'Public case', 'review.reviewerCase': 'Reviewer case', 'review.missing': 'Missing from this row',
       'review.notice': 'Specification prepared, not executed', 'review.outline': 'On this page', 'review.outlineNav': 'Page navigation', 'review.advisories': 'Advisories',
       'review.classes': 'Java acceptance classes', 'review.classIndex': 'Spec Review index', 'review.classContext': 'Feature context', 'review.methodContext': 'Scenario context and reference examples', 'review.stepSource': 'Step source', 'review.stepSources': 'Step source links', 'review.stepSourceUnavailable': 'No Step source is available for this case.', 'review.stepUnavailable': 'Step source is unavailable.', 'review.expandCode': 'Show code example', 'review.classMethodDescription': 'Source of the Acceptance Method for this AC.', 'review.headingLink': 'Section: {0}', 'review.captionLink': 'Table: {0}', 'verification.scopeFromClass': 'Java acceptance class {0}',
@@ -44,7 +44,7 @@
       'property.declarations': 'Property 宣告', 'property.tries': '{0} 次嘗試，最多 {1} 次捨棄與 {2} 次縮減。', 'property.details': 'Property 原始碼與技術細節',
       'advisory.heading': '契約品質提醒', 'advisory.description': '這些僅供審閱者閱讀的觀察不會阻擋流程。它們不會新增業務規則、改變執行結果或修改 Gate。', 'advisory.for': '適用於', 'advisory.publicRows': '公開資料列：{0}。', 'advisory.reviewerRows': '審閱者資料列：{0}。',
       'review.material': '可執行的情境與型別案例', 'review.noRows': '沒有記錄型別案例資料列。',
-      'review.schema': '結構化資料模型', 'review.column': '欄位', 'review.type': '型別', 'review.nullable': '可空', 'review.description': '說明', 'review.rule': '規則', 'review.default': '預設值', 'review.yes': '是', 'review.no': '否', 'review.unspecified': '未指定', 'review.constraints': '{0} 的約束', 'review.constraint': '約束', 'review.kind': '種類', 'review.columns': '欄位', 'review.references': '參照', 'review.PRIMARY_KEY': '主鍵', 'review.UNIQUE': '唯一', 'review.FOREIGN_KEY': '外鍵',
+      'review.schema': '結構化資料模型', 'review.column': '欄位', 'review.type': '型別', 'review.nullable': '可空', 'review.description': '說明', 'review.rule': '規則', 'review.default': '預設值', 'review.generation': '產生方式', 'review.yes': '是', 'review.no': '否', 'review.unspecified': '未指定', 'review.constraints': '{0} 的約束', 'review.constraint': '約束', 'review.kind': '種類', 'review.columns': '欄位', 'review.references': '參照', 'review.PRIMARY_KEY': '主鍵', 'review.UNIQUE': '唯一', 'review.FOREIGN_KEY': '外鍵', 'review.sharedTables': '共用資料表定義', 'review.usedBy': '參照此資料表的規格',
       'review.examples': '案例範例，預備執行，尚無結果', 'review.commonScenario': '編譯器提供的共同情境', 'review.exampleCaseId': 'caseId', 'review.exampleVisibility': '可見性', 'review.publicCase': '公開案例', 'review.reviewerCase': '審閱者案例', 'review.missing': '此資料列未提供',
       'review.notice': '規格已備妥，尚未執行', 'review.outline': '本頁內容', 'review.outlineNav': '頁面導覽', 'review.advisories': '提醒',
       'review.classes': 'Java 驗收類別', 'review.classIndex': '規格審閱索引', 'review.classContext': '功能背景', 'review.methodContext': '情境背景與參考範例', 'review.stepSource': '步驟原始碼', 'review.stepSources': '步驟原始碼連結', 'review.stepSourceUnavailable': '此案例沒有可用的步驟原始碼。', 'review.stepUnavailable': '步驟原始碼無法使用。', 'review.expandCode': '查看程式碼範例', 'review.classMethodDescription': '這個驗收條件的驗收方法原始碼。', 'review.headingLink': '章節：{0}', 'review.captionLink': '資料表：{0}', 'verification.scopeFromClass': 'Java 驗收類別 {0}',
@@ -562,23 +562,36 @@
     const rendered = tables.map((table, tableIndex) => {
       const title = table.title || table.name || '';
       const physicalName = table.name || '';
-      const columns = (table.columns || []).map(column => [
+      const sourceColumns = table.columns || [];
+      const hasGeneration = sourceColumns.some(column => column.generation);
+      const columns = sourceColumns.map(column => [
         column.name || '', column.type || '',
         column.nullable ? t('review.yes') : t('review.no'),
         column.description || '', column.rule == null || column.rule === '' ? t('review.unspecified') : column.rule,
-        column.defaultValue == null || column.defaultValue === '' ? t('review.unspecified') : column.defaultValue
+        column.defaultValue == null || column.defaultValue === '' ? t('review.unspecified') : column.defaultValue,
+        ...(hasGeneration ? [column.generation || t('review.unspecified')] : [])
       ]);
-      const dictionary = wrapTable(`${physicalName} · ${title}`, ['review.column', 'review.type', 'review.nullable', 'review.description', 'review.rule', 'review.default'], columns, ++ordinal);
+      const headers = ['review.column', 'review.type', 'review.nullable', 'review.description', 'review.rule', 'review.default'];
+      if (hasGeneration) headers.push('review.generation');
+      const dictionary = wrapTable(`${physicalName} · ${title}`, headers, columns, ++ordinal);
       const constraints = table.constraints || [];
-      if (!constraints.length) return `<section class="review-schema-table"><h3 id="review-schema-title-${tableIndex + 1}">${e(title)}</h3>${dictionary}</section>`;
+      const tableAnchor = table.anchor || `review-schema-title-${tableIndex + 1}`;
+      const backLinks = (table.referencingSpecs || []).map(spec => `<li><a href="${e(spec.path)}">${e(spec.className)}</a></li>`).join('');
+      const navigation = backLinks ? `<nav aria-label="${e(t('review.usedBy'))}"><h4>${t('review.usedBy')}</h4><ul>${backLinks}</ul></nav>` : '';
+      if (!constraints.length) return `<section class="review-schema-table"><h3 id="${e(tableAnchor)}">${e(title)}</h3>${dictionary}${navigation}</section>`;
       const rows = constraints.map(constraint => [
         constraint.name || '', t(`review.${constraint.kind}`), (constraint.columns || []).join(', '),
         constraint.referencedTable ? `${constraint.referencedTable} (${(constraint.referencedColumns || []).join(', ')})` : ''
       ]);
       const constraintTable = wrapTable(t('review.constraints', e(title)), ['review.constraint', 'review.kind', 'review.columns', 'review.references'], rows, ++ordinal);
-      return `<section class="review-schema-table"><h3 id="review-schema-title-${tableIndex + 1}">${e(title)}</h3>${dictionary}${constraintTable}</section>`;
+      return `<section class="review-schema-table"><h3 id="${e(tableAnchor)}">${e(title)}</h3>${dictionary}${constraintTable}${navigation}</section>`;
     }).join('');
     return `<section class="review-schema"><h2>${t('review.schema')}</h2>${rendered}</section>`;
+  };
+  const sharedTableLinks = source => {
+    const tables = (source?.tables || []).filter(table => table.sourceClass && table.sourceClass !== page.className);
+    if (!tables.length) return '';
+    return `<nav aria-label="${e(t('review.sharedTables'))}"><h3>${t('review.sharedTables')}</h3><ul>${tables.map(table => `<li><a href="#${e(table.anchor)}">${e(table.title || table.name)}</a></li>`).join('')}</ul></nav>`;
   };
   const reviewExamples = (acId, caseAnchors) => {
     const examples = page.acceptanceExamples?.[acId];
@@ -633,7 +646,7 @@
       document.getElementById('main-content').classList.add('review-index');
       return;
     }
-    document.getElementById('summary').innerHTML = `<section class="report-intro review-intro"><p><code>${e(page.className)}</code></p>${javadocSection('review.classContext', page.classJavadocHtml || page.classJavadoc, 2, page.document?.markdown === true)}${reviewDocument(page.document)}</section>`;
+    document.getElementById('summary').innerHTML = `<section class="report-intro review-intro"><p><code>${e(page.className)}</code></p>${javadocSection('review.classContext', page.classJavadocHtml || page.classJavadoc, 2, page.document?.markdown === true)}${sharedTableLinks(page.document)}${reviewDocument(page.document)}</section>`;
     document.getElementById('report').innerHTML = `<section class="report-section review-material" id="executable-material"><h2>${t('review.material')}</h2>${(data.acceptanceConditions || []).map(reviewAc).join('')}</section>${advisories()}`;
     const acAnchors = renderReviewJavadocEnhancements();
     for (const article of document.querySelectorAll('.ac-review[data-ac-id]')) {

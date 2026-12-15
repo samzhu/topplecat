@@ -36,6 +36,11 @@ copied_label: Copied
 - 人可以在實作前寫下可觀察的規則與範例；
 - 接受或合併程式前，希望看到這次執行留下的證據。
 
+多個驗收類別若描述同一張資料表，團隊可以共用一份 Java 定義，並從各自的離線 Spec Review
+頁面檢視。執行 `toppleCatSchema` 不需要 schema 設定。若 main resources 中有唯一 Liquibase root，且專案
+宣告支援的 PostgreSQL driver，plugin 會在自己的暫時資料庫套用 migrations，不依賴測試或專案資料庫。
+沒有 migrations 或明確 snapshot 時，工作會以 unmanaged 成功結束。團隊仍決定要提交哪些定義，以及哪些業務行為需要測試。
+
 負責驗收的人不一定要會寫 Java。他可以是開發者、產品負責人、測試者，或其他理解
 預期業務結果並對交付負責的人。工程接線可以請開發者或 AI 完成。
 
@@ -68,6 +73,7 @@ ToppleCat 先確認審閱過的內容沒有改變，再執行公開與額外檢�
 | 重新驗證，讓不同檢查各自留下結果 | 決定在本機、CI 或其他環境執行 |
 | 產生私人報告，以及不洩漏審閱資料的 AI 回饋 | 管理任務、交付歷史、pull request 與 release |
 | 執行 ToppleCat 固定的 mutation 檢查方式 | 一般單元／QA 測試、效能與安全檢查 |
+| 解析共用資料表引用，並顯示授權範圍內的 Spec 連結 | 選擇結構來源、授權存取，以及決定是否接受產生的資料表變更 |
 
 ## ToppleCat 不會替你做什麼 {#what-topplecat-does-not-own}
 

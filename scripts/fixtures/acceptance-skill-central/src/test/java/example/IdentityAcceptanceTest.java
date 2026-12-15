@@ -22,27 +22,59 @@ import org.junit.jupiter.api.DisplayName;
     name = "user_account",
     title = "User account",
     columns = {
-      @SpecColumn(name = "tenant_id", type = "VARCHAR(64)", nullable = false, description = "Tenant key"),
+      @SpecColumn(
+          name = "tenant_id",
+          type = "VARCHAR(64)",
+          nullable = false,
+          description = "Tenant key"),
       @SpecColumn(name = "id", type = "VARCHAR(64)", nullable = false, description = "Account key"),
-      @SpecColumn(name = "contact_email", type = "VARCHAR(254)", nullable = false, description = "Edited contact email")
+      @SpecColumn(
+          name = "contact_email",
+          type = "VARCHAR(254)",
+          nullable = false,
+          description = "Edited contact email")
     },
     constraints = {
-      @SpecConstraint(name = "pk_user_account", kind = SpecConstraint.Kind.PRIMARY_KEY, columns = {"tenant_id", "id"})
+      @SpecConstraint(
+          name = "pk_user_account",
+          kind = SpecConstraint.Kind.PRIMARY_KEY,
+          columns = {"tenant_id", "id"})
     })
 @SpecTable(
     name = "user_identity",
     title = "External identity",
     columns = {
-      @SpecColumn(name = "tenant_id", type = "VARCHAR(64)", nullable = false, description = "Tenant key"),
-      @SpecColumn(name = "account_id", type = "VARCHAR(64)", nullable = false, description = "Linked account key"),
-      @SpecColumn(name = "issuer", type = "VARCHAR(255)", nullable = false, description = "Fictional provider"),
-      @SpecColumn(name = "subject", type = "VARCHAR(255)", nullable = false, description = "Provider subject")
+      @SpecColumn(
+          name = "tenant_id",
+          type = "VARCHAR(64)",
+          nullable = false,
+          description = "Tenant key"),
+      @SpecColumn(
+          name = "account_id",
+          type = "VARCHAR(64)",
+          nullable = false,
+          description = "Linked account key"),
+      @SpecColumn(
+          name = "issuer",
+          type = "VARCHAR(255)",
+          nullable = false,
+          description = "Fictional provider"),
+      @SpecColumn(
+          name = "subject",
+          type = "VARCHAR(255)",
+          nullable = false,
+          description = "Provider subject")
     },
     constraints = {
-      @SpecConstraint(name = "fk_identity_account", kind = SpecConstraint.Kind.FOREIGN_KEY,
-          columns = {"tenant_id", "account_id"}, referencedTable = "user_account",
+      @SpecConstraint(
+          name = "fk_identity_account",
+          kind = SpecConstraint.Kind.FOREIGN_KEY,
+          columns = {"tenant_id", "account_id"},
+          referencedTable = "user_account",
           referencedColumns = {"tenant_id", "id"}),
-      @SpecConstraint(name = "uk_identity_subject", kind = SpecConstraint.Kind.UNIQUE,
+      @SpecConstraint(
+          name = "uk_identity_subject",
+          kind = SpecConstraint.Kind.UNIQUE,
           columns = {"issuer", "subject"})
     })
 @DisplayName("Synthetic sign-in write refusal")

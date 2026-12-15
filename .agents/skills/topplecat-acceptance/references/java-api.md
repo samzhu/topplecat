@@ -1,6 +1,6 @@
-# Java API reference for 0.4.0
+# Java API reference for 0.5.0
 
-This reference describes the released `topplecat-junit:0.4.0` authoring API.
+This reference describes the `topplecat-junit:0.5.0` authoring API.
 Acceptance source compiles with Java 25. The reference names each value that
 the Java compiler, ToppleCat compiler processor, JUnit runtime, or report uses.
 
@@ -15,7 +15,7 @@ the declaration.
 | Annotation | Placement | Required values | Defaults and limits | Report mapping |
 | --- | --- | --- | --- | --- |
 | `@SpecTable` | Type, repeatable | `name`, `title`, `columns` | `constraints = {}`. Table names must be nonblank and unique within the class. A table must declare at least one column. | Spec Review shows the table title, ordered columns, and ordered named constraints. |
-| `@SpecColumn` | Nested in `@SpecTable.columns` | `name`, `type`, `nullable`, `description` | `rule = ""`; `defaultValue = ""`. The Java `nullable` value is required. An empty default means unspecified. Use `"NULL"` only for an explicit SQL `DEFAULT NULL`. | Spec Review shows the declared type, nullability, description, rule, and default when supplied. |
+| `@SpecColumn` | Nested in `@SpecTable.columns` | `name`, `type`, `nullable`, `description` | `rule = ""`; `defaultValue = ""`; `generation = ""`. The Java `nullable` value is required. An empty default means unspecified. Use `"NULL"` only for an explicit SQL `DEFAULT NULL`. Identity generation is separate from the native type. | Spec Review shows the declared type, nullability, description, rule, default, and generation mode when supplied. |
 | `@SpecConstraint` | Nested in `@SpecTable.constraints` | `name`, `kind`, `columns` | `referencedTable = ""`; `referencedColumns = {}`. The constraint name must be nonblank and unique within its table. `columns` must name one or more distinct columns on that table. | Spec Review shows the constraint on the table where it is declared. |
 
 `SpecConstraint.Kind` has three values: `PRIMARY_KEY`, `UNIQUE`, and
@@ -46,7 +46,7 @@ referenced columns:
     referencedColumns = {"tenant_id", "id"})
 ```
 
-The 0.4.0 compiler reports:
+The 0.5.0 compiler reports:
 
 ```text
 ToppleCat @SpecTable: foreign key 'fk_identity_account' must pair each local column with one referenced column
@@ -54,6 +54,45 @@ ToppleCat @SpecTable: foreign key 'fk_identity_account' must pair each local col
 
 Put every local key column on the declaring table. A primary key or unique
 constraint cannot name a column from a different table.
+
+### Shared table definitions
+
+Put a shareable table in a Java class under `src/test/java`. Place one
+`@SpecTable` on that class. Reference it from each acceptance class with
+`@SpecTables`:
+
+```java
+@Generated("ToppleCat")
+@SpecTable(
+    name = "public.user_account",
+    title = "user_account",
+    columns = {
+      @SpecColumn(name = "user_id", type = "VARCHAR(64)", nullable = false, description = "Account ID"),
+      @SpecColumn(name = "email", type = "VARCHAR(254)", nullable = true, description = "Contact email"),
+      @SpecColumn(name = "sequence_id", type = "BIGINT", nullable = false, description = "Database identity", generation = "GENERATED ALWAYS AS IDENTITY")
+    })
+public final class UserAccountTable {}
+```
+
+```java
+@SpecTables(UserAccountTable.class)
+class SignInAcceptanceTest {
+    // Acceptance Methods
+}
+```
+
+`@SpecTables` accepts class literals, so the compiler resolves references
+without running class initializers. A referenced class must declare exactly one
+`@SpecTable`. ToppleCat rejects missing or ambiguous classes and duplicate
+table definitions within one Spec. Different Specs may share the same class.
+Inline `@SpecTable` declarations remain supported.
+
+The compiler preserves column and named-key order and checks foreign-key
+column mappings. Spec Review shows links between a Spec and its referenced
+tables. Reverse links include only Specs in the selected bundle. Referenced
+Java source participates in the complete Mechanical Seal even when Review
+selects one class. A changed sealed source follows the existing review and
+reseal policy.
 
 ## Acceptance methods and steps
 

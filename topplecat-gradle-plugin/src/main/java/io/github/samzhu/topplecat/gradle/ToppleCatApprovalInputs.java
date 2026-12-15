@@ -67,6 +67,7 @@ interface ToppleCatApprovalInputs {
         getApprovalPublicCaseRoot().get().getAsFile().toPath(),
         definition,
         policy,
-        io.github.samzhu.topplecat.core.SelectedSpecScope.empty());
+        io.github.samzhu.topplecat.core.SelectedSpecScope.empty(),
+        getApprovalDefinitionFile().get().getAsFile().toPath().getParent().resolve("compiler"));
   }
 }

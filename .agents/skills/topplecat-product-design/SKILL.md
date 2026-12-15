@@ -61,6 +61,13 @@ Explain one concrete delivery example in plain language before technical
 terms. Separate what an external tool observes, how ToppleCat attributes that
 observation, and the resulting Gate verdict.
 
+When discussing schema capture, distinguish observed structure, Reviewed Table
+Catalog, and Executable Contract. Structural comparisons cannot establish
+behavior or change a Gate. The default refresh needs one main-resource
+Liquibase root and declared supported PostgreSQL driver evidence. The plugin
+owns an isolated rebuild and never uses project databases or tests. Explicit
+snapshots are manual inputs; the Adopting Project chooses definitions to commit.
+
 Complete this step only when every field has an evidence-backed statement or
 is explicitly marked not applicable, and no question is already answered by
 the repository.

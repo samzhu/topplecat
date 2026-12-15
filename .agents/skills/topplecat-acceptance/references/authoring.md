@@ -213,8 +213,11 @@ point.
 
 ## Structured model documentation
 
-For the released annotation signatures, required values, defaults, legal
-combinations, and report behavior, see the [0.4.0 Java API reference](java-api.md).
+For the 0.5.0 API's annotation signatures, required values,
+defaults, legal combinations, and report behavior, see the
+[0.5.0 Java API reference](java-api.md).
+For a definition shared by several Acceptance Classes or for generated table
+sources, use [Share table definitions and capture a schema](schema-capture.md).
 Keep the reference as the canonical API definition; this section explains how
 to apply the declarations to an authored data model.
 

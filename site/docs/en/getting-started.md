@@ -17,8 +17,8 @@ copied_label: Copied
 
 # Add ToppleCat to a Java project
 
-ToppleCat 0.4.0 uses the Gradle daemon's JDK 25 compiler. Target Java 25 in
-the adopting project. Use the published 0.4.0 artifacts from Maven Central.
+Run Gradle with JDK 25 and target Java 25 for the adopting project. The
+contract compiler uses the Gradle daemon's JDK 25 system compiler.
 Use the [consumer setup reference](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)
 for runnable Groovy and Kotlin files, targeted multi-module upgrades, and
 separate contributor instructions.
@@ -73,16 +73,21 @@ dependencyResolutionManagement {
 }
 ```
 
+For a pre-publication preview before `0.5.0` is available from Maven Central,
+run `./gradlew publishToMavenLocal` in the ToppleCat checkout and put
+`mavenLocal()` before `mavenCentral()` in both repository lists. Remove the
+local repository entry when you use the published artifact.
+
 Then add the plugin and JUnit dependencies in `build.gradle.kts`:
 
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.4.0"
+    id("io.github.samzhu.topplecat") version "0.5.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -98,7 +103,7 @@ npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agen
 ```
 
 Review and commit `.agents/skills/topplecat-acceptance/` and `skills-lock.json`
-together. Check that the skill targets ToppleCat 0.4.0. If needed, open a new
+together. Check that the skill targets ToppleCat 0.5.0. If needed, open a new
 Codex session in this project. Try this before asking for code:
 
 ```text

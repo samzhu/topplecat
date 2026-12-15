@@ -11,9 +11,9 @@ the implemented modules preserve them.
 | Module | Responsibility |
 | --- | --- |
 | `topplecat-core` | Case, evidence, custody, approval, Property, and safe-feedback models. |
-| `topplecat-junit` | `@ToppleAcceptanceTest`, typed rows, compiler-described Scenario/Stage proxies, expected consumption, and PBT engine. |
-| `topplecat-report` | Reviewer-only Spec Review and Verification Report projections. |
-| `topplecat-gradle-plugin` | Commands, task wiring, scope, custody, policy, integrity, and mutation orchestration. |
+| `topplecat-junit` | `@ToppleAcceptanceTest`, typed rows, shared `@SpecTables` references, compiler-described Scenario/Stage proxies, expected consumption, and PBT engine. |
+| `topplecat-report` | Reviewer-only Spec Review and Verification Report projections, including shared-table navigation. |
+| `topplecat-gradle-plugin` | Commands, task wiring, schema capture and source publication, scope, custody, policy, integrity, and mutation orchestration. |
 
 ## Product boundary carried by the architecture
 
@@ -51,9 +51,51 @@ reviewer-owned material.
 
 ## Execution boundary
 
+### Shared table definitions and schema capture
+
+An acceptance class may declare inline `@SpecTable` values or reference one or
+more Java classes with `@SpecTables`. Referenced sources are bound to the full
+sealed contract. Review links each Spec to its tables and links back only to
+Specs in the selected bundle.
+
+An adopting team invokes `toppleCatSchema` when it wants to refresh generated
+shared table classes. The task needs no schema block. It inspects main-resource
+files and statically reads declared main-runtime dependencies for PostgreSQL
+driver evidence. It does not resolve the project dependency graph, start Spring,
+or run project tests. The default Liquibase root is
+`src/main/resources/db/changelog/db.changelog-master.yaml`. One unambiguous root
+and static evidence of a supported PostgreSQL driver select the plugin-owned
+rebuild. Ambiguous or unsupported evidence fails before capture. The plugin
+runs the root's migrations in its own disposable PostgreSQL instance. A rebuild
+requires a working Docker-compatible runtime. The plugin resolves separate
+Testcontainers, PostgreSQL JDBC, and Liquibase dependencies with pinned
+defaults through the project's configured repositories, not the project's test
+runtime. It then returns filtered tables for application namespaces and
+excludes internal, extension-owned, and Liquibase tables. An empty `namespaces` list
+means discover those application namespaces; all returned tables are generated
+unless `shareableTables` narrows the output.
+
+With no changelog and no explicit snapshot, the task succeeds as unmanaged and
+leaves generated and handwritten sources untouched. An explicit Liquibase JSON
+snapshot can be imported with `snapshotFile`, `namespaces`, and
+`shareableTables`. Neither path uses a project `DataSource`, project URL,
+test runtime, or test/dev lifecycle. Check, test, Review, and Verify never
+initiate schema capture.
+
+The private inventory and report remain under `build/topplecat/schema/` and
+are not contract inputs. `report.md` is written for an unmanaged module, a
+completed refresh, or an inventory with coverage gaps. Discovery, dependency
+resolution, container startup, snapshot validation, and source generation can
+fail before the task writes a report. Before writing Java, the task resolves
+the package and validates generated files, ownership, and cleanup. It replaces
+the managed set only after capture and validation succeed, preserving
+handwritten and out-of-scope files and the prior generation on failure. Schema
+differences and coverage gaps are review information; they do not alter a Gate
+verdict or prove business behavior.
+
 ### Java build and runtime policy
 
-ToppleCat 0.4.0 builds and runs on JDK 25. All four Java modules
+ToppleCat 0.5.0 builds and runs on JDK 25. All four Java modules
 compile with `--release 25`, and Gradle publication metadata advertises JVM 25
 for API and runtime variants. The `--release` target controls language, Java
 SE API, and class-file output.

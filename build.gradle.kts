@@ -14,7 +14,7 @@ import org.gradle.plugins.signing.SigningExtension
 
 allprojects {
     group = "io.github.samzhu.topplecat"
-    version = "0.4.0"
+    version = "0.5.0"
 }
 
 subprojects {

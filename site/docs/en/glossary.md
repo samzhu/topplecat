@@ -102,6 +102,19 @@ The Reviewer reads Javadoc beside the Java Steps and case data that will run.
 private page used after the AI says done; it explains the current verification
 result and the problems that need investigation.
 
+## Reviewed Table Catalog and Observed Schema
+
+A **Reviewed Table Catalog** is the set of explicitly shared Java table
+definitions referenced by acceptance classes. Spec Review resolves and shows
+those definitions. A catalog describes structure; it does not prove that an
+Acceptance Method writes or reads the described data.
+
+An **Observed Schema** is a structural inventory captured by the plugin-owned
+disposable rebuild from project migrations, or imported from an explicit
+snapshot. Its coverage says which application objects the source made
+available. It is separate from the Reviewed Table Catalog and the Executable
+Contract.
+
 For the complete canonical vocabulary, see
 [GLOSSARY.md](https://github.com/samzhu/topplecat/blob/main/GLOSSARY.md). For the
 information flow behind these terms, read

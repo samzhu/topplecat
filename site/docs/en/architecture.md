@@ -25,8 +25,9 @@ stays.
 To set up this flow in your project, start with
 [Getting started](getting-started.md#ai-assisted-authoring).
 
-ToppleCat 0.4.0 builds and runs on JDK 25, compiles to Java 25,
-and uses the daemon's JDK 25 system compiler. Consumer source targets Java 25.
+ToppleCat 0.5.0 builds and runs on JDK 25 and compiles to Java 25. Its
+contract compiler uses the daemon's JDK 25 system compiler. Consumer source
+targets Java 25.
 
 ## The complete delivery flow {#execution-flow}
 
@@ -73,11 +74,43 @@ the report layer.
 | --- | --- |
 | `topplecat-core` | Case, evidence, custody, Property, and safe-feedback data models |
 | `topplecat-junit` | Acceptance annotations, typed rows, Scenario/Stage execution, expected-value checking, and Properties |
-| `topplecat-report` | The private Spec Review and Verification Report projections |
-| `topplecat-gradle-plugin` | Commands, task order, scope, custody, integrity, and managed Mutation Testing |
+| `topplecat-report` | The private Spec Review and Verification Report projections, including shared-table links |
+| `topplecat-gradle-plugin` | Commands, task order, schema capture, source publication, scope, custody, integrity, and managed Mutation Testing |
 
 The public website and executable samples explain and verify the product; they
 are not extra runtime modules.
+
+## Shared table definitions and schema capture {#shared-table-catalog}
+
+An acceptance class may keep inline `@SpecTable` declarations or reference
+classes with `@SpecTables`. The compiler binds referenced Java sources to the
+full sealed contract. Review shows links from Specs to their tables and back
+only to Specs in the selected bundle.
+
+An adopting team runs `toppleCatSchema` when it wants to refresh generated
+shared table classes. No schema block is needed. The task checks main-resource
+files and declared dependencies without resolving them, starting Spring, or
+running project tests. Its default Spring Boot Liquibase root is
+`src/main/resources/db/changelog/db.changelog-master.yaml`. One unambiguous
+root and declared evidence of a supported PostgreSQL driver select a
+plugin-owned rebuild. Ambiguous or unsupported evidence fails clearly. The
+plugin applies migrations in its own disposable PostgreSQL instance, then
+returns filtered `inventory.tables()` for application namespaces, excluding
+internal, extension-owned, and Liquibase tables. An empty `namespaces` list
+discovers those namespaces; all returned tables are generated unless
+`shareableTables` limits the output.
+
+With no changelog and no explicit snapshot, the task succeeds as unmanaged and
+leaves sources untouched. A manual Liquibase JSON snapshot uses `snapshotFile`,
+`namespaces`, and `shareableTables`. The task never uses a project `DataSource`,
+URL, credentials, test runtime, or development database. Check, test, Review,
+and Verify do not initiate capture.
+
+Private inventory and report files stay under `build/topplecat/schema/` and are
+not contract inputs. The task validates before replacing managed Java, preserves
+handwritten and out-of-scope files, and retains the prior generation on failure.
+Structural differences and coverage gaps are review information. They do not
+alter a Gate verdict or prove business behavior.
 
 ## Independent checks
 

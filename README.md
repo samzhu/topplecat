@@ -97,8 +97,8 @@ report language. Hover or focus reveals it; clicking or tapping keeps it open
 until the Reviewer dismisses it. The visible result and the existing technical
 disclosures remain readable without opening help.
 
-ToppleCat 0.4.0 requires JDK 25 for the Gradle daemon and Java 25 for
-acceptance source. See the [upgrade notes](docs/releases/0.4.0.md).
+ToppleCat 0.5.0 requires JDK 25 for the Gradle daemon and Java 25 for
+acceptance source. See the [0.5.0 release notes](docs/releases/0.5.0.md).
 
 ## Quick start
 
@@ -110,7 +110,7 @@ npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agen
 ```
 
 Review and commit `.agents/skills/topplecat-acceptance/` and `skills-lock.json`
-together. Check that the skill targets ToppleCat 0.4.0. If needed, open a new
+together. Check that the skill targets ToppleCat 0.5.0. If needed, open a new
 Codex session in this project. Try this before asking for code:
 
 ```text
@@ -120,8 +120,8 @@ Separate provider guarantees from observed data. List open questions and wait fo
 my confirmation before writing Java tests or changing the implementation.
 ```
 
-Install the Gradle plugin and JUnit library from Maven Central.
-Merge the following repositories into your existing settings.
+Add Maven Central to both repository lists below. Merge the repository settings
+into your existing settings.
 For complete Groovy and Kotlin examples, multi-module upgrades, and separate
 contributor instructions, use the [consumer setup reference](.agents/skills/topplecat-acceptance/references/setup.md).
 
@@ -146,11 +146,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.4.0"
+    id("io.github.samzhu.topplecat") version "0.5.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.4.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -192,6 +192,18 @@ ordered flow. Review links covered branches only to ACs in the checked
 contract; pending branches and illustrative values remain context. See the
 [synthetic sign-in example](docs/examples/spec-review-reading/README.md) for
 the Java and YAML source and its offline Traditional Chinese page.
+
+When several Specs use the same table, put its `@SpecTable` on one Java class
+and reference it with `@SpecTables`. If the module has one Liquibase entry
+point and declares the PostgreSQL JDBC driver for its main runtime, run
+`./gradlew toppleCatSchema` to refresh shared Java table definitions; no schema
+block is needed. ToppleCat applies migrations in a temporary PostgreSQL database
+through a Docker-compatible runtime. It loads separate schema-capture
+dependencies and does not resolve the project's test dependencies. If the
+module has no migrations or snapshot, the task leaves table sources unchanged.
+See the
+[authoring guide](docs/guide/authoring.md#share-table-definitions-and-refresh-them)
+for setup and troubleshooting.
 
 A scoped Verification Report repeats that its `PASS` covers only the listed ACs
 and does not mean the complete executable contract passed. CI should use
@@ -306,6 +318,7 @@ before proposing a new ToppleCat responsibility.
 - [Architecture](docs/architecture.md)
 - [ToppleCat glossary](GLOSSARY.md)
 - [Documentation index](docs/README.md)
+- [0.5.0 release notes](docs/releases/0.5.0.md)
 - [0.4.0 release notes](docs/releases/0.4.0.md)
 - [Earlier release notes: 0.3.0](docs/releases/0.3.0.md)
 - [0.2.0 release notes](docs/releases/0.2.0.md)
