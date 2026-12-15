@@ -1,30 +1,25 @@
 # Install or upgrade a consumer
 
-Use this reference to add the ToppleCat 0.5.0 development candidate plugin and
-JUnit library to a Gradle project. Maven Central currently provides 0.4.0.
-Build 0.5.0 locally with `./gradlew publishToMavenLocal` and add `mavenLocal()`
-to both repository lists below. Run Gradle with JDK 25, use a Java 25
-toolchain, and compile acceptance tests for Java 25.
+Use this reference to add the ToppleCat 0.5.0 plugin and JUnit library to a
+Gradle project. Add Maven Central to both repository lists below. Run Gradle
+with JDK 25, use a Java 25 toolchain, and compile acceptance tests for Java 25.
 
 ## Install a new project
 
-Create `settings.gradle` and `build.gradle` for Groovy DSL. Put Maven Local
-before Maven Central in both repository lists so Gradle resolves the 0.5.0
-development candidate built from this checkout.
+Create `settings.gradle` and `build.gradle` for Groovy DSL. Use Maven Central
+for plugin and dependency resolution.
 
 **`settings.gradle`**
 
 ```groovy
 pluginManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
@@ -125,11 +120,11 @@ The Review index is `build/topplecat/reports/review/index.html`.
 
 For example, add ToppleCat to `:identity-service` in a Spring Boot build. Keep
 the existing repository mirrors, Spring Boot plugin versions, dependency
-management, source sets, and test tasks. Resolve the locally built 0.5.0
-candidate from Maven Local before Maven Central.
+management, source sets, and test tasks. Resolve ToppleCat 0.5.0 from Maven
+Central.
 
-In the root `settings.gradle` or `settings.gradle.kts`, add Maven Local before
-Maven Central in `pluginManagement.repositories` and
+In the root `settings.gradle` or `settings.gradle.kts`, add Maven Central to
+`pluginManagement.repositories` and
 `dependencyResolutionManagement.repositories`. Keep the existing repository
 entries and repository mode. Keep the root project name and module includes.
 

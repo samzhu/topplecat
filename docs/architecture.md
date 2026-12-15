@@ -95,7 +95,7 @@ verdict or prove business behavior.
 
 ### Java build and runtime policy
 
-The 0.5.0 development version builds and runs on JDK 25. All four Java modules
+ToppleCat 0.5.0 builds and runs on JDK 25. All four Java modules
 compile with `--release 25`, and Gradle publication metadata advertises JVM 25
 for API and runtime variants. The `--release` target controls language, Java
 SE API, and class-file output.

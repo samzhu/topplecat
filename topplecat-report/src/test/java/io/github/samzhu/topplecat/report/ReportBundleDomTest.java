@@ -221,8 +221,7 @@ class ReportBundleDomTest {
                 new ReviewDocument.Table(
                     "audit_log",
                     "稽核記錄",
-                    List.of(new ReviewDocument.Column(
-                        "event", "VARCHAR(80)", false, "事件", "", "")),
+                    List.of(new ReviewDocument.Column("event", "VARCHAR(80)", false, "事件", "", "")),
                     List.of())));
     var cases =
         List.of(
@@ -313,8 +312,7 @@ class ReportBundleDomTest {
       assertTrue(bundledColumns.get(0).get("nullable").isBoolean());
       assertFalse(bundledColumns.get(0).get("nullable").booleanValue());
       assertEquals(
-          "GENERATED ALWAYS AS IDENTITY",
-          bundledColumns.get(0).get("generation").stringValue());
+          "GENERATED ALWAYS AS IDENTITY", bundledColumns.get(0).get("generation").stringValue());
       assertTrue(bundledColumns.get(1).get("nullable").booleanValue());
       try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
         client.getOptions().setThrowExceptionOnScriptError(true);
@@ -358,14 +356,23 @@ class ReportBundleDomTest {
         assertEquals(unspecified, idRow.querySelectorAll("td").get(3).getTextContent());
         assertEquals(unspecified, idRow.querySelectorAll("td").get(4).getTextContent());
         String generationHeading = language == ReportLanguage.EN ? "Generation" : "產生方式";
-        assertEquals(generationHeading,
-            page.querySelectorAll(".review-document-table table").get(0)
-                .querySelectorAll("thead th").get(6).getTextContent());
-        assertEquals("GENERATED ALWAYS AS IDENTITY", idRow.querySelectorAll("td").get(5).getTextContent());
-        var ordinaryHeaders = page.querySelectorAll(".review-document-table table").get(2)
-            .querySelectorAll("thead th");
+        assertEquals(
+            generationHeading,
+            page.querySelectorAll(".review-document-table table")
+                .get(0)
+                .querySelectorAll("thead th")
+                .get(6)
+                .getTextContent());
+        assertEquals(
+            "GENERATED ALWAYS AS IDENTITY", idRow.querySelectorAll("td").get(5).getTextContent());
+        var ordinaryHeaders =
+            page.querySelectorAll(".review-document-table table")
+                .get(2)
+                .querySelectorAll("thead th");
         assertEquals(6, ordinaryHeaders.size());
-        assertFalse(ordinaryHeaders.stream().anyMatch(header -> header.getTextContent().equals(generationHeading)));
+        assertFalse(
+            ordinaryHeaders.stream()
+                .anyMatch(header -> header.getTextContent().equals(generationHeading)));
         HtmlElement roleRow = (HtmlElement) dictionaryRows.get(1);
         assertEquals("role", roleRow.querySelector("th[scope='row']").getTextContent());
         assertEquals(yes, roleRow.querySelectorAll("td").get(1).getTextContent());

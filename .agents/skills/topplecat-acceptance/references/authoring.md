@@ -213,7 +213,7 @@ point.
 
 ## Structured model documentation
 
-For the 0.5.0 development API's annotation signatures, required values,
+For the 0.5.0 API's annotation signatures, required values,
 defaults, legal combinations, and report behavior, see the
 [0.5.0 Java API reference](java-api.md).
 For a definition shared by several Acceptance Classes or for generated table

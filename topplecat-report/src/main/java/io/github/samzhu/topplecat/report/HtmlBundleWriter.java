@@ -101,23 +101,18 @@ public final class HtmlBundleWriter {
                   shared
                       ? selectedClasses.stream()
                           .filter(candidate -> !candidate.className().equals(view.className()))
-                          .filter(
-                              candidate ->
-                                  candidate.document().tables().stream()
-                                      .anyMatch(
-                                          candidateTable ->
-                                              candidateTable.sourceClass().equals(table.sourceClass())
-                                                  && candidateTable.name().equals(table.name())))
-                          .map(
-                              candidate ->
-                                  new ReviewDocument.SpecReference(
-                                      candidate.className(),
-                                      "../../classes/"
-                                          + Hashing.sha256(
-                                              candidate
-                                                  .className()
-                                                  .getBytes(StandardCharsets.UTF_8))
-                                          + "/index.html"))
+                          .filter(candidate ->
+                              candidate.document().tables().stream()
+                                  .anyMatch(candidateTable ->
+                                      candidateTable.sourceClass().equals(table.sourceClass())
+                                          && candidateTable.name().equals(table.name())))
+                          .map(candidate ->
+                              new ReviewDocument.SpecReference(
+                                  candidate.className(),
+                                  "../../classes/"
+                                      + Hashing.sha256(
+                                          candidate.className().getBytes(StandardCharsets.UTF_8))
+                                      + "/index.html"))
                           .toList()
                       : List.of();
               return new ReviewDocument.Table(

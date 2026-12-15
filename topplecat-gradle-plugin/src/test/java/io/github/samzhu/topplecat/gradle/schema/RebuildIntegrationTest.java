@@ -29,12 +29,13 @@ class RebuildIntegrationTest {
     var label = UUID.randomUUID().toString();
     var before = rebuildContainers(label);
 
-    var inventory = Rebuild.run(
-        project,
-        Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString()),
-        "synthetic-rebuild",
-        List.of("public"),
-        label);
+    var inventory =
+        Rebuild.run(
+            project,
+            Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString()),
+            "synthetic-rebuild",
+            List.of("public"),
+            label);
 
     var after = rebuildContainers(label);
     assertEquals(before, after, "Rebuild must remove the container it created");
@@ -68,24 +69,40 @@ class RebuildIntegrationTest {
     var profile = column(link, "profile");
     assertTrue(profile.type().toLowerCase().contains("jsonb"));
     assertEquals("'{}'::jsonb", profile.defaultValue());
-    assertTrue(link.keys().stream().anyMatch(key -> key.kind().equals("UNIQUE")
-        && key.columns().equals(List.of("issuer", "subject"))));
-    var foreignKey = link.keys().stream().filter(key -> key.kind().equals("FOREIGN_KEY")).findFirst().orElseThrow();
+    assertTrue(
+        link.keys().stream()
+            .anyMatch(key ->
+                key.kind().equals("UNIQUE") && key.columns().equals(List.of("issuer", "subject"))));
+    var foreignKey =
+        link.keys().stream()
+            .filter(key -> key.kind().equals("FOREIGN_KEY"))
+            .findFirst()
+            .orElseThrow();
     assertEquals(List.of("account_id"), foreignKey.columns());
     assertEquals("public.account", foreignKey.referencedTable());
     assertEquals(List.of("id"), foreignKey.referencedColumns());
 
     @SuppressWarnings("unchecked")
     var defaultWarnings = (List<String>) inventory.objects().get("defaultWarnings");
-    assertTrue(defaultWarnings.contains("public.account.created_at has a PostgreSQL-normalized default; exact original SQL cannot be guaranteed"));
-    assertTrue(defaultWarnings.stream().anyMatch(warning -> warning.startsWith("public.link.profile has a normalized default that differs")),
+    assertTrue(
+        defaultWarnings.contains(
+            "public.account.created_at has a PostgreSQL-normalized default; exact original SQL"
+                + " cannot be guaranteed"));
+    assertTrue(
+        defaultWarnings.stream()
+            .anyMatch(warning ->
+                warning.startsWith("public.link.profile has a normalized default that differs")),
         defaultWarnings.toString());
-    assertTrue(defaultWarnings.stream().noneMatch(warning -> warning.contains("CURRENT_TIMESTAMP") || warning.contains("12.3400")));
+    assertTrue(
+        defaultWarnings.stream()
+            .noneMatch(
+                warning -> warning.contains("CURRENT_TIMESTAMP") || warning.contains("12.3400")));
     assertTrue(defaultWarnings.stream().noneMatch(warning -> warning.contains("'{}'")));
     assertTrue(inventory.objects().containsKey("viewDefinitions"));
     assertTrue(inventory.objects().containsKey("sequenceDefinitions"));
     assertTrue(inventory.objects().containsKey("customTypeDefinitions"));
-    assertTrue(inventory.objects().get("customTypeDefinitions").toString().contains("account_contact"));
+    assertTrue(
+        inventory.objects().get("customTypeDefinitions").toString().contains("account_contact"));
     var routines = inventory.objects().get("routineDefinitions").toString();
     assertTrue(routines.contains("normalize_key"));
     assertEquals(2, routines.split("normalize_key", -1).length - 1, routines);
@@ -93,9 +110,11 @@ class RebuildIntegrationTest {
     assertTrue(triggers.contains("account_audit_update"));
     assertTrue(triggers.contains("fingerprint"));
     assertFalse(triggers.contains("NEW.email"), "Trigger bodies must not enter the inventory");
-    assertFalse(inventory.objects().toString().contains("SELECT lower(value)"),
+    assertFalse(
+        inventory.objects().toString().contains("SELECT lower(value)"),
         "Routine bodies must not enter the inventory");
-    assertFalse(inventory.objects().toString().contains("definition="),
+    assertFalse(
+        inventory.objects().toString().contains("definition="),
         "SQL definitions must not enter the inventory");
   }
 
@@ -106,23 +125,28 @@ class RebuildIntegrationTest {
     var label = UUID.randomUUID().toString();
     var before = rebuildContainers(label);
 
-    var inventory = Rebuild.run(
-        project,
-        Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString()),
-        "synthetic-rebuild",
-        List.of(),
-        label);
+    var inventory =
+        Rebuild.run(
+            project,
+            Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString()),
+            "synthetic-rebuild",
+            List.of(),
+            label);
 
     assertEquals(before, rebuildContainers(label), "Rebuild must remove the container it created");
     assertEquals(List.of("public", "reporting"), inventory.namespaces());
     assertTrue(inventory.gaps().isEmpty(), inventory.gaps().toString());
-    assertEquals(Set.of("public.account", "public.link", "reporting.profile_snapshot"),
+    assertEquals(
+        Set.of("public.account", "public.link", "reporting.profile_snapshot"),
         inventory.tables().stream()
             .map(table -> table.schema() + "." + table.name())
             .collect(java.util.stream.Collectors.toSet()));
-    assertTrue(inventory.tables().stream().noneMatch(table ->
-        table.name().toLowerCase(java.util.Locale.ROOT).startsWith("databasechangelog")));
-    assertTrue(inventory.objects().get("extensions").toString().contains("pg_trgm"),
+    assertTrue(
+        inventory.tables().stream()
+            .noneMatch(table ->
+                table.name().toLowerCase(java.util.Locale.ROOT).startsWith("databasechangelog")));
+    assertTrue(
+        inventory.objects().get("extensions").toString().contains("pg_trgm"),
         "The fixture must include an extension object while excluding it from application tables");
     assertTrue(inventory.tables().stream().noneMatch(table -> table.schema().startsWith("pg_")));
     assertFalse(inventory.namespaces().contains("information_schema"));
@@ -132,47 +156,65 @@ class RebuildIntegrationTest {
   void springMainResourceMasterSupportsClasspathAndChangelogRelativeSqlPaths() throws Exception {
     copySpringResourceFixture();
 
-    var inventory = Rebuild.run(
-        project,
-        Map.of(
-            "image", POSTGRES_IMAGE,
-            "changelog", "src/main/resources/db/changelog/db.changelog-master.yaml",
-            "parameters", "{\"defaultId\":\"17\"}"),
-        "synthetic-rebuild",
-        List.of());
+    var inventory =
+        Rebuild.run(
+            project,
+            Map.of(
+                "image", POSTGRES_IMAGE,
+                "changelog", "src/main/resources/db/changelog/db.changelog-master.yaml",
+                "parameters", "{\"defaultId\":\"17\"}"),
+            "synthetic-rebuild",
+            List.of());
 
     assertTrue(inventory.gaps().isEmpty(), inventory.gaps().toString());
-    assertEquals(Set.of("reporting.profile", "reporting.profile_flags"), inventory.tables().stream()
-        .map(table -> table.schema() + "." + table.name())
-        .collect(java.util.stream.Collectors.toSet()));
+    assertEquals(
+        Set.of("reporting.profile", "reporting.profile_flags"),
+        inventory.tables().stream()
+            .map(table -> table.schema() + "." + table.name())
+            .collect(java.util.stream.Collectors.toSet()));
     assertEquals("17", column(table(inventory, "profile_flags"), "default_id").defaultValue());
   }
 
   @Test
-  void unresolvedSpringResourceParameterFailsBeforeGeneratedSourcesCanBeReplaced() throws Exception {
+  void unresolvedSpringResourceParameterFailsBeforeGeneratedSourcesCanBeReplaced()
+      throws Exception {
     copySpringResourceFixture();
-    var prior = new SchemaInventory("fixture", List.of("public"), List.of(
-        new SchemaInventory.Table("public", "prior_table", null, List.of(), List.of())), Map.of(), List.of());
+    var prior =
+        new SchemaInventory(
+            "fixture",
+            List.of("public"),
+            List.of(new SchemaInventory.Table("public", "prior_table", null, List.of(), List.of())),
+            Map.of(),
+            List.of());
     SchemaGenerator.generate(project, "example.schema", prior, List.of("public.prior_table"));
     Path generated = project.resolve("src/test/java/example/schema/PriorTableTable.java");
     String before = Files.readString(generated);
     var label = UUID.randomUUID().toString();
     var containers = rebuildContainers(label);
 
-    var error = org.junit.jupiter.api.Assertions.assertThrows(
-        Exception.class,
-        () -> {
-          var inventory = Rebuild.run(
-              project,
-              Map.of(
-                  "image", POSTGRES_IMAGE,
-                  "changelog", "src/main/resources/db/changelog/db.changelog-master.yaml"),
-              "synthetic-rebuild",
-              List.of(),
-              label);
-          SchemaGenerator.generate(project, "example.schema", inventory,
-              inventory.tables().stream().map(table -> table.schema() + "." + table.name()).toList());
-        });
+    var error =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            Exception.class,
+            () -> {
+              var inventory =
+                  Rebuild.run(
+                      project,
+                      Map.of(
+                          "image",
+                          POSTGRES_IMAGE,
+                          "changelog",
+                          "src/main/resources/db/changelog/db.changelog-master.yaml"),
+                      "synthetic-rebuild",
+                      List.of(),
+                      label);
+              SchemaGenerator.generate(
+                  project,
+                  "example.schema",
+                  inventory,
+                  inventory.tables().stream()
+                      .map(table -> table.schema() + "." + table.name())
+                      .toList());
+            });
 
     assertTrue(error.getMessage() != null && !error.getMessage().isBlank());
     assertEquals(before, Files.readString(generated));
@@ -184,30 +226,47 @@ class RebuildIntegrationTest {
     var changelog = copyFixture();
     var label = UUID.randomUUID().toString();
     var before = rebuildContainers(label);
-    var original = new SchemaInventory("synthetic-rebuild", List.of("public"), List.of(
-        new SchemaInventory.Table("public", "account", "Account", List.of(
-            new SchemaInventory.Column("email", "VARCHAR(120)", true, null, null)), List.of())),
-        Map.of(), List.of());
+    var original =
+        new SchemaInventory(
+            "synthetic-rebuild",
+            List.of("public"),
+            List.of(
+                new SchemaInventory.Table(
+                    "public",
+                    "account",
+                    "Account",
+                    List.of(new SchemaInventory.Column("email", "VARCHAR(120)", true, null, null)),
+                    List.of())),
+            Map.of(),
+            List.of());
     SchemaGenerator.generate(project, "example.schema", original, List.of("public.account"));
     Path generated = project.resolve("src/test/java/example/schema/AccountTable.java");
     String prior = Files.readString(generated);
 
-    var error = org.junit.jupiter.api.Assertions.assertThrows(
-        Exception.class,
-        () -> Rebuild.run(
-            project,
-            Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString()),
-            "synthetic-rebuild",
-            List.of("public"),
-            label,
-            container -> {
-              Rebuild.closeContainer(container);
-              throw new java.io.IOException("injected close operation failure");
-            }));
+    var error =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            Exception.class,
+            () ->
+                Rebuild.run(
+                    project,
+                    Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString()),
+                    "synthetic-rebuild",
+                    List.of("public"),
+                    label,
+                    container -> {
+                      Rebuild.closeContainer(container);
+                      throw new java.io.IOException("injected close operation failure");
+                    }));
 
     assertTrue(error.getMessage().contains("injected close operation failure"), error.toString());
-    assertEquals(before, rebuildContainers(label), "The injected close operation must still close its container");
-    assertEquals(prior, Files.readString(generated), "No new inventory can replace sources until cleanup succeeds");
+    assertEquals(
+        before,
+        rebuildContainers(label),
+        "The injected close operation must still close its container");
+    assertEquals(
+        prior,
+        Files.readString(generated),
+        "No new inventory can replace sources until cleanup succeeds");
   }
 
   @Test
@@ -216,13 +275,22 @@ class RebuildIntegrationTest {
     var label = UUID.randomUUID().toString();
     var before = rebuildContainers(label);
 
-    var error = org.junit.jupiter.api.Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> Rebuild.run(project,
-            Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString(), "jdbcUrl", "jdbc:postgresql://host/db"),
-            "synthetic-rebuild",
-            List.of("public"),
-            label));
+    var error =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            IllegalArgumentException.class,
+            () ->
+                Rebuild.run(
+                    project,
+                    Map.of(
+                        "image",
+                        POSTGRES_IMAGE,
+                        "changelog",
+                        changelog.toString(),
+                        "jdbcUrl",
+                        "jdbc:postgresql://host/db"),
+                    "synthetic-rebuild",
+                    List.of("public"),
+                    label));
 
     assertTrue(error.getMessage().contains("does not accept a JDBC URL"));
     assertEquals(before, rebuildContainers(label));
@@ -234,13 +302,22 @@ class RebuildIntegrationTest {
     var label = UUID.randomUUID().toString();
     var before = rebuildContainers(label);
 
-    var unknown = org.junit.jupiter.api.Assertions.assertThrows(
-        IllegalArgumentException.class,
-        () -> Rebuild.run(project,
-            Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString(), "username", "external"),
-            "synthetic-rebuild",
-            List.of("public"),
-            label));
+    var unknown =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            IllegalArgumentException.class,
+            () ->
+                Rebuild.run(
+                    project,
+                    Map.of(
+                        "image",
+                        POSTGRES_IMAGE,
+                        "changelog",
+                        changelog.toString(),
+                        "username",
+                        "external"),
+                    "synthetic-rebuild",
+                    List.of("public"),
+                    label));
 
     assertTrue(unknown.getMessage().contains("Unknown Rebuild setting 'username'"));
     assertEquals(before, rebuildContainers(label));
@@ -249,21 +326,27 @@ class RebuildIntegrationTest {
   @Test
   void removesFreshDatabaseWhenLiquibaseUpdateFails() throws Exception {
     var changelog = copyFixture();
-    Files.writeString(changelog.getParent().resolve("adjust.sql"), "INSERT INTO missing_table VALUES (1);\n");
+    Files.writeString(
+        changelog.getParent().resolve("adjust.sql"), "INSERT INTO missing_table VALUES (1);\n");
     var label = UUID.randomUUID().toString();
     var before = rebuildContainers(label);
 
-    var error = org.junit.jupiter.api.Assertions.assertThrows(
-        Exception.class,
-        () -> Rebuild.run(
-            project,
-            Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString()),
-            "synthetic-rebuild",
-            List.of("public"),
-            label));
+    var error =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            Exception.class,
+            () ->
+                Rebuild.run(
+                    project,
+                    Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString()),
+                    "synthetic-rebuild",
+                    List.of("public"),
+                    label));
 
     assertTrue(error.getMessage() != null && !error.getMessage().isBlank());
-    assertEquals(before, rebuildContainers(label), "A failed Liquibase update must remove its owned container");
+    assertEquals(
+        before,
+        rebuildContainers(label),
+        "A failed Liquibase update must remove its owned container");
   }
 
   @Test
@@ -273,17 +356,26 @@ class RebuildIntegrationTest {
     var label = UUID.randomUUID().toString();
     var before = rebuildContainers(label);
 
-    var error = org.junit.jupiter.api.Assertions.assertThrows(
-        Exception.class,
-        () -> Rebuild.run(
-            project,
-            Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString(), "updateTimeoutSeconds", "1"),
-            "synthetic-rebuild",
-            List.of("public"),
-            label));
+    var error =
+        org.junit.jupiter.api.Assertions.assertThrows(
+            Exception.class,
+            () ->
+                Rebuild.run(
+                    project,
+                    Map.of(
+                        "image",
+                        POSTGRES_IMAGE,
+                        "changelog",
+                        changelog.toString(),
+                        "updateTimeoutSeconds",
+                        "1"),
+                    "synthetic-rebuild",
+                    List.of("public"),
+                    label));
 
     assertTrue(error.getMessage() != null && !error.getMessage().isBlank());
-    assertEquals(before, rebuildContainers(label), "A timed out update must remove its owned container");
+    assertEquals(
+        before, rebuildContainers(label), "A timed out update must remove its owned container");
   }
 
   @Test
@@ -296,12 +388,13 @@ class RebuildIntegrationTest {
     try {
       org.junit.jupiter.api.Assertions.assertThrows(
           InterruptedException.class,
-          () -> Rebuild.run(
-              project,
-              Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString()),
-              "synthetic-rebuild",
-              List.of("public"),
-              label));
+          () ->
+              Rebuild.run(
+                  project,
+                  Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString()),
+                  "synthetic-rebuild",
+                  List.of("public"),
+                  label));
       assertTrue(Thread.currentThread().isInterrupted());
     } finally {
       Thread.interrupted();
@@ -316,33 +409,46 @@ class RebuildIntegrationTest {
     var label = UUID.randomUUID().toString();
     var before = rebuildContainers(label);
     var failure = new AtomicReference<Throwable>();
-    var worker = new Thread(() -> {
-      try {
-        Rebuild.run(
-            project,
-            Map.of("image", POSTGRES_IMAGE, "changelog", changelog.toString(),
-                "startupTimeoutSeconds", "30", "updateTimeoutSeconds", "10"),
-            "synthetic-rebuild",
-            List.of("public"),
-            label);
-      } catch (Throwable error) {
-        failure.set(error);
-      }
-    });
+    var worker =
+        new Thread(() -> {
+          try {
+            Rebuild.run(
+                project,
+                Map.of(
+                    "image",
+                    POSTGRES_IMAGE,
+                    "changelog",
+                    changelog.toString(),
+                    "startupTimeoutSeconds",
+                    "30",
+                    "updateTimeoutSeconds",
+                    "10"),
+                "synthetic-rebuild",
+                List.of("public"),
+                label);
+          } catch (Throwable error) {
+            failure.set(error);
+          }
+        });
     worker.start();
 
     var deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
-    while (worker.isAlive() && rebuildContainers(label).equals(before) && System.nanoTime() < deadline) {
+    while (worker.isAlive()
+        && rebuildContainers(label).equals(before)
+        && System.nanoTime() < deadline) {
       Thread.sleep(100);
     }
     assertTrue(worker.isAlive(), "Rebuild should remain active after its container is created");
-    assertTrue(!rebuildContainers(label).equals(before), "The owned container should be visible before interruption");
+    assertTrue(
+        !rebuildContainers(label).equals(before),
+        "The owned container should be visible before interruption");
     worker.interrupt();
     worker.join(java.util.concurrent.TimeUnit.SECONDS.toMillis(20));
 
     assertTrue(!worker.isAlive(), "Interrupted rebuild should terminate within its update timeout");
     assertNotNull(failure.get());
-    assertEquals(before, rebuildContainers(label), "An interrupted update must remove its owned container");
+    assertEquals(
+        before, rebuildContainers(label), "An interrupted update must remove its owned container");
   }
 
   private Path copyFixture() throws Exception {
@@ -359,10 +465,11 @@ class RebuildIntegrationTest {
 
   private void copySpringResourceFixture() throws Exception {
     var resources = project.resolve("src/main/resources");
-    for (var name : List.of(
-        "db/changelog/db.changelog-master.yaml",
-        "db/changelog/create-profile.sql",
-        "db/changelog/profile-extra.sql")) {
+    for (var name :
+        List.of(
+            "db/changelog/db.changelog-master.yaml",
+            "db/changelog/create-profile.sql",
+            "db/changelog/profile-extra.sql")) {
       var target = resources.resolve(name);
       Files.createDirectories(target.getParent());
       try (var input = getClass().getResourceAsStream("/schema-rebuild/spring-resources/" + name)) {
@@ -373,11 +480,20 @@ class RebuildIntegrationTest {
   }
 
   private static Set<String> rebuildContainers(String ownershipLabel) throws Exception {
-    var process = new ProcessBuilder(
-        "docker", "ps", "-a", "--filter", "label=topplecat.schema.rebuild=" + ownershipLabel,
-        "--format", "{{.ID}}")
-        .redirectErrorStream(true).start();
-    assertTrue(process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS), "Docker container query timed out");
+    var process =
+        new ProcessBuilder(
+                "docker",
+                "ps",
+                "-a",
+                "--filter",
+                "label=topplecat.schema.rebuild=" + ownershipLabel,
+                "--format",
+                "{{.ID}}")
+            .redirectErrorStream(true)
+            .start();
+    assertTrue(
+        process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS),
+        "Docker container query timed out");
     assertEquals(0, process.exitValue(), "Docker container query failed");
     try (var lines = process.inputReader().lines()) {
       return lines.collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -385,10 +501,16 @@ class RebuildIntegrationTest {
   }
 
   private static SchemaInventory.Table table(SchemaInventory inventory, String name) {
-    return inventory.tables().stream().filter(table -> table.name().equals(name)).findFirst().orElseThrow();
+    return inventory.tables().stream()
+        .filter(table -> table.name().equals(name))
+        .findFirst()
+        .orElseThrow();
   }
 
   private static SchemaInventory.Column column(SchemaInventory.Table table, String name) {
-    return table.columns().stream().filter(column -> column.name().equals(name)).findFirst().orElseThrow();
+    return table.columns().stream()
+        .filter(column -> column.name().equals(name))
+        .findFirst()
+        .orElseThrow();
   }
 }

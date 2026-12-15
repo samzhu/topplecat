@@ -4,15 +4,15 @@ import com.fasterxml.jackson.annotation.JsonSerializeAs;
 import io.github.samzhu.topplecat.core.ContractDefinition;
 import io.github.samzhu.topplecat.core.ContractDefinitionJson;
 import io.github.samzhu.topplecat.core.Hashing;
+import io.github.samzhu.topplecat.gradle.schema.SchemaRebuildRuntime;
 import io.github.samzhu.topplecat.junit.ToppleJunit;
 import io.github.samzhu.topplecat.pitest.ToppleCatManagedMutationProfile;
 import io.github.samzhu.topplecat.report.ReportLanguage;
-import io.github.samzhu.topplecat.gradle.schema.SchemaRebuildRuntime;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -89,7 +89,8 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     try {
       return Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI());
     } catch (Exception exception) {
-      throw new GradleException("Cannot locate isolated ToppleCat schema runtime classes", exception);
+      throw new GradleException(
+          "Cannot locate isolated ToppleCat schema runtime classes", exception);
     }
   }
 
@@ -109,7 +110,9 @@ public final class ToppleCatPlugin implements Plugin<Project> {
             ToppleCatSchemaTask.class,
             task -> {
               task.setGroup("topplecat");
-              task.setDescription("Rebuilds shared table definitions from Liquibase migrations or an explicit snapshot.");
+              task.setDescription(
+                  "Rebuilds shared table definitions from Liquibase migrations or an explicit"
+                      + " snapshot.");
               task.getModuleDirectory().set(project.getLayout().getProjectDirectory());
               task.getNamespaces().set(extension.getSchema().getNamespaces());
               task.getShareableTables().set(extension.getSchema().getShareableTables());
@@ -117,11 +120,16 @@ public final class ToppleCatPlugin implements Plugin<Project> {
               task.getSnapshotFile().set(extension.getSchema().getSnapshotFile());
               task.getRebuildSettings().set(extension.getSchema().getRebuildSettings());
               task.getMainResourceRoots().from(main.getResources().getSourceDirectories());
-              task.getDeclaredDatabaseDrivers().set(project.provider(() -> declaredDatabaseDrivers(project, main.getRuntimeClasspathConfigurationName())));
+              task.getDeclaredDatabaseDrivers()
+                  .set(
+                      project.provider(() ->
+                          declaredDatabaseDrivers(
+                              project, main.getRuntimeClasspathConfigurationName())));
               task.getRuntimeClasspath().from(schemaWorkerRuntimeClasspath());
-              task.getRebuildRuntimeClasspath().from(
-                  SchemaRebuildRuntime.classpath(project, java.util.Map.of()));
-              task.getSchemaOutputDirectory().set(project.getLayout().getBuildDirectory().dir("topplecat/schema"));
+              task.getRebuildRuntimeClasspath()
+                  .from(SchemaRebuildRuntime.classpath(project, java.util.Map.of()));
+              task.getSchemaOutputDirectory()
+                  .set(project.getLayout().getBuildDirectory().dir("topplecat/schema"));
             });
     SourceSet hidden = sourceSets.maybeCreate("hiddenTest");
     hidden.setCompileClasspath(
@@ -713,18 +721,34 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     return List.copyOf(files);
   }
 
-  private static List<String> declaredDatabaseDrivers(Project project, String runtimeConfiguration) {
+  private static List<String> declaredDatabaseDrivers(
+      Project project, String runtimeConfiguration) {
     List<String> declarations = new java.util.ArrayList<>();
-    project.getConfigurations().getByName(runtimeConfiguration).getAllDependencies().forEach(dependency -> {
-      boolean databaseDriver =
-          ("org.postgresql".equals(dependency.getGroup()) && "postgresql".equals(dependency.getName()))
-              || ("com.h2database".equals(dependency.getGroup()) && "h2".equals(dependency.getName()))
-              || ("com.mysql".equals(dependency.getGroup()) && "mysql-connector-j".equals(dependency.getName()))
-              || ("org.mariadb.jdbc".equals(dependency.getGroup()) && "mariadb-java-client".equals(dependency.getName()))
-              || ("com.oracle.database.jdbc".equals(dependency.getGroup()) && dependency.getName().startsWith("ojdbc"));
-      if (databaseDriver) declarations.add(dependency.getGroup() + ":" + dependency.getName()
-          + (dependency.getVersion() == null || dependency.getVersion().isBlank() ? "" : ":" + dependency.getVersion()));
-    });
+    project
+        .getConfigurations()
+        .getByName(runtimeConfiguration)
+        .getAllDependencies()
+        .forEach(dependency -> {
+          boolean databaseDriver =
+              ("org.postgresql".equals(dependency.getGroup())
+                      && "postgresql".equals(dependency.getName()))
+                  || ("com.h2database".equals(dependency.getGroup())
+                      && "h2".equals(dependency.getName()))
+                  || ("com.mysql".equals(dependency.getGroup())
+                      && "mysql-connector-j".equals(dependency.getName()))
+                  || ("org.mariadb.jdbc".equals(dependency.getGroup())
+                      && "mariadb-java-client".equals(dependency.getName()))
+                  || ("com.oracle.database.jdbc".equals(dependency.getGroup())
+                      && dependency.getName().startsWith("ojdbc"));
+          if (databaseDriver)
+            declarations.add(
+                dependency.getGroup()
+                    + ":"
+                    + dependency.getName()
+                    + (dependency.getVersion() == null || dependency.getVersion().isBlank()
+                        ? ""
+                        : ":" + dependency.getVersion()));
+        });
     return declarations.stream().distinct().sorted().toList();
   }
 

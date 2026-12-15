@@ -158,8 +158,10 @@ central_fixture="$root/scripts/fixtures/acceptance-skill-central"
   || fail "Central smoke fixture must not use Maven Local."
 grep -Fq '0.4.0' "$central_fixture/build.gradle.kts" \
   || fail "Central smoke fixture must use published 0.4.0 artifacts."
-grep -Fq 'Maven Central currently provides 0.4.0' "$skill_root/references/setup.md" \
-  || fail "Consumer setup must distinguish the published 0.4.0 from the 0.5.0 development candidate."
+grep -Fq 'ToppleCat 0.5.0 plugin and JUnit library' "$skill_root/references/setup.md" \
+  || fail "Consumer setup must use the current 0.5.0 coordinates."
+grep -Fq 'Resolve ToppleCat 0.5.0 from Maven' "$skill_root/references/setup.md" \
+  || fail "Multi-module setup must use the current 0.5.0 coordinates."
 schema_reference="$skill_root/references/schema-capture.md"
 for required in \
   'No schema block is needed' \

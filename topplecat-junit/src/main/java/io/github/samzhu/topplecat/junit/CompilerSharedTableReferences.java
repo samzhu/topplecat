@@ -19,7 +19,8 @@ public record CompilerSharedTableReferences(Map<String, java.util.List<String>> 
     references = Collections.unmodifiableMap(ordered);
   }
 
-  public static CompilerSharedTableReferences read(Path compilerOutputDirectory) throws IOException {
+  public static CompilerSharedTableReferences read(Path compilerOutputDirectory)
+      throws IOException {
     return JSON.readValue(
         Files.readString(compilerOutputDirectory.resolve(RESOURCE)),
         CompilerSharedTableReferences.class);

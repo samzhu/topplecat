@@ -88,7 +88,7 @@ then delete the record.
 
 ## Local prerequisites
 
-ToppleCat 0.5.0 is in development and builds and runs on JDK 25. Its Java modules
+ToppleCat 0.5.0 builds and runs on JDK 25. Its Java modules
 compile with `--release 25`, and adopting acceptance source also compiles with
 `--release 25`. Core development also uses:
 

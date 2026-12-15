@@ -72,7 +72,7 @@ or upstream workflow decides which work to pursue and whether to keep the draft.
 
 ## Java adoption boundary
 
-The 0.5.0 development version requires JDK 25 to build and run ToppleCat.
+ToppleCat 0.5.0 requires JDK 25 to build and run ToppleCat.
 Its Java modules and the adopting project's acceptance source target Java 25.
 The Gradle daemon and contract compiler run on JDK 25.
 

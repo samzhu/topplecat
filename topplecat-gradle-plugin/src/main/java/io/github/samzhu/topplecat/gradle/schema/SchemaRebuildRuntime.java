@@ -6,8 +6,7 @@ import org.gradle.api.file.FileCollection;
 
 /** Resolves optional libraries used only by an explicitly selected schema rebuild. */
 public final class SchemaRebuildRuntime {
-  private static final String TESTCONTAINERS =
-      "org.testcontainers:testcontainers-postgresql:2.0.5";
+  private static final String TESTCONTAINERS = "org.testcontainers:testcontainers-postgresql:2.0.5";
 
   private SchemaRebuildRuntime() {}
 
@@ -15,10 +14,13 @@ public final class SchemaRebuildRuntime {
   public static FileCollection classpath(Project project, Map<String, String> settings) {
     var versions = Rebuild.runtimeVersions(settings);
     var dependencies = project.getDependencies();
-    var runtime = project.getConfigurations().detachedConfiguration(
-        dependencies.create(TESTCONTAINERS),
-        dependencies.create("org.postgresql:postgresql:" + versions.driver()),
-        dependencies.create("org.liquibase:liquibase-core:" + versions.liquibase()));
+    var runtime =
+        project
+            .getConfigurations()
+            .detachedConfiguration(
+                dependencies.create(TESTCONTAINERS),
+                dependencies.create("org.postgresql:postgresql:" + versions.driver()),
+                dependencies.create("org.liquibase:liquibase-core:" + versions.liquibase()));
     runtime.setDescription("Optional ToppleCat schema rebuild runtime");
     return runtime;
   }

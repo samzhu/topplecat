@@ -17,9 +17,17 @@ public final class Rebuild {
   private static final Pattern VERSION = Pattern.compile("[0-9]+(?:\\.[0-9]+){1,3}");
   private static final Pattern IMAGE =
       Pattern.compile("postgres:[A-Za-z0-9._-]+@sha256:[a-fA-F0-9]{64}");
-  private static final java.util.Set<String> SETTINGS = java.util.Set.of(
-      "changelog", "image", "driver", "liquibaseVersion", "startupTimeoutSeconds",
-      "updateTimeoutSeconds", "contexts", "labels", "parameters");
+  private static final java.util.Set<String> SETTINGS =
+      java.util.Set.of(
+          "changelog",
+          "image",
+          "driver",
+          "liquibaseVersion",
+          "startupTimeoutSeconds",
+          "updateTimeoutSeconds",
+          "contexts",
+          "labels",
+          "parameters");
 
   private Rebuild() {}
 
@@ -66,8 +74,16 @@ public final class Rebuild {
     if (loader == null) {
       throw new IllegalStateException("Schema rebuild requires its isolated runtime classpath");
     }
-    return capture(loader, image, module, changelog, settings, source, requestedNamespaces,
-        containerLabel, closeOperation);
+    return capture(
+        loader,
+        image,
+        module,
+        changelog,
+        settings,
+        source,
+        requestedNamespaces,
+        containerLabel,
+        closeOperation);
   }
 
   @FunctionalInterface
@@ -137,8 +153,13 @@ public final class Rebuild {
       var jdbcUrl = (String) invoke(container, "getJdbcUrl");
       var username = (String) invoke(container, "getUsername");
       var password = (String) invoke(container, "getPassword");
-      var dataSource = postgresDataSource(loader, jdbcUrl, username, password,
-          updateTimeout(settings.get("updateTimeoutSeconds")));
+      var dataSource =
+          postgresDataSource(
+              loader,
+              jdbcUrl,
+              username,
+              password,
+              updateTimeout(settings.get("updateTimeoutSeconds")));
       applyChangelog(loader, dataSource, module, changelog, settings);
       return SchemaCapture.read(dataSource, source, List.copyOf(namespaces));
     } catch (Throwable failure) {
@@ -176,35 +197,55 @@ public final class Rebuild {
   }
 
   private static void applyChangelog(
-      ClassLoader loader, DataSource dataSource, Path module, Path changelog,
+      ClassLoader loader,
+      DataSource dataSource,
+      Path module,
+      Path changelog,
       Map<String, String> settings)
       throws Exception {
     try (var connection = dataSource.getConnection()) {
       var jdbcConnectionType = loader.loadClass("liquibase.database.jvm.JdbcConnection");
-      var jdbcConnection = jdbcConnectionType.getConstructor(java.sql.Connection.class).newInstance(connection);
+      var jdbcConnection =
+          jdbcConnectionType.getConstructor(java.sql.Connection.class).newInstance(connection);
       var databaseFactory = loader.loadClass("liquibase.database.DatabaseFactory");
-      var database = invoke(databaseFactory.getMethod("getInstance").invoke(null),
-          "findCorrectDatabaseImplementation", jdbcConnection);
+      var database =
+          invoke(
+              databaseFactory.getMethod("getInstance").invoke(null),
+              "findCorrectDatabaseImplementation",
+              jdbcConnection);
       var resourceRoot = resourceRoot(module, changelog);
       var resourceAccessorType = loader.loadClass("liquibase.resource.DirectoryResourceAccessor");
-      var resourceAccessor = resourceAccessorType.getConstructor(Path.class).newInstance(resourceRoot);
+      var resourceAccessor =
+          resourceAccessorType.getConstructor(Path.class).newInstance(resourceRoot);
       var resourceType = loader.loadClass("liquibase.resource.ResourceAccessor");
       var liquibaseType = loader.loadClass("liquibase.Liquibase");
-      var liquibase = liquibaseType
-          .getConstructor(String.class, resourceType, loader.loadClass("liquibase.database.Database"))
-          .newInstance(resourceRoot.relativize(changelog).toString().replace(changelog.getFileSystem()
-              .getSeparator(), "/"), resourceAccessor, database);
+      var liquibase =
+          liquibaseType
+              .getConstructor(
+                  String.class, resourceType, loader.loadClass("liquibase.database.Database"))
+              .newInstance(
+                  resourceRoot
+                      .relativize(changelog)
+                      .toString()
+                      .replace(changelog.getFileSystem().getSeparator(), "/"),
+                  resourceAccessor,
+                  database);
       Throwable operationFailure = null;
       try {
-        var setParameter = liquibaseType.getMethod("setChangeLogParameter", String.class, Object.class);
+        var setParameter =
+            liquibaseType.getMethod("setChangeLogParameter", String.class, Object.class);
         stringParameters(settings.get("parameters"))
             .forEach((key, value) -> invokeUnchecked(setParameter, liquibase, key, value));
         var contextsType = loader.loadClass("liquibase.Contexts");
         var labelsType = loader.loadClass("liquibase.LabelExpression");
-        var contexts = contextsType.getConstructor(String.class)
-            .newInstance(settings.getOrDefault("contexts", ""));
-        var labels = labelsType.getConstructor(String.class)
-            .newInstance(settings.getOrDefault("labels", ""));
+        var contexts =
+            contextsType
+                .getConstructor(String.class)
+                .newInstance(settings.getOrDefault("contexts", ""));
+        var labels =
+            labelsType
+                .getConstructor(String.class)
+                .newInstance(settings.getOrDefault("labels", ""));
         invoke(liquibase, "update", contexts, labels);
       } catch (Throwable failure) {
         operationFailure = unwrap(failure);
@@ -249,11 +290,15 @@ public final class Rebuild {
     var path = Path.of(configured);
     var resolved = (path.isAbsolute() ? path : module.resolve(path)).toRealPath();
     if (!resolved.startsWith(module) || !Files.isRegularFile(resolved)) {
-      throw new IllegalArgumentException("Rebuild changelog must be a file under the project module");
+      throw new IllegalArgumentException(
+          "Rebuild changelog must be a file under the project module");
     }
     var extension = resolved.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-    if (!(extension.endsWith(".yaml") || extension.endsWith(".yml") || extension.endsWith(".json")
-        || extension.endsWith(".xml") || extension.endsWith(".sql"))) {
+    if (!(extension.endsWith(".yaml")
+        || extension.endsWith(".yml")
+        || extension.endsWith(".json")
+        || extension.endsWith(".xml")
+        || extension.endsWith(".sql"))) {
       throw new IllegalArgumentException("Unsupported Liquibase changelog file type");
     }
     return resolved;
@@ -313,7 +358,8 @@ public final class Rebuild {
 
   private static Object invoke(Object target, String name, Object... arguments) throws Exception {
     for (var method : target.getClass().getMethods()) {
-      if (method.getName().equals(name) && method.getParameterCount() == arguments.length
+      if (method.getName().equals(name)
+          && method.getParameterCount() == arguments.length
           && compatible(method.getParameterTypes(), arguments)) {
         try {
           return method.invoke(target, arguments);
@@ -351,7 +397,9 @@ public final class Rebuild {
 
   private static Throwable unwrap(Throwable failure) {
     return failure instanceof java.lang.reflect.InvocationTargetException invocation
-        && invocation.getCause() != null ? invocation.getCause() : failure;
+            && invocation.getCause() != null
+        ? invocation.getCause()
+        : failure;
   }
 
   private static void throwAsException(Throwable failure) throws Exception {
@@ -363,5 +411,4 @@ public final class Rebuild {
     }
     throw new IOException(failure);
   }
-
 }

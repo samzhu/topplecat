@@ -17,10 +17,8 @@ copied_label: Copied
 
 # Add ToppleCat to a Java project
 
-ToppleCat 0.5.0 is in development and uses the Gradle daemon's JDK 25 compiler.
-Target Java 25 in the adopting project. Maven Central currently provides
-0.4.0. Build the candidate with `./gradlew publishToMavenLocal` and add
-`mavenLocal()` to both repository lists below.
+Run Gradle with JDK 25 and target Java 25 for the adopting project. The
+contract compiler uses the Gradle daemon's JDK 25 system compiler.
 Use the [consumer setup reference](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)
 for runnable Groovy and Kotlin files, targeted multi-module upgrades, and
 separate contributor instructions.
@@ -64,18 +62,21 @@ Add Maven Central to both repository lists in `settings.gradle.kts`:
 ```kotlin
 pluginManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
 ```
+
+For a pre-publication preview before `0.5.0` is available from Maven Central,
+run `./gradlew publishToMavenLocal` in the ToppleCat checkout and put
+`mavenLocal()` before `mavenCentral()` in both repository lists. Remove the
+local repository entry when you use the published artifact.
 
 Then add the plugin and JUnit dependencies in `build.gradle.kts`:
 

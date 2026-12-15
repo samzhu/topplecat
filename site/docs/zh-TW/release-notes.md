@@ -1,5 +1,5 @@
 ---
-title: ToppleCat 0.5.0 開發說明
+title: ToppleCat 0.5.0 發行說明
 description: 共用經審閱的 Java 資料表定義，並用明確的結構擷取工作更新。
 page_id: release-notes
 language_code: zh-TW
@@ -15,63 +15,44 @@ copy_label: 複製 Markdown
 copied_label: 已複製
 ---
 
-# ToppleCat 0.5.0 開發說明 {#current-release}
+# ToppleCat 0.5.0 {#current-release}
 
-ToppleCat 0.5.0 仍在開發中，尚未發布。Maven Central 最新版本仍為 0.4.0。使用以下範例前，請先執行 `./gradlew publishToMavenLocal` 在本機建置候選版本。
-
-多個驗收類別可共用一份 Java 資料表定義。明確執行 Gradle 工作更新產生的類別後，請先
-檢查原始碼差異，再決定是否提交。
-
-## Java 相容性與安裝 {#jdk-25}
-
-請使用完整的 JDK 25 執行 Gradle 與契約編譯器，並以 Java 25 編譯採用專案的驗收原始碼。
-Maven Central 發布 `0.5.0` 後，請從 Maven Central 安裝。發布前可依
-[使用端設定參考](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)
-使用 repository 的 `publishToMavenLocal` 工作與 `mavenLocal()`。
+Liquibase 將 `email` 從 `VARCHAR(120)` 擴大到 `VARCHAR(254)` 後，執行一次 `./gradlew toppleCatSchema`。提交前檢查產生的差異，並確認相關 Spec 都反映更新後的欄位；例如登入與帳戶設定若共用帳號資料表，兩邊都要一併確認。驗收仍會分別核對 API 回應，並獨立讀回資料庫中的信箱。
 
 ## 共用資料表定義
 
-在 `src/test/java` 的類別上宣告 `@SpecTable`，再由驗收類別使用 `@SpecTables` 引用。
-Spec Review 會建立 Spec 與資料表之間的連結；資料表只會反向連到目前選取 bundle 中的
-Specs。原本直接寫在驗收類別上的 inline `@SpecTable` 仍可使用。
+在 `src/test/java` 的 Java 類別上宣告 `@SpecTable`，再由驗收類別使用 `@SpecTables` 引用。Spec Review 會建立 Spec 與資料表的連結；資料表只會反向連到目前選取契約中的 Specs。既有在驗收類別內宣告的 `@SpecTable` 仍可使用。
 
-引用的 Java 原始碼會納入完整 Mechanical Seal，即使這次 Review 只選一個驗收類別也一樣。
-已封存輸入有變更時，仍須依既有流程重新 Review 和 Reseal。資料表定義描述結構，不會產生
-斷言，也無法證明應用程式行為。
+引用的 Java 原始碼會納入完整 Mechanical Seal，即使 Review 只選一個類別也一樣。已封存內容變更時，仍須重新 Review 和 Reseal。資料表定義描述結構，不會增加斷言，也無法證明資料庫行為。
 
-## 更新資料庫結構
+## 更新資料表目錄
 
-執行 `./gradlew toppleCatSchema` 更新資料表目錄；子專案請指定完整 task 路徑。不需要 schema 設定。
-工作只檢查 main resources 與已宣告依賴，不解析依賴、不啟動 Spring，也不執行測試。Spring Boot 預設
-Liquibase root 是 `src/main/resources/db/changelog/db.changelog-master.yaml`。若 root 唯一，且專案宣告支援的
-PostgreSQL driver，plugin 會在自己的暫時 PostgreSQL instance 套用 migrations，不會使用專案的 `DataSource`、
-URL、credentials、test runtime 或開發資料庫。
+執行 `./gradlew toppleCatSchema` 可更新目前模組；子專案請使用限定 task 路徑。不需要 schema 設定。工作會檢查主程式資源與已宣告的 PostgreSQL driver，不解析使用端依賴、不啟動 Spring，也不執行測試。
 
-`namespaces` 留空時會在 migrations 完成後尋找應用程式 namespaces，並排除 internal、extension-owned 與
-Liquibase 資料表。預設產生全部回傳資料表；`shareableTables` 可縮小輸出。沒有 changelog 且未提供明確 snapshot
-時，工作會以 unmanaged 成功結束。手動匯入 Liquibase JSON 使用 `snapshotFile`、`namespaces` 和
-`shareableTables`。Check、test、Review 和 Verify 不會啟動擷取。私有 inventory 與報告留在
-`build/topplecat/schema/`；手寫與範圍外檔案會保留，擷取失敗時也保留舊版產生結果。
+若要套用資料庫結構變更檔，主程式資源中必須只有一個明確的 Liquibase 主入口，主程式執行階段也必須宣告 PostgreSQL JDBC driver。符合這些條件後，重建還需要 Docker 相容的容器執行環境。ToppleCat 會使用固定版本的獨立擷取相依套件，在自己的暫時 PostgreSQL 容器中套用變更檔；不會連接專案的 `DataSource`、使用專案憑證，也不會使用測試執行階段。Liquibase 管理的資料表不會列入產生目錄。設定與診斷方式請見[撰寫指南](https://github.com/samzhu/topplecat/blob/0.5.0/docs/guide/authoring.md#share-table-definitions-and-refresh-them)。
 
-結構差異是審閱項目，不會改變 Gate 判定。業務規則仍要在 Acceptance Method 中定義，並以斷言與讀回檢查驗證。
+`namespaces` 留空時，工作會尋找應用程式使用的資料庫結構，並排除 PostgreSQL 系統資料表、由擴充功能管理的資料表，以及 Liquibase 資料表。`shareableTables` 可限制產生的內容。沒有資料庫結構變更檔且未提供 snapshot 時，工作會正常結束，不會管理或產生資料表類別。離線匯入 JSON snapshot 時，請設定 `snapshotFile`、`namespaces` 和 `shareableTables`。Check、test、Review 和 Verify 都不會啟動擷取。私有結構清單和報告留在 `build/topplecat/schema/`。擷取失敗時，手寫檔案和上一版產生結果都會保留。提交前請檢查產生的 Java 差異，不要手動修改產生檔案。結構差異不會改變 Gate 判定。
+
+## 封存完整契約
+
+已停用的 Markdown `--spec` 選項仍不受支援。Review 和 Verify 可用 `--test-class` 指定 Java 測試類別，Verify 也可用 `--ac` 指定 AC。`toppleCatSeal` 永遠封存完整契約。
+
+## 升級
+
+Gradle plugin 和 JUnit library 都使用版本 `0.5.0`。既有在驗收類別內宣告的 `@SpecTable` 仍受支援。請將已停用的 `--spec` 選項改為 `--test-class`，或在 Verify 使用 `--ac`。
+
+## 需求 {#jdk-25}
+
+請使用 JDK 25 執行 Gradle，使用端驗收程式碼必須以 Java 25 為目標。若擷取工作需要套用資料庫結構變更檔，必須使用 Docker 相容的容器執行環境。
 
 ## 手動移除舊報告 {#manual-output-cleanup}
 
-升級前，請刪除 `build/topplecat/` 下過期的 Spec Review HTML 與 `evidence.json`。保留
-Reviewer Custody 和專案原始碼。升級後執行 Check 和 Review，再執行 Verify 產生新的當次證據。
+升級前，請刪除 `build/topplecat/` 下過期的 Spec Review HTML 與 `evidence.json`。保留 Reviewer Custody 和專案原始碼。升級後執行 Check 和 Review，再執行 Verify 產生新的當次證據。
 
-閱讀[如何共用資料表並更新定義](authoring-contracts.md#shared-table-catalog)，以及
-[離線連結的行為](verification-and-evidence.md#shared-table-links)。
+## 完整變更
+
+[比較 0.4.0 與 0.5.0](https://github.com/samzhu/topplecat/compare/0.4.0...0.5.0)
 
 ## 0.4.0 發行紀錄 {#release-040}
 
-ToppleCat 0.4.0 是目前發布到 Maven Central 的最新版本。此版本推出以 Java 撰寫的 Spec Review，
-並要求使用 JDK 25 執行 Gradle 和契約編譯器。四個模組都以 Java 25 編譯。
-
-0.4.0 新增 `///` Markdown Javadoc、`{@link #methodName}` 方法連結，以及結構化的
-`@SpecTable`、`@SpecColumn` 和 `@SpecConstraint` 宣告。登入範例示範重複登入後保留已修改的信箱，
-並分別核對回應與實際儲存的帳號。Java 步驟與 JSON 或 YAML 型別案例仍是可執行契約。
-
-該版本也說明離線 Spec Review 的導覽方式、窄螢幕資料表捲動、JSON 格式化與範圍選擇。
-Check 和 `toppleCatSeal` 涵蓋完整契約。Review 和 Verify 可用 `--test-class` 指定類別；
-Verify 也可重複指定 `--ac`，但每次執行只能選一種範圍模式。
+ToppleCat 0.4.0 推出以 Java 撰寫的 Spec Review，並要求使用 JDK 25 執行 Gradle 和契約編譯器。四個模組都以 Java 25 編譯。此版新增 Markdown Javadoc、結構化 Java 資料表宣告、離線 Review 導覽、範圍選擇，以及更清楚的 JSON 和報告閱讀方式。請看 [0.4.0 發行說明](https://github.com/samzhu/topplecat/blob/0.5.0/docs/releases/0.4.0.zh-TW.md)。

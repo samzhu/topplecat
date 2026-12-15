@@ -29,9 +29,14 @@ public final class SchemaGenerator {
   }
 
   public static List<String> generate(
-      Path moduleDir, String packageName, SchemaInventory inventory, List<String> shareableTables,
-      boolean fullInventoryRebuild) throws Exception {
-    return generateWithHook(moduleDir, packageName, inventory, shareableTables, fullInventoryRebuild, () -> {});
+      Path moduleDir,
+      String packageName,
+      SchemaInventory inventory,
+      List<String> shareableTables,
+      boolean fullInventoryRebuild)
+      throws Exception {
+    return generateWithHook(
+        moduleDir, packageName, inventory, shareableTables, fullInventoryRebuild, () -> {});
   }
 
   private static List<String> generateWithHook(
@@ -76,9 +81,12 @@ public final class SchemaGenerator {
       for (Path file : managed) {
         SourceMetadata metadata = sourceMetadata(Files.readString(file));
         String identity = metadata.tableIdentity();
-        String namespace = identity != null && identity.contains(".")
-            ? identity.substring(0, identity.indexOf('.')) : "";
-        if (metadata.scope() != null && metadata.scope().equals(scope)
+        String namespace =
+            identity != null && identity.contains(".")
+                ? identity.substring(0, identity.indexOf('.'))
+                : "";
+        if (metadata.scope() != null
+            && metadata.scope().equals(scope)
             && inventory.namespaces().contains(namespace)) requested.add(identity);
       }
     }
@@ -319,14 +327,13 @@ public final class SchemaGenerator {
     }
   }
 
-  private static void ensureNoCollisions(
-      Path root, String destinationPackage, Set<String> scope)
+  private static void ensureNoCollisions(Path root, String destinationPackage, Set<String> scope)
       throws IOException {
     Set<String> identities = new LinkedHashSet<>();
     for (Path file : javaFiles(root)) {
       SourceMetadata metadata = sourceMetadata(Files.readString(file));
-      if (!metadata.toppleCatGenerated()
-          || !destinationPackage.equals(metadata.packageName())) continue;
+      if (!metadata.toppleCatGenerated() || !destinationPackage.equals(metadata.packageName()))
+        continue;
       String identity = metadata.tableIdentity();
       if (identity == null || metadata.scope() == null && !scope.contains(identity))
         throw new IllegalArgumentException("Ambiguous generated source ownership: " + file);
@@ -356,8 +363,7 @@ public final class SchemaGenerator {
                   : "changed";
       lines.add(status + " " + p.getFileName());
     }
-    for (Path p : removals)
-      if (!output.containsKey(p)) lines.add("removed " + p.getFileName());
+    for (Path p : removals) if (!output.containsKey(p)) lines.add("removed " + p.getFileName());
     for (SchemaInventory.Table table : selected) {
       String tableId = qualified(table);
       if (table.comment() == null || table.comment().isBlank())
@@ -368,7 +374,8 @@ public final class SchemaGenerator {
     }
     objects.keySet().stream()
         .sorted()
-        .forEach(key -> lines.add("observed inventory detail not projected to Java table classes: " + key));
+        .forEach(key ->
+            lines.add("observed inventory detail not projected to Java table classes: " + key));
     if (!removals.isEmpty()) {
       for (Path source : testSources) {
         if (removals.contains(source)) continue;
@@ -444,7 +451,11 @@ public final class SchemaGenerator {
         .append("@SpecTable(\n    name = ")
         .append(lit(qualified(table)))
         .append(",\n    title = ")
-        .append(lit(table.comment() == null || table.comment().isBlank() ? table.name() : table.comment()))
+        .append(
+            lit(
+                table.comment() == null || table.comment().isBlank()
+                    ? table.name()
+                    : table.comment()))
         .append(",\n    columns = {\n");
     for (int i = 0; i < table.columns().size(); i++) {
       var c = table.columns().get(i);
@@ -458,20 +469,20 @@ public final class SchemaGenerator {
           .append(lit(nvl(c.comment())))
           .append(", defaultValue = ")
           .append(lit(nvl(c.defaultValue())))
-          .append(c.generation() == null || c.generation().isBlank()
-              ? ")"
-              : ", generation = " + lit(c.generation()) + ")")
+          .append(
+              c.generation() == null || c.generation().isBlank()
+                  ? ")"
+                  : ", generation = " + lit(c.generation()) + ")")
           .append(i + 1 < table.columns().size() ? "," : "")
           .append("\n");
     }
     s.append("    },\n    constraints = {");
     List<SchemaInventory.Key> visibleKeys =
         table.keys().stream()
-            .filter(
-                key ->
-                    !"FOREIGN_KEY".equals(key.kind())
-                        || (key.referencedTable() != null
-                            && shareableTables.contains(key.referencedTable())))
+            .filter(key ->
+                !"FOREIGN_KEY".equals(key.kind())
+                    || (key.referencedTable() != null
+                        && shareableTables.contains(key.referencedTable())))
             .toList();
     for (int i = 0; i < visibleKeys.size(); i++) {
       var k = visibleKeys.get(i);
@@ -592,7 +603,8 @@ public final class SchemaGenerator {
     int i = at + 1;
     if (i >= tokens.size() || !tokens.get(i).kind().equals("identifier")) return "";
     String name = tokens.get(i++).value();
-    while (i + 1 < tokens.size() && tokens.get(i).is(".")
+    while (i + 1 < tokens.size()
+        && tokens.get(i).is(".")
         && tokens.get(i + 1).kind().equals("identifier")) {
       name = tokens.get(i + 1).value();
       i += 2;
@@ -604,7 +616,8 @@ public final class SchemaGenerator {
     int i = at + 1;
     if (i >= tokens.size() || !tokens.get(i).kind().equals("identifier")) return -1;
     i++;
-    while (i + 1 < tokens.size() && tokens.get(i).is(".")
+    while (i + 1 < tokens.size()
+        && tokens.get(i).is(".")
         && tokens.get(i + 1).kind().equals("identifier")) i += 2;
     return i < tokens.size() && tokens.get(i).is("(") ? i : -1;
   }
@@ -617,9 +630,7 @@ public final class SchemaGenerator {
       else if (tokens.get(i).is(")") && --depth == 0) return i;
       else if (tokens.get(i).is("{")) braces++;
       else if (tokens.get(i).is("}")) braces--;
-      else if (depth == 1
-          && braces == 0
-          && (tokens.get(i).is("@") || tokens.get(i).is(";")))
+      else if (depth == 1 && braces == 0 && (tokens.get(i).is("@") || tokens.get(i).is(";")))
         return -1;
     }
     return -1;
@@ -749,5 +760,4 @@ public final class SchemaGenerator {
   private static String nvl(String value) {
     return value == null ? "" : value;
   }
-
 }

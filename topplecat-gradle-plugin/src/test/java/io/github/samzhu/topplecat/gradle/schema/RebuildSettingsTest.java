@@ -24,18 +24,24 @@ class RebuildSettingsTest {
 
     assertEquals(Configuration.State.UNRESOLVED, runtime.getState());
     assertTrue(runtime.isCanBeResolved());
-    assertTrue(runtime.getDependencies().stream().anyMatch(dependency ->
-        dependency.getGroup().equals("org.testcontainers")
-            && dependency.getName().equals("testcontainers-postgresql")
-            && dependency.getVersion().equals("2.0.5")));
-    assertTrue(runtime.getDependencies().stream().anyMatch(dependency ->
-        dependency.getGroup().equals("org.postgresql")
-            && dependency.getName().equals("postgresql")
-            && dependency.getVersion().equals("42.7.14")));
-    assertTrue(runtime.getDependencies().stream().anyMatch(dependency ->
-        dependency.getGroup().equals("org.liquibase")
-            && dependency.getName().equals("liquibase-core")
-            && dependency.getVersion().equals("5.0.4")));
+    assertTrue(
+        runtime.getDependencies().stream()
+            .anyMatch(dependency ->
+                dependency.getGroup().equals("org.testcontainers")
+                    && dependency.getName().equals("testcontainers-postgresql")
+                    && dependency.getVersion().equals("2.0.5")));
+    assertTrue(
+        runtime.getDependencies().stream()
+            .anyMatch(dependency ->
+                dependency.getGroup().equals("org.postgresql")
+                    && dependency.getName().equals("postgresql")
+                    && dependency.getVersion().equals("42.7.14")));
+    assertTrue(
+        runtime.getDependencies().stream()
+            .anyMatch(dependency ->
+                dependency.getGroup().equals("org.liquibase")
+                    && dependency.getName().equals("liquibase-core")
+                    && dependency.getVersion().equals("5.0.4")));
   }
 
   @Test
@@ -55,24 +61,32 @@ class RebuildSettingsTest {
 
   @Test
   void rejectsExternalConnectionSettingsAndUnknownKeys() {
-    var external = assertThrows(IllegalArgumentException.class,
-        () -> Rebuild.runtimeVersions(Map.of("jdbcUrl", "jdbc:postgresql://host/db")));
+    var external =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> Rebuild.runtimeVersions(Map.of("jdbcUrl", "jdbc:postgresql://host/db")));
     assertTrue(external.getMessage().contains("does not accept a JDBC URL"));
 
-    var credential = assertThrows(IllegalArgumentException.class,
-        () -> Rebuild.runtimeVersions(Map.of("password", "secret")));
+    var credential =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> Rebuild.runtimeVersions(Map.of("password", "secret")));
     assertTrue(credential.getMessage().contains("Unknown Rebuild setting 'password'"));
 
-    var unknown = assertThrows(IllegalArgumentException.class,
-        () -> Rebuild.runtimeVersions(Map.of("customResolver", "enabled")));
+    var unknown =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> Rebuild.runtimeVersions(Map.of("customResolver", "enabled")));
     assertTrue(unknown.getMessage().contains("Unknown Rebuild setting 'customResolver'"));
   }
 
   @Test
   void acceptsOnlyFixedVersionCoordinates() {
     for (var value : java.util.List.of("42.+", "42.7.14-SNAPSHOT", "latest.release")) {
-      var error = assertThrows(IllegalArgumentException.class,
-          () -> Rebuild.runtimeVersions(Map.of("driver", value)));
+      var error =
+          assertThrows(
+              IllegalArgumentException.class,
+              () -> Rebuild.runtimeVersions(Map.of("driver", value)));
       assertTrue(error.getMessage().contains("Invalid version"));
     }
   }
@@ -80,12 +94,18 @@ class RebuildSettingsTest {
   private void publish(String group, String artifact, String version) throws Exception {
     var directory = repository.resolve(group.replace('.', '/')).resolve(artifact).resolve(version);
     Files.createDirectories(directory);
-    var pom = "<project><modelVersion>4.0.0</modelVersion><groupId>" + group
-        + "</groupId><artifactId>" + artifact + "</artifactId><version>" + version
-        + "</version></project>";
+    var pom =
+        "<project><modelVersion>4.0.0</modelVersion><groupId>"
+            + group
+            + "</groupId><artifactId>"
+            + artifact
+            + "</artifactId><version>"
+            + version
+            + "</version></project>";
     Files.writeString(directory.resolve(artifact + "-" + version + ".pom"), pom);
-    try (var jar = new JarOutputStream(Files.newOutputStream(
-        directory.resolve(artifact + "-" + version + ".jar")))) {
+    try (var jar =
+        new JarOutputStream(
+            Files.newOutputStream(directory.resolve(artifact + "-" + version + ".jar")))) {
       jar.finish();
     }
   }

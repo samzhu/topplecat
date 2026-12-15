@@ -97,10 +97,8 @@ report language. Hover or focus reveals it; clicking or tapping keeps it open
 until the Reviewer dismisses it. The visible result and the existing technical
 disclosures remain readable without opening help.
 
-ToppleCat 0.5.0 is in development and has not been published to Maven Central.
-It requires JDK 25 for the Gradle daemon
-and Java 25 for acceptance source. The latest Maven Central release remains
-0.4.0. See the [0.5.0 development notes](docs/releases/0.5.0.md).
+ToppleCat 0.5.0 requires JDK 25 for the Gradle daemon and Java 25 for
+acceptance source. See the [0.5.0 release notes](docs/releases/0.5.0.md).
 
 ## Quick start
 
@@ -122,11 +120,8 @@ Separate provider guarantees from observed data. List open questions and wait fo
 my confirmation before writing Java tests or changing the implementation.
 ```
 
-For a project using the published 0.4.0 release, install the Gradle plugin and
-JUnit library from Maven Central. To try the 0.5.0 development version, first
-run `./gradlew publishToMavenLocal` in this checkout and add `mavenLocal()` to
-both repository lists below. Merge the repository settings into your existing
-settings.
+Add Maven Central to both repository lists below. Merge the repository settings
+into your existing settings.
 For complete Groovy and Kotlin examples, multi-module upgrades, and separate
 contributor instructions, use the [consumer setup reference](.agents/skills/topplecat-acceptance/references/setup.md).
 
@@ -135,14 +130,12 @@ contributor instructions, use the [consumer setup reference](.agents/skills/topp
 ```kotlin
 pluginManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
@@ -325,7 +318,7 @@ before proposing a new ToppleCat responsibility.
 - [Architecture](docs/architecture.md)
 - [ToppleCat glossary](GLOSSARY.md)
 - [Documentation index](docs/README.md)
-- [0.5.0 development notes](docs/releases/0.5.0.md)
+- [0.5.0 release notes](docs/releases/0.5.0.md)
 - [0.4.0 release notes](docs/releases/0.4.0.md)
 - [Earlier release notes: 0.3.0](docs/releases/0.3.0.md)
 - [0.2.0 release notes](docs/releases/0.2.0.md)

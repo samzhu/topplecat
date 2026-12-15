@@ -263,9 +263,12 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
   }
 
   private void validateSharedSpecTables(TypeElement owner) {
-    AnnotationMirror reference = owner.getAnnotationMirrors().stream()
-        .filter(mirror -> mirror.getAnnotationType().toString().equals(SpecTables.class.getCanonicalName()))
-        .findFirst().orElse(null);
+    AnnotationMirror reference =
+        owner.getAnnotationMirrors().stream()
+            .filter(mirror ->
+                mirror.getAnnotationType().toString().equals(SpecTables.class.getCanonicalName()))
+            .findFirst()
+            .orElse(null);
     if (reference == null) return;
     List<? extends javax.lang.model.element.AnnotationValue> values =
         elements.getElementValuesWithDefaults(reference).entrySet().stream()
@@ -312,9 +315,10 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
       for (SpecConstraint constraint : table.constraints()) {
         SpecTable target = definitionsByName.get(constraint.referencedTable());
         if (constraint.kind() != SpecConstraint.Kind.FOREIGN_KEY || target == null) continue;
-        Set<String> targetColumns = java.util.Arrays.stream(target.columns())
-            .map(SpecColumn::name)
-            .collect(java.util.stream.Collectors.toSet());
+        Set<String> targetColumns =
+            java.util.Arrays.stream(target.columns())
+                .map(SpecColumn::name)
+                .collect(java.util.stream.Collectors.toSet());
         for (String column : constraint.referencedColumns()) {
           if (!targetColumns.contains(column)) {
             specTablesError(
@@ -333,8 +337,9 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
   }
 
   private void specTablesError(TypeElement owner, String message) {
-    processingEnv.getMessager().printMessage(
-        Diagnostic.Kind.ERROR, "ToppleCat @SpecTables: " + message, owner);
+    processingEnv
+        .getMessager()
+        .printMessage(Diagnostic.Kind.ERROR, "ToppleCat @SpecTables: " + message, owner);
   }
 
   private void specTableError(TypeElement owner, String message) {
@@ -473,14 +478,16 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
 
   private void collectSharedTableReferences(String ownerBinary, TypeElement owner) {
     for (AnnotationMirror mirror : owner.getAnnotationMirrors()) {
-      if (!mirror.getAnnotationType().toString().equals(SpecTables.class.getCanonicalName())) continue;
+      if (!mirror.getAnnotationType().toString().equals(SpecTables.class.getCanonicalName()))
+        continue;
       for (var entry : elements.getElementValuesWithDefaults(mirror).entrySet()) {
         if (!entry.getKey().getSimpleName().contentEquals("value")) continue;
         for (Object raw : (List<?>) entry.getValue().getValue()) {
           if (raw instanceof javax.lang.model.element.AnnotationValue value
               && value.getValue() instanceof TypeMirror type
               && types.asElement(type) instanceof TypeElement table) {
-            sharedTableReferences.computeIfAbsent(ownerBinary, ignored -> new LinkedHashSet<>())
+            sharedTableReferences
+                .computeIfAbsent(ownerBinary, ignored -> new LinkedHashSet<>())
                 .add(elements.getBinaryName(table).toString());
           }
         }
@@ -490,8 +497,10 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
 
   private void writeSharedTableReferences() {
     try (Writer writer =
-        processingEnv.getFiler()
-            .createResource(StandardLocation.CLASS_OUTPUT, "", CompilerSharedTableReferences.RESOURCE)
+        processingEnv
+            .getFiler()
+            .createResource(
+                StandardLocation.CLASS_OUTPUT, "", CompilerSharedTableReferences.RESOURCE)
             .openWriter()) {
       writer.write("{\"references\":{");
       boolean firstOwner = true;
@@ -509,9 +518,11 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
       }
       writer.write("}}\n");
     } catch (IOException exception) {
-      processingEnv.getMessager().printMessage(
-          Diagnostic.Kind.ERROR,
-          "ToppleCat could not write shared table references: " + exception.getMessage());
+      processingEnv
+          .getMessager()
+          .printMessage(
+              Diagnostic.Kind.ERROR,
+              "ToppleCat could not write shared table references: " + exception.getMessage());
     }
   }
 

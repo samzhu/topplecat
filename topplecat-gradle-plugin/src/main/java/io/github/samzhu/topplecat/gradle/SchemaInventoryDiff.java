@@ -28,8 +28,12 @@ final class SchemaInventoryDiff {
     Map<String, PreviousTable> oldTables = new LinkedHashMap<>();
     if (Files.isDirectory(root)) {
       try (Stream<Path> paths = Files.walk(root)) {
-        for (Path file : paths.filter(Files::isRegularFile)
-            .filter(path -> path.toString().endsWith(".java")).sorted().toList()) {
+        for (Path file :
+            paths
+                .filter(Files::isRegularFile)
+                .filter(path -> path.toString().endsWith(".java"))
+                .sorted()
+                .toList()) {
           String source = Files.readString(file);
           if (!source.contains("@Generated(\"ToppleCat\")")) continue;
           String body = annotation(source, "@SpecTable");
@@ -55,7 +59,9 @@ final class SchemaInventoryDiff {
       PreviousTable previous = oldTables.get(identity);
       if (previous == null) {
         changes.add("added table " + identity);
-        current.columns().forEach(column -> changes.add("  added column " + identity + "." + column.name()));
+        current
+            .columns()
+            .forEach(column -> changes.add("  added column " + identity + "." + column.name()));
         current.keys().forEach(key -> changes.add("  added " + key.kind() + " " + key.name()));
         continue;
       }
@@ -74,10 +80,14 @@ final class SchemaInventoryDiff {
     for (String body : annotations(source, "@SpecColumn")) {
       String name = stringAttribute(body, "name");
       if (name != null) {
-        columns.put(name, new PreviousColumn(
-            stringAttribute(body, "type"), "true".equals(attribute(body, "nullable")),
-            stringAttribute(body, "defaultValue"), stringAttribute(body, "description"),
-            nil(stringAttribute(body, "generation"))));
+        columns.put(
+            name,
+            new PreviousColumn(
+                stringAttribute(body, "type"),
+                "true".equals(attribute(body, "nullable")),
+                stringAttribute(body, "defaultValue"),
+                stringAttribute(body, "description"),
+                nil(stringAttribute(body, "generation"))));
       }
     }
     Map<String, PreviousKey> keys = new TreeMap<>();
@@ -86,11 +96,17 @@ final class SchemaInventoryDiff {
       if (name != null) {
         String kind = stringAttribute(body, "kind");
         if (kind == null) {
-          Matcher matcher = Pattern.compile("\\bkind\\s*=\\s*SpecConstraint\\.Kind\\.([A-Z_]+)").matcher(body);
+          Matcher matcher =
+              Pattern.compile("\\bkind\\s*=\\s*SpecConstraint\\.Kind\\.([A-Z_]+)").matcher(body);
           if (matcher.find()) kind = matcher.group(1);
         }
-        keys.put(name, new PreviousKey(kind, arrayAttribute(body, "columns"),
-            stringAttribute(body, "referencedTable"), arrayAttribute(body, "referencedColumns")));
+        keys.put(
+            name,
+            new PreviousKey(
+                kind,
+                arrayAttribute(body, "columns"),
+                stringAttribute(body, "referencedTable"),
+                arrayAttribute(body, "referencedColumns")));
       }
     }
     return new PreviousTable(identity, columns, keys, false);
@@ -110,10 +126,23 @@ final class SchemaInventoryDiff {
         return;
       }
       field(changes, "column " + table + "." + name + ".type", old.type(), value.type());
-      field(changes, "column " + table + "." + name + ".nullable", old.nullable(), value.nullable());
-      field(changes, "column " + table + "." + name + ".default", old.defaultValue(), nil(value.defaultValue()));
-      field(changes, "column " + table + "." + name + ".comment", old.comment(), nil(value.comment()));
-      field(changes, "column " + table + "." + name + ".generation", old.generation(), nil(value.generation()));
+      field(
+          changes, "column " + table + "." + name + ".nullable", old.nullable(), value.nullable());
+      field(
+          changes,
+          "column " + table + "." + name + ".default",
+          old.defaultValue(),
+          nil(value.defaultValue()));
+      field(
+          changes,
+          "column " + table + "." + name + ".comment",
+          old.comment(),
+          nil(value.comment()));
+      field(
+          changes,
+          "column " + table + "." + name + ".generation",
+          old.generation(),
+          nil(value.generation()));
     });
     current.forEach((name, value) -> changes.add("added column " + table + "." + name));
   }
@@ -131,15 +160,27 @@ final class SchemaInventoryDiff {
         changes.add("removed key " + table + "." + name);
         return;
       }
-      PreviousKey now = new PreviousKey(value.kind(), value.columns(), nil(value.referencedTable()), value.referencedColumns());
-      if (!old.equals(now)) changes.add("changed key " + table + "." + name + ": " + old + " -> " + now);
+      PreviousKey now =
+          new PreviousKey(
+              value.kind(),
+              value.columns(),
+              nil(value.referencedTable()),
+              value.referencedColumns());
+      if (!old.equals(now))
+        changes.add("changed key " + table + "." + name + ": " + old + " -> " + now);
     });
     current.forEach((name, key) -> changes.add("added " + key.kind() + " " + table + "." + name));
   }
 
   private static void field(List<String> lines, String name, Object before, Object after) {
     if (!java.util.Objects.equals(before, after)) {
-      lines.add("changed " + name + ": " + quote(String.valueOf(before)) + " -> " + quote(String.valueOf(after)));
+      lines.add(
+          "changed "
+              + name
+              + ": "
+              + quote(String.valueOf(before))
+              + " -> "
+              + quote(String.valueOf(after)));
     }
   }
 
@@ -181,16 +222,21 @@ final class SchemaInventoryDiff {
   }
 
   private static String attribute(String body, String name) {
-    Matcher matcher = Pattern.compile("\\b" + Pattern.quote(name) + "\\s*=\\s*([^,}]+)").matcher(body);
+    Matcher matcher =
+        Pattern.compile("\\b" + Pattern.quote(name) + "\\s*=\\s*([^,}]+)").matcher(body);
     return matcher.find() ? matcher.group(1).trim() : null;
   }
 
   private static String stringAttribute(String body, String name) {
     Matcher matcher = STRING_ATTRIBUTE.matcher(body);
-    while (matcher.find()) if (name.equals(matcher.group(1))) {
-      try { return JSON.readValue(matcher.group(2), String.class); }
-      catch (Exception ignored) { return matcher.group(2).substring(1, matcher.group(2).length() - 1); }
-    }
+    while (matcher.find())
+      if (name.equals(matcher.group(1))) {
+        try {
+          return JSON.readValue(matcher.group(2), String.class);
+        } catch (Exception ignored) {
+          return matcher.group(2).substring(1, matcher.group(2).length() - 1);
+        }
+      }
     return null;
   }
 
@@ -200,11 +246,13 @@ final class SchemaInventoryDiff {
     List<String> result = new ArrayList<>();
     int close = arrayClose(body, matcher.end());
     if (close < 0) return List.of();
-    Matcher strings = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"")
-        .matcher(body.substring(matcher.end(), close));
+    Matcher strings =
+        Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"").matcher(body.substring(matcher.end(), close));
     while (strings.find()) {
-      try { result.add(JSON.readValue(strings.group(), String.class)); }
-      catch (Exception ignored) { }
+      try {
+        result.add(JSON.readValue(strings.group(), String.class));
+      } catch (Exception ignored) {
+      }
     }
     return List.copyOf(result);
   }
@@ -225,11 +273,18 @@ final class SchemaInventoryDiff {
   }
 
   private static String qualified(SchemaInventory.Table table) {
-    return table.schema() == null || table.schema().isBlank() ? table.name() : table.schema() + "." + table.name();
+    return table.schema() == null || table.schema().isBlank()
+        ? table.name()
+        : table.schema() + "." + table.name();
   }
 
-  private static String nil(String value) { return value == null ? "" : value; }
-  private static String quote(String value) { return "\"" + value + "\""; }
+  private static String nil(String value) {
+    return value == null ? "" : value;
+  }
+
+  private static String quote(String value) {
+    return "\"" + value + "\"";
+  }
 
   private record PreviousTable(
       String name,
@@ -243,5 +298,7 @@ final class SchemaInventoryDiff {
 
   private record PreviousColumn(
       String type, boolean nullable, String defaultValue, String comment, String generation) {}
-  private record PreviousKey(String kind, List<String> columns, String referencedTable, List<String> referencedColumns) {}
+
+  private record PreviousKey(
+      String kind, List<String> columns, String referencedTable, List<String> referencedColumns) {}
 }

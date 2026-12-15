@@ -137,7 +137,9 @@ public abstract class ToppleCatCompileContractsTask extends DefaultTask {
     java.util.Map<String, String> digests = new java.util.TreeMap<>();
     for (Path source : sources) {
       try {
-        digests.put(source.toAbsolutePath().normalize().toString(), Hashing.sha256(Files.readAllBytes(source)));
+        digests.put(
+            source.toAbsolutePath().normalize().toString(),
+            Hashing.sha256(Files.readAllBytes(source)));
       } catch (IOException exception) {
         throw new GradleException("Cannot read Java test source " + source, exception);
       }

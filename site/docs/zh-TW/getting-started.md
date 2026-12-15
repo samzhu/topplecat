@@ -17,7 +17,7 @@ copied_label: Copied
 
 # 把 ToppleCat 加進 Java 專案
 
-ToppleCat 0.5.0 仍在開發中，使用端必須以 Java 25 為編譯目標。Maven Central 目前提供 0.4.0。請執行 `./gradlew publishToMavenLocal` 建置候選版本，並在下方兩處 repository 加入 `mavenLocal()`。契約編譯器使用 Gradle daemon 的 JDK 25 system compiler。
+請使用 JDK 25 執行 Gradle，並以 Java 25 編譯使用端程式。契約編譯器使用 Gradle daemon 的 JDK 25 system compiler。
 完整的 Groovy 與 Kotlin 設定檔、多模組升級步驟及貢獻者專用流程，請見[使用端設定參考](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)。
 
 這一頁會帶你完成三件事：安裝 ToppleCat、讓 AI 能把已確認的規則寫成可執行檢查，並知道
@@ -58,18 +58,20 @@ JSON 或 YAML 案例列提供一台具體購物車，以及預期收到的收據
 ```kotlin
 pluginManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
 ```
+
+若要在 `0.5.0` 提供於 Maven Central 前預覽，請在 ToppleCat checkout 執行
+`./gradlew publishToMavenLocal`，並在兩處 repository lists 中把 `mavenLocal()` 放在
+`mavenCentral()` 前面。使用已發布套件時，請移除本機 repository 設定。
 
 再到 `build.gradle.kts` 加入 plugin 與 JUnit dependencies：
 

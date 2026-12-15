@@ -9,8 +9,9 @@ import org.junit.jupiter.api.Test;
 class ToppleCatSchemaWorkerFailureTest {
   @Test
   void containerStartupFailureGivesDockerRecoveryGuidanceWithoutCauseDetails() {
-    String message = ToppleCatSchemaWorker.failureMessage(
-        new Rebuild.ContainerStartupFailure(new IllegalStateException("private socket path")));
+    String message =
+        ToppleCatSchemaWorker.failureMessage(
+            new Rebuild.ContainerStartupFailure(new IllegalStateException("private socket path")));
 
     assertTrue(message.startsWith("TOPPLECAT_SCHEMA_FAILURE[REBUILD_FAILED]"), message);
     assertTrue(message.contains("check Docker availability and permissions"), message);
@@ -20,8 +21,9 @@ class ToppleCatSchemaWorkerFailureTest {
 
   @Test
   void otherFailuresRecommendCheckingMigrationsWithoutCauseDetails() {
-    String message = ToppleCatSchemaWorker.failureMessage(
-        new IllegalArgumentException("private changelog path"));
+    String message =
+        ToppleCatSchemaWorker.failureMessage(
+            new IllegalArgumentException("private changelog path"));
 
     assertTrue(message.startsWith("TOPPLECAT_SCHEMA_FAILURE[REBUILD_FAILED]"), message);
     assertTrue(message.contains("check the Liquibase migration configuration"), message);

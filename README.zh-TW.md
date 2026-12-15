@@ -79,8 +79,8 @@ agent feedback。報告也會在 Mutation Testing 與容易陌生的卡片術語
 並用所選報告語言提供短說明。滑鼠移入或鍵盤聚焦會顯示說明；點擊或點按會讓說明保持開啟，
 直到審閱者關閉它。即使不打開說明，原本可見的結果與技術揭露仍然可讀。
 
-ToppleCat 0.5.0 仍在開發中，尚未發布到 Maven Central，需要以 JDK 25 啟動 Gradle daemon，使用端的驗收程式也必須以
-Java 25 為編譯目標。目前 Maven Central 最新版本仍為 0.4.0。詳見[0.5.0 開發說明](docs/releases/0.5.0.zh-TW.md)。
+ToppleCat 0.5.0 使用 JDK 25 啟動 Gradle daemon，使用端的驗收程式也必須以 Java 25
+為編譯目標。詳見[0.5.0 發行說明](docs/releases/0.5.0.zh-TW.md)。
 
 ## 快速開始
 
@@ -100,8 +100,7 @@ $topplecat-acceptance
 
 [複製完整提示詞，從安裝、撰寫驗收到檢查結果](docs/guide/agent-prompts.zh-TW.md)。
 
-已發布的 0.4.0 Gradle 外掛與 JUnit 套件可從 Maven Central 取得。
-若要試用開發中的 0.5.0，請先在此儲存庫執行 `./gradlew publishToMavenLocal`，並在下方兩處 repository 加入 `mavenLocal()`。請將設定合併至既有設定。
+請在下方兩處 repository 加入 Maven Central，並將設定合併至既有設定。
 完整的 Groovy 與 Kotlin 範例、多模組升級步驟及貢獻者專用流程，請見[使用端設定參考](.agents/skills/topplecat-acceptance/references/setup.md)。
 
 `settings.gradle.kts`：
@@ -109,14 +108,12 @@ $topplecat-acceptance
 ```kotlin
 pluginManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
@@ -266,7 +263,7 @@ ToppleCat 從可執行驗收邊界開始：
 - [架構](docs/architecture.md)
 - [詞彙表](GLOSSARY.md)
 - [文件索引](docs/README.md)
-- [0.5.0 開發說明](docs/releases/0.5.0.zh-TW.md)
+- [0.5.0 發行說明](docs/releases/0.5.0.zh-TW.md)
 - [0.4.0 發行說明](docs/releases/0.4.0.zh-TW.md)
 - [上一版發行說明：0.3.0](docs/releases/0.3.0.zh-TW.md)
 - [0.2.0 發行說明](docs/releases/0.2.0.zh-TW.md)

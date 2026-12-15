@@ -95,8 +95,7 @@ final class ContractApprovalFactory {
         entries, publicProjection(definition).digest(), policy, selectedSpecScope);
   }
 
-  private static Set<String> sharedTableTypes(
-      Path compilerOutput, ContractDefinition definition) {
+  private static Set<String> sharedTableTypes(Path compilerOutput, ContractDefinition definition) {
     if (!Files.isRegularFile(compilerOutput.resolve(CompilerSharedTableReferences.RESOURCE))) {
       if (!definition.acceptanceConditions().isEmpty()) {
         throw new ToppleCatException(

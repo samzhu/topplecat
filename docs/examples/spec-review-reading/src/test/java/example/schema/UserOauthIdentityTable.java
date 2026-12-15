@@ -34,14 +34,24 @@ import io.github.samzhu.topplecat.junit.SpecTable;
           nullable = false,
           description = "顯示名稱",
           rule = "缺少名稱時使用 subject"),
-      @SpecColumn(name = "created_by", type = "VARCHAR(64)", nullable = false, description = "建立者", defaultValue = "system"),
+      @SpecColumn(
+          name = "created_by",
+          type = "VARCHAR(64)",
+          nullable = false,
+          description = "建立者",
+          defaultValue = "system"),
       @SpecColumn(
           name = "created_at",
           type = "TIMESTAMPTZ",
           nullable = false,
           description = "建立時間",
           defaultValue = "CURRENT_TIMESTAMP"),
-      @SpecColumn(name = "updated_by", type = "VARCHAR(64)", nullable = false, description = "最後異動者", defaultValue = "system"),
+      @SpecColumn(
+          name = "updated_by",
+          type = "VARCHAR(64)",
+          nullable = false,
+          description = "最後異動者",
+          defaultValue = "system"),
       @SpecColumn(
           name = "updated_at",
           type = "TIMESTAMPTZ",

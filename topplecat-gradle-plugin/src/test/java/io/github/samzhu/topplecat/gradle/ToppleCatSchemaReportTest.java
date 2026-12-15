@@ -17,16 +17,19 @@ class ToppleCatSchemaReportTest {
   @Test
   void normalizedDefaultWarningsNameTheColumnWithoutClaimingOrPrintingInput() throws Exception {
     String warning =
-        "public.user_account.created_at: observed default expression is normalized; compare with migration intent (input omitted)";
-    SchemaInventory inventory = new SchemaInventory(
-        "test snapshot",
-        List.of("public"),
-        List.of(),
-        Map.of("defaultWarnings", List.of(warning)),
-        List.of());
+        "public.user_account.created_at: observed default expression is normalized; compare with"
+            + " migration intent (input omitted)";
+    SchemaInventory inventory =
+        new SchemaInventory(
+            "test snapshot",
+            List.of("public"),
+            List.of(),
+            Map.of("defaultWarnings", List.of(warning)),
+            List.of());
     Path reportPath = temp.resolve("report.md");
 
-    ToppleCatSchemaTask.writeReport(reportPath, inventory, List.of(), "complete; inspect generated Java");
+    ToppleCatSchemaTask.writeReport(
+        reportPath, inventory, List.of(), "complete; inspect generated Java");
 
     String report = Files.readString(reportPath);
     assertTrue(report.contains("## Normalized default expression warnings"), report);

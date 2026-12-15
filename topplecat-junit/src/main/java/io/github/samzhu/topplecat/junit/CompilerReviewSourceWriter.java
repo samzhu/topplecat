@@ -243,18 +243,24 @@ final class CompilerReviewSourceWriter {
   private List<Table> tables(String ownerName, TypeElement owner) {
     List<Table> tables = new ArrayList<>();
     appendTables(tables, ownerName, owner);
-    var references = owner.getAnnotationMirrors().stream()
-        .filter(mirror -> mirror.getAnnotationType().toString().equals(SpecTables.class.getCanonicalName()))
-        .findFirst();
+    var references =
+        owner.getAnnotationMirrors().stream()
+            .filter(mirror ->
+                mirror.getAnnotationType().toString().equals(SpecTables.class.getCanonicalName()))
+            .findFirst();
     if (references.isPresent()) {
-      for (var entry : environment.getElementUtils()
-          .getElementValuesWithDefaults(references.get()).entrySet()) {
+      for (var entry :
+          environment.getElementUtils().getElementValuesWithDefaults(references.get()).entrySet()) {
         if (!entry.getKey().getSimpleName().contentEquals("value")) continue;
         for (Object raw : (List<?>) entry.getValue().getValue()) {
           Object literal = ((javax.lang.model.element.AnnotationValue) raw).getValue();
           if (literal instanceof javax.lang.model.type.TypeMirror typeMirror
-              && environment.getTypeUtils().asElement(typeMirror) instanceof TypeElement tableType) {
-            appendTables(tables, environment.getElementUtils().getBinaryName(tableType).toString(), tableType);
+              && environment.getTypeUtils().asElement(typeMirror)
+                  instanceof TypeElement tableType) {
+            appendTables(
+                tables,
+                environment.getElementUtils().getBinaryName(tableType).toString(),
+                tableType);
           }
         }
       }

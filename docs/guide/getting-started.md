@@ -10,10 +10,9 @@ and [Traditional Chinese documentation](https://topplecat.samzhu.dev/docs/zh-TW/
 ## Install ToppleCat
 
 Run the Gradle daemon on JDK 25 and target Java 25 in the adopting project.
-ToppleCat 0.5.0 is in development; Maven Central currently provides 0.4.0.
-Build the 0.5.0 candidate with `./gradlew publishToMavenLocal` and add
-`mavenLocal()` to both repositories in `settings.gradle.kts`. See the
-[development notes](../releases/0.5.0.md).
+ToppleCat 0.5.0 uses JDK 25 for Gradle and Java 25 for consumer acceptance
+source. Add Maven Central to both repositories in `settings.gradle.kts`. See
+the [0.5.0 release notes](../releases/0.5.0.md).
 For runnable Groovy and Kotlin setup files, multi-module Spring Boot upgrades,
 and separate contributor instructions, use the [consumer setup reference](../../.agents/skills/topplecat-acceptance/references/setup.md).
 
@@ -30,6 +29,11 @@ dependencyResolutionManagement {
     }
 }
 ```
+
+For a pre-publication preview before `0.5.0` is available from Maven Central,
+run `./gradlew publishToMavenLocal` in the ToppleCat checkout and put
+`mavenLocal()` before `mavenCentral()` in both repository lists. Remove the
+local repository entry when you use the published artifact.
 
 Then configure `build.gradle.kts`:
 

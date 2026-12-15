@@ -28,10 +28,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
+import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
@@ -131,8 +131,10 @@ public abstract class ToppleCatReviewTask extends ToppleCatScopedTask {
     var sourceSets =
         getProject().getExtensions().getByType(JavaPluginExtension.class).getSourceSets();
     for (var file : sourceSets.getByName("test").getAllJava().getFiles()) {
-      String normalizedPath = file.toPath().toAbsolutePath().normalize().toString().replace('\\', '/');
-      if (sharedTableFiles.stream().noneMatch(path -> normalizedPath.endsWith("/" + path))) continue;
+      String normalizedPath =
+          file.toPath().toAbsolutePath().normalize().toString().replace('\\', '/');
+      if (sharedTableFiles.stream().noneMatch(path -> normalizedPath.endsWith("/" + path)))
+        continue;
       try {
         current.put(
             file.toPath().toAbsolutePath().normalize().toString(),
@@ -150,8 +152,7 @@ public abstract class ToppleCatReviewTask extends ToppleCatScopedTask {
       }
     }
     if (checked.size() != sharedTableFiles.size() || !checked.equals(current)) {
-      throw new GradleException(
-          "Java test sources changed after Spec Review check. Retry Review.");
+      throw new GradleException("Java test sources changed after Spec Review check. Retry Review.");
     }
   }
 

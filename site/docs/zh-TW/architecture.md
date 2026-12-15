@@ -22,7 +22,7 @@ copied_label: Copied
 
 要把這套流程加進專案，先讀[開始使用](getting-started.md#ai-assisted-authoring)。
 
-ToppleCat 0.5.0 開發版本使用 JDK 25 建置與執行，編譯目標為 Java 25，並使用 daemon 的 JDK 25
+ToppleCat 0.5.0 使用 JDK 25 建置與執行，編譯目標為 Java 25，並使用 daemon 的 JDK 25
 system compiler。使用端 source target 為 Java 25。
 
 ## 一次交付的完整流程 {#execution-flow}
