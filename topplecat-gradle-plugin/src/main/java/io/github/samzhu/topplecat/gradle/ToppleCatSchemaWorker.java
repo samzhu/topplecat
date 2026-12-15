@@ -63,12 +63,12 @@ public final class ToppleCatSchemaWorker {
     for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
       if (cause instanceof Rebuild.ContainerStartupFailure) {
         return "TOPPLECAT_SCHEMA_FAILURE[REBUILD_FAILED]: Disposable PostgreSQL container creation"
-                   + " or startup failed; check Docker availability and permissions, then verify"
-                   + " the pinned PostgreSQL image is available.";
+            + " or startup failed; check Docker availability and permissions, then verify"
+            + " the pinned PostgreSQL image is available.";
       }
     }
     return "TOPPLECAT_SCHEMA_FAILURE[REBUILD_FAILED]: The disposable PostgreSQL rebuild did not"
-               + " complete; check the Liquibase migration configuration. Connection and container"
-               + " details were omitted.";
+        + " complete; check the Liquibase migration configuration. Connection and container"
+        + " details were omitted.";
   }
 }

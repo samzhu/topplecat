@@ -17,7 +17,9 @@ copied_label: Copied
 
 # ToppleCat 0.5.0 {#current-release}
 
-After a Liquibase migration grows `email` from `VARCHAR(120)` to `VARCHAR(254)`, run `./gradlew toppleCatSchema` once. Review the generated diff and related Specs—for example, sign-in and account settings when they share the account table—before committing. The acceptance checks still compare the response and independently read back the stored email.
+After a Liquibase migration grows `email` from `VARCHAR(120)` to `VARCHAR(254)`, run `./gradlew toppleCatSchema` once.
+
+Before committing, review the generated diff and related Specs. For example, check sign-in and account settings when they share the account table. The acceptance checks still compare the response and independently read back the stored email.
 
 ## Share table definitions
 
@@ -29,9 +31,13 @@ Referenced Java sources enter the complete Mechanical Seal, even when Review sel
 
 Run `./gradlew toppleCatSchema`, or qualify the task path for a subproject. No schema block is needed. The task checks main resources and declared PostgreSQL driver evidence without resolving project dependencies, starting Spring, or running tests.
 
-Migration-based capture needs one unambiguous Liquibase entry under main resources and PostgreSQL JDBC declared on the main runtime. When those are present, a Docker-compatible runtime is required. ToppleCat applies migrations in its own disposable PostgreSQL instance with separate pinned capture dependencies. It does not use the project's `DataSource`, credentials, or test runtime. Liquibase-owned tables are excluded from the generated catalog. See the [authoring guide](https://github.com/samzhu/topplecat/blob/0.5.0/docs/guide/authoring.md#share-table-definitions-and-refresh-them) for setup and troubleshooting.
+Migration-based capture needs one unambiguous Liquibase entry under main resources and PostgreSQL JDBC declared on the main runtime. When those are present, a Docker-compatible runtime is required.
 
-An empty `namespaces` setting discovers application namespaces and excludes internal, extension-owned, and Liquibase tables. The task generates all returned tables unless `shareableTables` narrows the output. Without migrations or a snapshot it succeeds as unmanaged. For offline JSON snapshot import, set `snapshotFile`, `namespaces`, and `shareableTables`. Check, test, Review, and Verify do not start capture. Private inventory and reports stay under `build/topplecat/schema/`. Failed capture preserves handwritten files and the previous generated set. Review generated Java changes before committing; do not edit generated files by hand. Schema differences do not change a Gate verdict.
+ToppleCat applies migrations in its own disposable PostgreSQL instance with separate pinned capture dependencies. It does not use the project's `DataSource`, credentials, or test runtime. Liquibase-owned tables are excluded from the generated catalog. See the [authoring guide](https://github.com/samzhu/topplecat/blob/0.5.0/docs/guide/authoring.md#share-table-definitions-and-refresh-them) for setup and troubleshooting.
+
+An empty `namespaces` setting discovers application namespaces and excludes internal, extension-owned, and Liquibase tables. The task generates all returned tables unless `shareableTables` narrows the output. Without migrations or a snapshot it succeeds as unmanaged.
+
+For offline JSON snapshot import, set `snapshotFile`, `namespaces`, and `shareableTables`. Check, test, Review, and Verify do not start capture. Private inventory and reports stay under `build/topplecat/schema/`. Failed capture preserves handwritten files and the previous generated set. Review generated Java changes before committing; do not edit generated files by hand. Schema differences do not change a Gate verdict.
 
 ## Keep the full contract sealed
 

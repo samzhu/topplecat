@@ -1122,9 +1122,9 @@ public final class SchemaCapture {
                 + column.name()
                 + (mismatchedDefaults.contains(column.name())
                     ? " has a normalized default that differs from the selected source; exact"
-                          + " original SQL cannot be guaranteed"
+                        + " original SQL cannot be guaranteed"
                     : " has a PostgreSQL-normalized default; exact original SQL cannot be"
-                          + " guaranteed"))
+                        + " guaranteed"))
         .forEach(warnings::add);
     if (!warnings.isEmpty())
       objects.put("defaultWarnings", warnings.stream().distinct().sorted().toList());

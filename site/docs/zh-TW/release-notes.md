@@ -17,7 +17,9 @@ copied_label: 已複製
 
 # ToppleCat 0.5.0 {#current-release}
 
-Liquibase 將 `email` 從 `VARCHAR(120)` 擴大到 `VARCHAR(254)` 後，執行一次 `./gradlew toppleCatSchema`。提交前檢查產生的差異，並確認相關 Spec 都反映更新後的欄位；例如登入與帳戶設定若共用帳號資料表，兩邊都要一併確認。驗收仍會分別核對 API 回應，並獨立讀回資料庫中的信箱。
+Liquibase 將 `email` 從 `VARCHAR(120)` 擴大到 `VARCHAR(254)` 後，執行一次 `./gradlew toppleCatSchema`。
+
+提交前檢查產生的差異，確認相關 Spec 都反映更新後的欄位。例如登入與帳戶設定若共用帳號資料表，請一併確認兩邊。驗收仍會分別核對 API 回應，並獨立讀回資料庫中的信箱。
 
 ## 共用資料表定義
 
@@ -29,9 +31,13 @@ Liquibase 將 `email` 從 `VARCHAR(120)` 擴大到 `VARCHAR(254)` 後，執行�
 
 執行 `./gradlew toppleCatSchema` 可更新目前模組；子專案請使用限定 task 路徑。不需要 schema 設定。工作會檢查主程式資源與已宣告的 PostgreSQL driver，不解析使用端依賴、不啟動 Spring，也不執行測試。
 
-若要套用資料庫結構變更檔，主程式資源中必須只有一個明確的 Liquibase 主入口，主程式執行階段也必須宣告 PostgreSQL JDBC driver。符合這些條件後，重建還需要 Docker 相容的容器執行環境。ToppleCat 會使用固定版本的獨立擷取相依套件，在自己的暫時 PostgreSQL 容器中套用變更檔；不會連接專案的 `DataSource`、使用專案憑證，也不會使用測試執行階段。Liquibase 管理的資料表不會列入產生目錄。設定與診斷方式請見[撰寫指南](https://github.com/samzhu/topplecat/blob/0.5.0/docs/guide/authoring.md#share-table-definitions-and-refresh-them)。
+若要套用資料庫結構變更檔，主程式資源中必須只有一個明確的 Liquibase 主入口，主程式執行階段也必須宣告 PostgreSQL JDBC driver。符合這些條件後，重建還需要 Docker 相容的容器執行環境。
 
-`namespaces` 留空時，工作會尋找應用程式使用的資料庫結構，並排除 PostgreSQL 系統資料表、由擴充功能管理的資料表，以及 Liquibase 資料表。`shareableTables` 可限制產生的內容。沒有資料庫結構變更檔且未提供 snapshot 時，工作會正常結束，不會管理或產生資料表類別。離線匯入 JSON snapshot 時，請設定 `snapshotFile`、`namespaces` 和 `shareableTables`。Check、test、Review 和 Verify 都不會啟動擷取。私有結構清單和報告留在 `build/topplecat/schema/`。擷取失敗時，手寫檔案和上一版產生結果都會保留。提交前請檢查產生的 Java 差異，不要手動修改產生檔案。結構差異不會改變 Gate 判定。
+ToppleCat 會使用固定版本的獨立擷取相依套件，在自己的暫時 PostgreSQL 容器中套用變更檔；不會連接專案的 `DataSource`、使用專案憑證，也不會使用測試執行階段。Liquibase 管理的資料表不會列入產生目錄。設定與診斷方式請見[撰寫指南](https://github.com/samzhu/topplecat/blob/0.5.0/docs/guide/authoring.md#share-table-definitions-and-refresh-them)。
+
+`namespaces` 留空時，工作會尋找應用程式使用的資料庫結構，並排除 PostgreSQL 系統資料表、由擴充功能管理的資料表，以及 Liquibase 資料表。`shareableTables` 可限制產生的內容。沒有資料庫結構變更檔且未提供 snapshot 時，工作會正常結束，不會管理或產生資料表類別。
+
+離線匯入 JSON snapshot 時，請設定 `snapshotFile`、`namespaces` 和 `shareableTables`。Check、test、Review 和 Verify 都不會啟動擷取。私有結構清單和報告留在 `build/topplecat/schema/`。擷取失敗時，手寫檔案和上一版產生結果都會保留。提交前請檢查產生的 Java 差異，不要手動修改產生檔案。結構差異不會改變 Gate 判定。
 
 ## 封存完整契約
 
