@@ -15,8 +15,35 @@ public record VerificationView(
     List<VerificationAcceptanceCondition> acceptanceConditions,
     DeliveryScope deliveryScope,
     PitMutationAttribution mutationAttribution,
-    VerificationRunSummary run) {
-  public static final String SCHEMA_VERSION = "topplecat.verification-view.v10";
+    VerificationMutationObservation mutationObservation,
+    VerificationRunSummary run,
+    VerificationMutationSummary mutationSummary) {
+  public static final String SCHEMA_VERSION = "topplecat.verification-view.v13";
+
+  public VerificationView(
+      String schemaVersion,
+      Instant generatedAt,
+      CaseResultStatus verdict,
+      boolean expectedConsumptionEnforced,
+      List<EvidenceGate> gates,
+      List<VerificationAcceptanceCondition> acceptanceConditions,
+      DeliveryScope deliveryScope,
+      PitMutationAttribution mutationAttribution,
+      VerificationMutationObservation mutationObservation,
+      VerificationRunSummary run) {
+    this(
+        schemaVersion,
+        generatedAt,
+        verdict,
+        expectedConsumptionEnforced,
+        gates,
+        acceptanceConditions,
+        deliveryScope,
+        mutationAttribution,
+        mutationObservation,
+        run,
+        null);
+  }
 
   public VerificationView {
     if (!SCHEMA_VERSION.equals(schemaVersion)) {
@@ -41,6 +68,8 @@ public record VerificationView(
         expectedConsumptionEnforced,
         gates,
         acceptanceConditions,
+        null,
+        null,
         null,
         null,
         null);

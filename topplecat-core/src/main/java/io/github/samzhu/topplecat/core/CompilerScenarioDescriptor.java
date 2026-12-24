@@ -19,31 +19,7 @@ public record CompilerScenarioDescriptor(
     List<StepTemplate> steps,
     int scenarioParameterIndex,
     List<ScenarioStage> stageParameters) {
-  public static final String SCHEMA_VERSION = "topplecat.compiler-scenario.v2";
-
-  public CompilerScenarioDescriptor(
-      String schemaVersion,
-      String acId,
-      String title,
-      String scenarioId,
-      String declaringBinaryName,
-      String methodName,
-      String methodDescriptor,
-      SourceRef sourceRef,
-      List<StepTemplate> steps) {
-    this(
-        schemaVersion,
-        acId,
-        title,
-        scenarioId,
-        declaringBinaryName,
-        methodName,
-        methodDescriptor,
-        sourceRef,
-        steps,
-        -1,
-        List.of());
-  }
+  public static final String SCHEMA_VERSION = "topplecat.compiler-scenario.v3";
 
   public CompilerScenarioDescriptor {
     if (!SCHEMA_VERSION.equals(schemaVersion)) {
@@ -57,21 +33,16 @@ public record CompilerScenarioDescriptor(
     requireText(methodDescriptor, "methodDescriptor");
     sourceRef = Objects.requireNonNull(sourceRef, "sourceRef");
     steps = List.copyOf(Objects.requireNonNull(steps, "steps"));
-    stageParameters = List.copyOf(stageParameters == null ? List.of() : stageParameters);
+    stageParameters = List.copyOf(Objects.requireNonNull(stageParameters, "stageParameters"));
     if (steps.isEmpty()) {
       throw new ToppleCatException(
           "Compiler scenario " + scenarioId + " requires at least one step.");
     }
-    if (scenarioParameterIndex < -1) {
+    if (scenarioParameterIndex < 0) {
       throw new ToppleCatException("Compiler scenario parameter index is invalid.");
     }
-    if (scenarioParameterIndex == -1 && !stageParameters.isEmpty()) {
-      throw new ToppleCatException(
-          "Legacy compiler scenarios cannot declare Scenario Stage parameters.");
-    }
-    if (scenarioParameterIndex >= 0 && stageParameters.isEmpty()) {
-      throw new ToppleCatException(
-          "A new Scenario requires at least one concrete Stage parameter.");
+    if (stageParameters.isEmpty()) {
+      throw new ToppleCatException("A Scenario requires at least one concrete Stage parameter.");
     }
     if (stageParameters.stream().map(ScenarioStage::parameterIndex).distinct().count()
         != stageParameters.size()) {

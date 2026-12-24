@@ -60,7 +60,7 @@ fi
 "$gradle" clean check
 "$gradle" publishToMavenLocal
 bash "$root/scripts/verify-artifacts.sh"
-published_junit_jar="$root/topplecat-junit/build/libs/topplecat-junit-0.5.0.jar"
+published_junit_jar="$root/topplecat-junit/build/libs/topplecat-junit-0.6.0.jar"
 if [[ ! -f "$published_junit_jar" ]]; then
   echo "Release gate failed: expected JUnit artifact was not built: $published_junit_jar" >&2
   exit 1
@@ -119,9 +119,9 @@ path.write_text(text.replace(wrong, correct, 1))
 PY
 run_sample "$junit_sample" "$junit_state_root" toppleCatSeal toppleCatVerify
 
-assert_artifact_version "$junit_sample/build.gradle.kts" "0.5.0"
-assert_artifact_version "$spring_sample/build.gradle.kts" "0.5.0"
-assert_artifact_version "$root/integration-tests/mutation-gate/build.gradle.kts" "0.5.0"
+assert_artifact_version "$junit_sample/build.gradle.kts" "0.6.0"
+assert_artifact_version "$spring_sample/build.gradle.kts" "0.6.0"
+assert_artifact_version "$root/integration-tests/mutation-gate/build.gradle.kts" "0.6.0"
 
 JUNIT_SAMPLE="$junit_sample" SPRING_SAMPLE="$spring_sample" python3 - <<'PY'
 import json
@@ -148,6 +148,18 @@ def verify_artifact(path):
         raise SystemExit(f"Evidence {path} mutation gate is {mutation[0]} with reason {mutation[1]!r}")
     if data.get("verdict") != "PASS":
         raise SystemExit(f"Evidence {path} aggregate verdict is {data.get('verdict')} and is not PASS")
+    report = path.parent / "reports/verification"
+    if not (report / "index.html").is_file() or not (report / "data.json").is_file():
+        raise SystemExit(f"Missing reviewer Verification Report in {report}")
+    view = json.loads((report / "data.json").read_text(encoding="utf-8"))
+    if view.get("schemaVersion") != "topplecat.verification-view.v13":
+        raise SystemExit(f"Unexpected Verification Report schema in {report}: {view.get('schemaVersion')!r}")
+    if not data.get("runId") or view["run"]["runId"] != data["runId"] or view["verdict"] != data["verdict"]:
+        raise SystemExit(f"Verification Report in {report} disagrees with the current run")
+    if mutation[0] == "DISABLED" and view.get("mutationSummary") is not None:
+        raise SystemExit(f"Disabled Mutation Testing produced an assessment in {report}")
+    if mutation[0] == "PASS" and not view.get("mutationSummary"):
+        raise SystemExit(f"Missing mutation assessment for a passing Mutation Gate in {report}")
 
 verify_artifact(pathlib.Path(os.environ["JUNIT_SAMPLE"]) / "build/topplecat/evidence.json")
 verify_artifact(pathlib.Path(os.environ["SPRING_SAMPLE"]) / "build/topplecat/evidence.json")
@@ -181,18 +193,6 @@ for retired_public_report in \
   "$spring_sample/build/topplecat/reports/public"; do
   if [[ -e "$retired_public_report" ]]; then
     echo "Retired public report path was published: $retired_public_report" >&2
-    exit 1
-  fi
-done
-
-for verification_report in \
-  "$junit_sample/build/topplecat/reports/verification/index.html" \
-  "$spring_sample/build/topplecat/reports/verification/index.html"; do
-  verification_data="${verification_report%/index.html}/data.json"
-  if [[ ! -f "$verification_report" ]] \
-    || [[ ! -f "$verification_data" ]] \
-    || ! grep -Fq 'topplecat.verification-view.v10' "$verification_data"; then
-    echo "Reviewer Verification Report was not generated: $verification_report" >&2
     exit 1
   fi
 done

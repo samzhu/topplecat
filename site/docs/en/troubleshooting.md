@@ -29,6 +29,7 @@ what happened, and why that supports the result. A bare `FAIL` or
 | A Spec rule or case row has no matching method | [A rule has no public binding](#missing-public-binding) |
 | The public example disagrees with the implementation | [Public Acceptance fails](#public-acceptance) |
 | A check says it could not be assessed | [Evidence is incomplete](#incomplete-evidence) |
+| Public cases pass, but PIT cannot finish its original-program check | [PIT cannot assess mutation detection](#pit-baseline-incomplete) |
 | Reviewer examples or mutation evidence are missing | [An independent check has no evidence](#independent-check-missing) |
 | The contract no longer matches its seal | [Contract Integrity fails](#contract-integrity-fails) |
 
@@ -46,6 +47,18 @@ Stage methods.
 Run `./gradlew toppleCatCheck` again. Do not seal or verify until Check can
 describe the complete contract.
 
+## An API description is missing or a query changed {#api-descriptions}
+
+Check the [operation and field matching rules](authoring-contracts.md#api-case-reading).
+Review uses compiled declarations. A route registered under a dynamic prefix
+may only match during Verify. With no unique source, keep the test's own
+wording. Check cannot tell whether a live service renamed a response field.
+Assert that key in JUnit when it matters.
+
+If a protected GraphQL document differs, stop and compare the selected test
+resource with its reviewed source. Recover the intended file or send a
+deliberate query change through full review. Never reseal to bypass a mismatch.
+
 ## A rule has no public binding {#missing-public-binding}
 
 A selected AC or case row names an AC ID that has no compilable public
@@ -61,11 +74,40 @@ with the implementation.
 
 Fix the production code if the implementation is wrong. Change the contract
 only if the human-authored rule or expected result was wrong. In either case,
-the intended contract change must go back through Check, Review, and Seal.
+the Reviewer must inspect the intended change with Check and Review before Reseal.
 
 Mutation Testing will be incomplete in this run because it needs a passing
 public baseline. Reviewer examples and Properties are independent and may still
 have useful current results.
+
+## PIT cannot assess mutation detection {#pit-baseline-incomplete}
+
+If Public Acceptance passed but PIT failed while checking the original
+program, the report should keep the public cases as passed and identify the
+confirmed PIT stage. `JUNIT=PASS` and `MUTATION=INCOMPLETE` describe
+different observations. An AC with no failed check remains `NOT_REPORTED`.
+If the PIT stage is unknown, the report must leave it unknown. Do not
+infer a failed case or stage from the exit code or an older run.
+
+Read the current-run reason beside Mutation Testing. In the managed PIT
+profile, a completed matrix with no mutations leaves `MUTATION=INCOMPLETE`
+because there was nothing to assess. That differs from an attributed mutation
+that the public acceptance method missed. Missing, stale, damaged, interrupted,
+or unusable matrix evidence cannot establish either result. If a public case
+also failed, the report must keep both reasons and the required failure makes
+the aggregate verdict `FAIL`.
+
+Address a cause only when current evidence establishes it. Otherwise, inspect
+the current PIT evidence and run formal Verify again after the cause
+is understood. Do not disable a safeguard or reseal the contract to clear this
+error.
+
+### A mutation timed out or appears under multiple ACs
+
+An individual timeout can occur after the original program check succeeds.
+Check the run summary and open each affected AC. See
+[how to count changes](verification-and-evidence.md#mutation-counts)
+before adding up the details.
 
 ## Evidence is incomplete {#incomplete-evidence}
 

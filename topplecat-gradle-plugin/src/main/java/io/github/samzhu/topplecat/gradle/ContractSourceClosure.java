@@ -1,7 +1,14 @@
 package io.github.samzhu.topplecat.gradle;
 
+import com.sun.source.tree.BinaryTree;
 import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
@@ -11,8 +18,11 @@ import io.github.samzhu.topplecat.core.ContractDefinition;
 import io.github.samzhu.topplecat.core.PropertyDefinition;
 import io.github.samzhu.topplecat.core.StepTemplate;
 import io.github.samzhu.topplecat.core.ToppleCatException;
+import io.github.samzhu.topplecat.junit.ToppleGraphQl;
+import io.github.samzhu.topplecat.junit.internal.GraphQlTestResources;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -24,15 +34,18 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
+import javax.lang.model.util.Types;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaCompiler;
@@ -50,18 +63,32 @@ import javax.tools.ToolProvider;
  * or identifier spelling.
  */
 final class ContractSourceClosure {
+  private static final String GRAPHQL_CLIENT = "org.springframework.graphql.client.GraphQlClient";
+  private static final int MAX_DOCUMENT_NAME_LENGTH = 255;
+  private static final int MAX_CONSTANT_DEPTH = 64;
+
   private ContractSourceClosure() {}
 
-  static Set<Path> resolve(
+  static Map<String, StepUses> forReview(
+      Path projectRoot,
+      Collection<Path> sourceRoots,
+      Collection<Path> compileClasspath,
+      Set<String> stepMethods) {
+    if (stepMethods.isEmpty()) return Map.of();
+    return stepUses(analyze(projectRoot, sourceRoots, compileClasspath), stepMethods);
+  }
+
+  static CheckedSources resolve(
       Path projectRoot,
       Collection<Path> sourceRoots,
       Collection<Path> compileClasspath,
       ContractDefinition definition,
       Set<String> sharedTableTypes) {
     Set<String> requiredMethods = requiredMethods(definition);
+    Set<String> stepMethods = stepMethods(definition);
     Set<String> requiredTypes = requiredStageTypes(definition);
     if (requiredMethods.isEmpty() && requiredTypes.isEmpty()) {
-      return Set.of();
+      return new CheckedSources(Set.of(), Map.of());
     }
     Analysis analysis = analyze(projectRoot, sourceRoots, compileClasspath);
     Set<Path> selected = new LinkedHashSet<>();
@@ -131,7 +158,206 @@ final class ContractSourceClosure {
       new DependencyScanner(analysis.trees(), analysis.sources(), selected, pending)
           .scan(unit, null);
     }
-    return Set.copyOf(selected);
+    return new CheckedSources(Set.copyOf(selected), stepUses(analysis, stepMethods));
+  }
+
+  private static Set<String> stepMethods(ContractDefinition definition) {
+    Set<String> result = new LinkedHashSet<>();
+    definition.acceptanceConditions().stream()
+        .flatMap(contract -> contract.scenario().steps().stream())
+        .map(StepTemplate::stepId)
+        .forEach(result::add);
+    return Set.copyOf(result);
+  }
+
+  private static Map<String, StepUses> stepUses(Analysis analysis, Set<String> stepMethods) {
+    Map<String, StepUses> result = new TreeMap<>();
+    for (String identity : stepMethods) {
+      ExecutableElement method = analysis.methods().get(identity);
+      if (method == null) {
+        throw new ToppleCatException(
+            "ToppleCat cannot inspect a checked Step whose javac symbol is unavailable.");
+      }
+      TreePath methodPath = analysis.trees().getPath(method);
+      if (methodPath == null || !(methodPath.getLeaf() instanceof MethodTree declaration)) {
+        throw new ToppleCatException(
+            "ToppleCat cannot inspect a checked Step whose javac source is unavailable.");
+      }
+      var scanner = new DocumentScanner(analysis);
+      if (declaration.getBody() != null) {
+        scanner.scan(new TreePath(methodPath, declaration.getBody()), null);
+      }
+      result.put(identity, scanner.uses());
+    }
+    return Map.copyOf(result);
+  }
+
+  private static final class DocumentScanner extends TreePathScanner<Void, Void> {
+    private final Analysis analysis;
+    private final List<DocumentName> names = new ArrayList<>();
+    private int unresolved;
+    private boolean unresolvedSelection;
+
+    DocumentScanner(Analysis analysis) {
+      this.analysis = analysis;
+    }
+
+    StepUses uses() {
+      return new StepUses(names, unresolved, unresolvedSelection);
+    }
+
+    @Override
+    public Void visitClass(com.sun.source.tree.ClassTree node, Void unused) {
+      return null;
+    }
+
+    @Override
+    public Void visitLambdaExpression(com.sun.source.tree.LambdaExpressionTree node, Void unused) {
+      return null;
+    }
+
+    @Override
+    public Void visitMethodInvocation(MethodInvocationTree invocation, Void unused) {
+      Element resolved = analysis.trees().getElement(getCurrentPath());
+      boolean selected =
+          isGraphQlMethod(
+              resolved, analysis, ToppleGraphQl.class.getName(), "document", "java.lang.String");
+      if (selected || isGraphQlDocumentName(resolved, analysis)) {
+        String name =
+            invocation.getArguments().size() == 1
+                ? constantString(
+                    invocation.getArguments().getFirst(),
+                    getCurrentPath(),
+                    analysis,
+                    new LinkedHashSet<>(),
+                    0)
+                : null;
+        if (selected ? GraphQlTestResources.validName(name) : validDocumentName(name)) {
+          names.add(new DocumentName(name, selected));
+        } else {
+          unresolved++;
+          unresolvedSelection |= selected;
+        }
+      } else if (isGraphQlInlineDocument(resolved, analysis)
+          || isGraphQlDocumentSourceConfiguration(resolved, analysis)) {
+        unresolved++;
+      }
+      return super.visitMethodInvocation(invocation, unused);
+    }
+  }
+
+  private static boolean isGraphQlDocumentName(Element element, Analysis analysis) {
+    return isGraphQlMethod(element, analysis, GRAPHQL_CLIENT, "documentName", "java.lang.String");
+  }
+
+  private static boolean isGraphQlInlineDocument(Element element, Analysis analysis) {
+    return isGraphQlMethod(
+        element,
+        analysis,
+        "org.springframework.graphql.client.GraphQlClient",
+        "document",
+        "java.lang.String");
+  }
+
+  private static boolean isGraphQlDocumentSourceConfiguration(Element element, Analysis analysis) {
+    return isGraphQlMethod(
+        element,
+        analysis,
+        "org.springframework.graphql.client.GraphQlClient.BaseBuilder",
+        "documentSource",
+        "org.springframework.graphql.support.DocumentSource");
+  }
+
+  private static boolean isGraphQlMethod(
+      Element element, Analysis analysis, String apiTypeName, String name, String parameterType) {
+    if (!(element instanceof ExecutableElement method)
+        || !method.getSimpleName().contentEquals(name)
+        || method.getParameters().size() != 1
+        || !method.getParameters().getFirst().asType().toString().equals(parameterType)
+        || !(method.getEnclosingElement() instanceof TypeElement owner)) {
+      return false;
+    }
+    TypeElement apiType = analysis.elements().getTypeElement(apiTypeName);
+    if (apiType == null || !analysis.typeUtils().isSubtype(owner.asType(), apiType.asType())) {
+      return false;
+    }
+    return analysis.elements().getAllMembers(apiType).stream()
+        .filter(ExecutableElement.class::isInstance)
+        .map(ExecutableElement.class::cast)
+        .filter(candidate -> candidate.getSimpleName().contentEquals(name))
+        .filter(candidate -> candidate.getParameters().size() == 1)
+        .filter(candidate ->
+            candidate.getParameters().getFirst().asType().toString().equals(parameterType))
+        .anyMatch(candidate ->
+            method.equals(candidate) || analysis.elements().overrides(method, candidate, owner));
+  }
+
+  private static String constantString(
+      ExpressionTree expression,
+      TreePath parent,
+      Analysis analysis,
+      Set<Element> resolving,
+      int depth) {
+    if (depth > MAX_CONSTANT_DEPTH) return null;
+    TreePath expressionPath = new TreePath(parent, expression);
+    ExpressionTree unwrapped = expression;
+    int parentheses = 0;
+    while (unwrapped instanceof ParenthesizedTree parenthesized) {
+      if (++parentheses > MAX_CONSTANT_DEPTH) return null;
+      unwrapped = parenthesized.getExpression();
+      expressionPath = new TreePath(expressionPath, unwrapped);
+    }
+    if (unwrapped instanceof LiteralTree literal && literal.getValue() instanceof String value) {
+      return value.length() <= MAX_DOCUMENT_NAME_LENGTH ? value : null;
+    }
+    if (unwrapped instanceof BinaryTree binary
+        && binary.getKind() == com.sun.source.tree.Tree.Kind.PLUS) {
+      String left =
+          constantString(binary.getLeftOperand(), expressionPath, analysis, resolving, depth + 1);
+      String right =
+          constantString(binary.getRightOperand(), expressionPath, analysis, resolving, depth + 1);
+      return left == null
+              || right == null
+              || left.length() > MAX_DOCUMENT_NAME_LENGTH - right.length()
+          ? null
+          : left + right;
+    }
+    if (!(unwrapped instanceof IdentifierTree || unwrapped instanceof MemberSelectTree)) {
+      return null;
+    }
+    Element element = analysis.trees().getElement(expressionPath);
+    if (!(element instanceof VariableElement variable)
+        || !(variable.getConstantValue() instanceof String value)
+        || !resolving.add(variable)) {
+      return null;
+    }
+    try {
+      TreePath variablePath = analysis.trees().getPath(variable);
+      if (variablePath == null
+          || !analysis.sources().contains(sourcePath(variablePath.getCompilationUnit()))
+          || !(variablePath.getLeaf() instanceof com.sun.source.tree.VariableTree declaration)
+          || declaration.getInitializer() == null) {
+        return null;
+      }
+      String initializer =
+          constantString(
+              declaration.getInitializer(), variablePath, analysis, resolving, depth + 1);
+      return value.equals(initializer) ? value : null;
+    } finally {
+      resolving.remove(variable);
+    }
+  }
+
+  private static boolean validDocumentName(String name) {
+    return name != null
+        && !name.isBlank()
+        && name.length() <= MAX_DOCUMENT_NAME_LENGTH
+        && name.getBytes(StandardCharsets.UTF_8).length <= 247
+        && !name.equals(".")
+        && !name.equals("..")
+        && name.indexOf('/') < 0
+        && name.indexOf('\\') < 0
+        && name.indexOf('\0') < 0;
   }
 
   private static Set<String> requiredMethods(ContractDefinition definition) {
@@ -218,6 +444,8 @@ final class ContractSourceClosure {
       Map<String, TypeElement> types = types(trees, elements, units);
       return new Analysis(
           trees,
+          elements,
+          task.getTypes(),
           Map.copyOf(unitsByPath),
           Set.copyOf(sources),
           Map.copyOf(methods),
@@ -408,10 +636,37 @@ final class ContractSourceClosure {
 
   private record Analysis(
       Trees trees,
+      Elements elements,
+      Types typeUtils,
       Map<Path, CompilationUnitTree> units,
       Set<Path> sources,
       Map<String, ExecutableElement> methods,
       Map<String, TypeElement> types) {}
+
+  record CheckedSources(Set<Path> javaFiles, Map<String, StepUses> stepUses) {
+    CheckedSources {
+      javaFiles = Set.copyOf(javaFiles);
+      stepUses = Map.copyOf(stepUses);
+    }
+  }
+
+  record StepUses(
+      List<DocumentName> directNames, int unresolvedCalls, boolean unresolvedSelection) {
+    StepUses {
+      directNames = List.copyOf(directNames);
+      if (unresolvedCalls < 0) {
+        throw new IllegalArgumentException("Unresolved call count cannot be negative.");
+      }
+    }
+  }
+
+  record DocumentName(String value, boolean required) {
+    DocumentName {
+      if (!(required ? GraphQlTestResources.validName(value) : validDocumentName(value))) {
+        throw new IllegalArgumentException("GraphQL document name is invalid.");
+      }
+    }
+  }
 
   private static final class DependencyScanner extends TreePathScanner<Void, Void> {
     private final Trees trees;

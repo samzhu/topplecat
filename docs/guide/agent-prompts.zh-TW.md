@@ -1,4 +1,4 @@
-# ToppleCat 0.5.0｜在自己的專案安裝技能、準備驗收
+# ToppleCat 0.6.0｜在自己的專案安裝技能、準備驗收
 
 把這份說明交給使用 Java、JUnit 和 Gradle 的團隊。以會員登入為例，先請 Agent 釐清「再次登入能否覆蓋使用者改過的信箱」，確認規則後才寫測試。審閱者能直接讀產生的 HTML，無須手寫網頁。
 
@@ -20,21 +20,25 @@ npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agen
 若有團隊自訂內容，先列出差異與保留方式，等我確認再覆蓋。
 若沒有自訂內容，請執行
 npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agent codex -y
-核對 .agents/skills/topplecat-acceptance/SKILL.md 的 topplecat-version 為 0.5.0，
-以及 references/ 和 skills-lock.json 的來源與版本。回報變更，先不改業務程式。
+核對 .agents/skills/topplecat-acceptance/SKILL.md 的 topplecat-version 為 0.6.0，
+檢查 references/ 內容並核對 skills-lock.json 的來源與檔案雜湊。回報變更，先不改業務程式。
 ```
 
 團隊共用時，審查後把 `.agents/skills/topplecat-acceptance/` 和 `skills-lock.json` 一起納入版控。若目前對話找不到技能，從同一專案開新對話，請 Agent 先讀專案內的 SKILL.md。安裝指令取自上游目前版本，日後更新請再次核對版本。
+
+**已封印的專案**請先依[升級步驟](../releases/0.6.0.zh-TW.md#安全升級已封印的契約)，由 Reviewer 用原版本還原並私下備份審閱者原始碼。
 
 ## 設定 Java 專案
 
 ```text
 $topplecat-acceptance
-請先讀專案內的技能，檢查 ./gradlew --version、目標模組和現有 JUnit 設定。
+請先讀專案內的技能，找出含 gradlew 的建置目錄及目標模組。
+到該目錄檢查 ./gradlew --version 和現有 JUnit 設定。
 確認 Gradle daemon 使用完整 JDK 25，編譯目標為 Java 25。若不符，先列出需要調整的地方。
 從 Maven Central 解析 Gradle 外掛 io.github.samzhu.topplecat 和
-測試依賴 io.github.samzhu.topplecat:topplecat-junit，兩者皆用 0.5.0。
-檢查外掛與相依套件兩處的倉庫設定。沿用團隊的鏡像與版本管理，直接使用已發布套件，略過舊版技能中的本機發布步驟。
+測試依賴 io.github.samzhu.topplecat:topplecat-junit，兩者皆用 0.6.0。
+檢查外掛與相依套件兩處的倉庫設定，沿用團隊的鏡像與版本管理。
+若尚未上架，請回報兩者的解析結果。只有我指定本機試用時才切換來源。
 只補缺漏，保留既有測試。執行 ./gradlew tasks --all 確認目標模組提供 toppleCatCheck 和 toppleCatReview。
 ```
 
@@ -47,6 +51,9 @@ $topplecat-acceptance
 請閱讀會員登入的需求、登入 API、資料表與現有測試。這一步只討論，不改檔。
 依序整理首次登入、再次登入、寫入失敗時的流程，列出每一步讀寫哪些欄位。
 區分外部服務承諾、範例觀察、內部轉換和未知事項。
+先找現有 Spring MVC 介面、OpenAPI 註解、DTO、GraphQL Schema 與查詢檔。
+若專案已有產生程式碼的流程，確認哪些型別已編譯進本模組。ToppleCat 不負責產生程式碼。
+依請求順序列出方法、路徑、參數位置和原始欄名。文件說明、案例預期和實測結果請分開。
 用具體輸入、預期回應和資料庫結果列出待確認的案例，先問我最影響驗收的問題。
 ```
 
@@ -60,10 +67,14 @@ $topplecat-acceptance
 原本儲存 me@example.com，外部服務回傳 old@example.com，
 預期 API 回應與重新查詢的帳號信箱都是 me@example.com。
 請用 Java/JUnit 撰寫 Given、When、Then，分別檢查回應和獨立回讀的資料。
-用 /// Markdown Javadoc 說明流程，用 @SpecTable、@SpecColumn、@SpecConstraint
-描述已確認的結構。案例放 JSON 或 YAML，由工具產生 Examples，不手寫 HTML。
+在 Step 用 @Operation 宣告操作，@OperationInput 指出案例值實際放在哪裡。
+例如 username 只放在登入表單。後續 GET 若只帶 Cookie，就不要重複列入 username。
+用 c.verify 比對完整預期值。若要跨操作比對，只觀察必要欄位，再用 @OperationCheck 宣告關係。
+沿用既有客戶端、登入與資料存取。使用 GraphQL 時，在 Step 直接選取已確認的查詢檔。
+優先用 @SpecTables 引用已審閱的共用資料表。用 /// Markdown Javadoc 補充業務規則，
+將輸入和預期放在 JSON 或 YAML。不要重抄 API 說明，也不要手寫 HTML 或 CSS。
 保留原有測試與 AC，不改業務實作。執行 toppleCatCheck 和 toppleCatReview --language zh-TW，
-給我 HTML 路徑、變更檔案與未決問題。停在預覽，不封存、不宣稱驗收通過。
+給我 HTML 路徑、變更檔案與未決問題。停在預覽，不封印、不宣稱驗收通過。
 ```
 
 開啟目標模組的 `build/topplecat/reports/review/index.html`。分享預覽時保留整個 review 目錄。若是多模組，請在任務前加上實際模組路徑，例如 `./gradlew :backend:toppleCatReview --language zh-TW`。

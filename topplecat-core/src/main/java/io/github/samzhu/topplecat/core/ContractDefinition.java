@@ -9,17 +9,22 @@ import java.util.Objects;
  *
  * <p>The definition deliberately has no execution status, duration, failure, or attachment fields.
  * Those belong to a {@link VerificationRun} and are projected separately.
+ *
+ * <p>Both digests hash the original typed values. Serialized case values may be masked for storage.
  */
 public record ContractDefinition(
-    String schemaVersion, String digest, List<AcceptanceContract> acceptanceConditions) {
-  public static final String SCHEMA_VERSION = "topplecat.contract-definition.v3";
+    String schemaVersion,
+    String digest,
+    String publicDigest,
+    List<AcceptanceContract> acceptanceConditions) {
+  public static final String SCHEMA_VERSION = "topplecat.contract-definition.v4";
 
   public ContractDefinition {
     if (!SCHEMA_VERSION.equals(schemaVersion)) {
       throw new ToppleCatException("Unsupported contract-definition schema: " + schemaVersion);
     }
-    if (digest == null || digest.isBlank()) {
-      throw new ToppleCatException("Contract definition digest is required.");
+    if (digest == null || digest.isBlank() || publicDigest == null || publicDigest.isBlank()) {
+      throw new ToppleCatException("Contract definition digests are required.");
     }
     acceptanceConditions = sorted(acceptanceConditions);
   }
@@ -27,8 +32,30 @@ public record ContractDefinition(
   public static ContractDefinition withComputedDigest(
       List<AcceptanceContract> acceptanceConditions) {
     List<AcceptanceContract> sorted = sorted(acceptanceConditions);
-    ContractDefinition unsigned = new ContractDefinition(SCHEMA_VERSION, "pending", sorted);
-    return new ContractDefinition(SCHEMA_VERSION, ContractDefinitionJson.digest(unsigned), sorted);
+    String digest = ContractDefinitionJson.digest(SCHEMA_VERSION, sorted);
+    boolean hasHiddenCases =
+        sorted.stream()
+            .flatMap(contract -> contract.cases().stream())
+            .anyMatch(testCase -> testCase.visibility() == CaseVisibility.HIDDEN);
+    String publicDigest =
+        hasHiddenCases
+            ? ContractDefinitionJson.digest(SCHEMA_VERSION, publicContracts(sorted))
+            : digest;
+    return new ContractDefinition(SCHEMA_VERSION, digest, publicDigest, sorted);
+  }
+
+  private static List<AcceptanceContract> publicContracts(List<AcceptanceContract> contracts) {
+    return contracts.stream()
+        .map(contract ->
+            new AcceptanceContract(
+                contract.acId(),
+                contract.title(),
+                contract.scenario(),
+                contract.cases().stream()
+                    .filter(testCase -> testCase.visibility() == CaseVisibility.PUBLIC)
+                    .toList(),
+                contract.properties()))
+        .toList();
   }
 
   private static List<AcceptanceContract> sorted(List<AcceptanceContract> values) {

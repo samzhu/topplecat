@@ -7,6 +7,7 @@ import java.util.TreeMap;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.cfg.JsonNodeFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -15,6 +16,7 @@ import tools.jackson.databind.node.ObjectNode;
 public final class ContractDefinitionJson {
   private static final JsonMapper JSON =
       JsonMapper.builder()
+          .enable(JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS)
           .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
           .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
           .build();
@@ -22,7 +24,33 @@ public final class ContractDefinitionJson {
   private ContractDefinitionJson() {}
 
   public static String write(ContractDefinition definition) {
-    return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(definition) + "\n";
+    ContractDefinition projection =
+        new ContractDefinition(
+            definition.schemaVersion(),
+            definition.digest(),
+            definition.publicDigest(),
+            definition.acceptanceConditions().stream()
+                .map(ContractDefinitionJson::projectAcceptanceCondition)
+                .toList());
+    return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(projection) + "\n";
+  }
+
+  private static AcceptanceContract projectAcceptanceCondition(AcceptanceContract contract) {
+    return new AcceptanceContract(
+        contract.acId(),
+        contract.title(),
+        contract.scenario(),
+        contract.cases().stream().map(ContractDefinitionJson::projectCase).toList(),
+        contract.properties());
+  }
+
+  private static CaseDefinition projectCase(CaseDefinition testCase) {
+    return new CaseDefinition(
+        testCase.caseId(),
+        testCase.acId(),
+        testCase.visibility(),
+        EvidenceSafety.safeProjection(testCase.inputs()),
+        EvidenceSafety.safeProjection(testCase.expected()));
   }
 
   public static ContractDefinition read(String source) {
@@ -42,9 +70,9 @@ public final class ContractDefinitionJson {
     return exception;
   }
 
-  static String digest(ContractDefinition definition) {
+  static String digest(String schemaVersion, List<AcceptanceContract> acceptanceConditions) {
     List<Map<String, Object>> contracts =
-        definition.acceptanceConditions().stream()
+        acceptanceConditions.stream()
             .map(contract -> {
               Map<String, Object> result = new TreeMap<>();
               result.put("acId", contract.acId());
@@ -69,11 +97,16 @@ public final class ContractDefinitionJson {
                               "tokens",
                               step.tokens(),
                               "argumentBindings",
-                              step.argumentBindings()))
+                              step.argumentBindings(),
+                              "operations",
+                              step.operations(),
+                              "checks",
+                              step.checks()))
                       .toList());
               result.put(
                   "cases",
                   contract.cases().stream()
+                      .sorted(java.util.Comparator.comparing(CaseDefinition::caseId))
                       .map(testCase ->
                           Map.of(
                               "caseId",
@@ -112,11 +145,7 @@ public final class ContractDefinitionJson {
             .toList();
     return Hashing.sha256(
         JSON.writeValueAsString(
-                Map.of(
-                    "schemaVersion",
-                    ContractDefinition.SCHEMA_VERSION,
-                    "acceptanceConditions",
-                    contracts))
+                Map.of("schemaVersion", schemaVersion, "acceptanceConditions", contracts))
             .getBytes(StandardCharsets.UTF_8));
   }
 

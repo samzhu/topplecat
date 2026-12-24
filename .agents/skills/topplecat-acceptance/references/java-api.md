@@ -1,6 +1,6 @@
-# Java API reference for 0.5.0
+# Java API reference for 0.6.0
 
-This reference describes the `topplecat-junit:0.5.0` authoring API.
+This reference describes the `topplecat-junit:0.6.0` authoring API.
 Acceptance source compiles with Java 25. The reference names each value that
 the Java compiler, ToppleCat compiler processor, JUnit runtime, or report uses.
 
@@ -46,7 +46,7 @@ referenced columns:
     referencedColumns = {"tenant_id", "id"})
 ```
 
-The 0.5.0 compiler reports:
+The 0.6.0 compiler reports:
 
 ```text
 ToppleCat @SpecTable: foreign key 'fk_identity_account' must pair each local column with one referenced column
@@ -153,11 +153,18 @@ rows; Java and JSON or YAML remain the authoring inputs.
 | `verify(key, actual)` | Deeply compares `actual` with `expected.<key>` and records the comparison. A missing key throws `ToppleCatException`; a mismatch throws `AssertionError`. This is the expected-value assertion used by acceptance Steps. |
 | `inputs()` and `expected()` | Return copies of the input and expected JSON values. Reading these trees does not assert expected values. |
 
-Use `c.verify("response", response)` for a response projection and a separate
-`c.verify("stored", readback)` for an independent database read. Verify
-evidence records whether each declared expected value was asserted. A Review
-page shows case inputs and expected values as prepared contract data; Review
-does not execute the method.
+If an operation maps an expected key, call `verify` in the Step that produces
+that operation or in a later Step of the same case. Do not verify the key
+before its producing Step starts. A whole-key comparison does not require an
+operation observation.
+
+For a [multi-step operation case](authoring.md#read-one-case-from-request-to-assertion),
+record each operation projection in its owning Step. Use `@OperationCheck` for
+the Java predicate. Verify an independent database read under its own expected
+key. Do not duplicate predicates as boolean case-row values. Verify evidence
+records whether each declared expected value was asserted. Review shows case
+inputs and expected values as prepared contract data. Review does not execute
+the method.
 
 The YAML row for the synthetic refusal example declares the agreed outcome:
 
@@ -172,6 +179,71 @@ The YAML row for the synthetic refusal example declares the agreed outcome:
 
 The status and code are synthetic example values. The project Spec owner must
 confirm the rule before using them in an executable contract.
+
+## Operation declarations and checks
+
+Use these optional annotations when a case has distinct requests or results
+to track. Keep the project's client. Reusing a local description requires
+no additional ToppleCat module or code generator.
+
+`io.github.samzhu.topplecat.junit.ToppleGraphQl.document(String name)`
+returns the unchanged UTF-8 query text for the project's own client. Select
+one local file under `src/test/resources/graphql-documents/` with extension
+`.graphql` or `.gql` (1 byte to 1 MiB). Supply a constant base name directly
+in the Step, such as `ToppleGraphQl.document("Create")`. Start with an ASCII
+letter or underscore and use only ASCII letters, digits, underscores, dots
+and hyphens, up to 247 characters total. Omit the extension. See
+[document selection](authoring.md#select-a-graphql-document) for request checks.
+
+| Annotation | Placement | Values | Meaning |
+| --- | --- | --- | --- |
+| `@Operation` | Stage Step method, repeatable | `id`, `target`, `method`; optional `uri`, `uriFrom`, `contentType`, `expected`, and `onCall` | Declares one operation owned by that Step. Set either a literal `uri` or a prior operation ID in `uriFrom` for HTTP. Leave both empty for a non-HTTP operation. |
+| `@OperationInput` | Step parameter, repeatable | `name`, `in`; optional `operation` and `onCall` | Binds a Step argument to `FORM`, `QUERY`, `HEADER`, `BODY`, `PATH`, or `ARGUMENT` for a declared operation. Omit `operation` only when the binding is unambiguous. |
+| `@OperationCheck` | Stage Step method, repeatable | `operation`, `operator`; optional field, operand, regex, flags, negation, and `onCall` values | Declares a comparison against an observed operation projection or a bound input. |
+
+`OperationCheck.Operator` has `EQUAL`, `NON_BLANK`, `MATCHES`, `FIND`, and
+`LOOKING_AT`. `MATCHES` requires a whole-string match. `FIND` searches for a
+match. `LOOKING_AT` checks a prefix. Constant patterns use Java `Pattern`
+syntax and compile flags. The runtime runs the declared check after its owning
+Step returns normally. The browser displays the result and does not evaluate
+the pattern.
+An empty `field` selects the whole projection. Otherwise, use a JSON Pointer.
+`EQUAL` selects exactly one other operation field or bound input. The default
+`onCall = 0` applies to a Step method that appears once. When the same Step
+method appears more than once, give each operation and input binding a matching
+positive, one-based `onCall` for its Step occurrence. An input binding's
+`operation` names an operation declared in that occurrence. A check's `onCall`
+selects the occurrence where its declaring Step runs. Its `operation` and
+`otherOperation` may refer to observations produced by earlier Steps, as in the
+account readback example. The compiler rejects repeated operation or check
+declarations without explicit call selection.
+
+For example, this declaration checks the whole observed
+`/user_account/user_id` string:
+
+```java
+@OperationCheck(operation = "profile", field = "/user_account/user_id",
+    operator = OperationCheck.Operator.MATCHES, pattern = "acct-[a-z]+")
+```
+
+Call `step().observe(operationId, projection)` inside the Stage Step that owns
+the operation. The projection is a JSON-compatible `Map<String, ?>`. The
+checked runtime source compiles the operation example in
+[the authoring reference](authoring.md#read-one-case-from-request-to-assertion).
+An operation declaration does not prove the client used the declared
+transport location.
+
+Use `ToppleCase.verify(key, actual)` in Then steps for each complete expected
+group. Each call compares the whole group and records its operands. Keep an
+independent readback under its own expected key. Never duplicate comparisons
+as case-row booleans. Missing observations or operands fail closed, including
+for negated checks. Operation results keep operand sources and safe
+diagnostics so a Reviewer can see which comparison failed.
+
+Do not put credentials, cookies, tokens, authorization codes, raw HTTP
+messages, or exception text in an operation projection. Keep unknown request
+locations unknown. An absent header in Java does not prove that the client
+sent no header.
 
 ## Properties
 

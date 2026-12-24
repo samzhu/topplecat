@@ -11,7 +11,7 @@ public record ReviewView(
     List<ReviewAcceptanceCondition> acceptanceConditions,
     DeliveryScope deliveryScope,
     List<ContractQualityAdvisory> contractQualityAdvisories) {
-  public static final String SCHEMA_VERSION = "topplecat.review-view.v9";
+  public static final String SCHEMA_VERSION = "topplecat.review-view.v10";
 
   public ReviewView {
     if (!SCHEMA_VERSION.equals(schemaVersion)) {

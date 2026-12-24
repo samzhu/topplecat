@@ -11,7 +11,7 @@ from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parent.parent
-CURRENT_RELEASE_VERSION = "0.5.0"
+CURRENT_RELEASE_VERSION = "0.6.0"
 PRIVATE_SECTIONS = {"grimo", "history", "decisions", "deepwiki", "maintainers"}
 SECRET_TOKENS = ("coupon-hidden-800", "customer-2", "ReviewerBoundary")
 LEGACY_REPORT_NAMES = ("spec.html", "review.html")
@@ -108,6 +108,8 @@ EXPECTED_RELEASE_FILES = {
     "0.3.0.zh-TW.md",
     "0.4.0.md",
     "0.4.0.zh-TW.md",
+    "0.5.0.md",
+    "0.5.0.zh-TW.md",
     *CURRENT_RELEASE_FILES,
 }
 RELEASE_NOTE = re.compile(r"^(\d+\.\d+\.\d+)(\.zh-TW)?\.md$")
@@ -147,6 +149,11 @@ void appliesCoupon(ToppleCase c, ToppleScenario scenario, CouponStage coupon) {
 }'''
 SDK_REFERENCE_DOCUMENTS = (
     "docs/guide/authoring.md",
+    "site/docs/en/authoring-contracts.md",
+    "site/docs/zh-TW/authoring-contracts.md",
+)
+OPERATION_EXAMPLE = "docs/examples/operation-checks/src/test/java/example/oidc/IdentityAcceptanceTest.java"
+OPERATION_EXCERPT_DOCUMENTS = (
     "site/docs/en/authoring-contracts.md",
     "site/docs/zh-TW/authoring-contracts.md",
 )
@@ -267,6 +274,59 @@ def has_balanced_fences(text: str) -> bool:
     return fence is None
 
 
+def operation_excerpt_failures(relative: str, text: str, source_text: str) -> list[str]:
+    """Check linked @Operation method excerpts against their Java source."""
+    failures: list[str] = []
+    references = [
+        match.end()
+        for match in MARKDOWN_LINK.finditer(text)
+        if match.group(1).split("#", 1)[0].split("?", 1)[0].endswith(OPERATION_EXAMPLE)
+    ]
+    if not references:
+        return [f"{relative}: missing link to {OPERATION_EXAMPLE}"]
+    first_reference = min(references)
+    source_lines = [line.strip() for line in source_text.splitlines()]
+    found_excerpt = False
+    for block in re.finditer(r"(?ms)^```java\s*\n(.*?)^```[ \t]*$", text):
+        if block.start() < first_reference:
+            continue
+        excerpt_lines = [line.strip() for line in block.group(1).splitlines()]
+        if not excerpt_lines or not excerpt_lines[0].startswith("@Operation("):
+            continue
+        found_excerpt = True
+        line_number = text.count("\n", 0, block.start(1)) + 1
+        excerpt_size = len(excerpt_lines)
+        if not any(
+            source_lines[index : index + excerpt_size] == excerpt_lines
+            for index in range(len(source_lines) - excerpt_size + 1)
+        ):
+            failures.append(
+                f"{relative}:{line_number}: Java operation excerpt differs from {OPERATION_EXAMPLE}"
+            )
+    if not found_excerpt:
+        failures.append(f"{relative}: missing Java @Operation excerpt")
+    return failures
+
+
+def operation_excerpt_failures_in_guides() -> list[str]:
+    source_path = ROOT / OPERATION_EXAMPLE
+    if not source_path.is_file():
+        return [f"{OPERATION_EXAMPLE}: synthetic operation example is missing"]
+    source_text = source_path.read_text(encoding="utf-8")
+    failures: list[str] = []
+    for relative in OPERATION_EXCERPT_DOCUMENTS:
+        document = ROOT / relative
+        if not document.is_file():
+            failures.append(f"{relative}: operation authoring page is missing")
+            continue
+        failures.extend(
+            operation_excerpt_failures(
+                relative, document.read_text(encoding="utf-8"), source_text
+            )
+        )
+    return failures
+
+
 def unpublished_claim_is_safe(text: str) -> bool:
     """Reject a sentence that presents the current release as a Maven Central artifact."""
     sentences = re.split(r"(?<=[.!?。！？])\s+", text)
@@ -289,6 +349,7 @@ def unpublished_claim_is_safe(text: str) -> bool:
 
 def main() -> int:
     failures: list[str] = []
+    failures.extend(operation_excerpt_failures_in_guides())
     build_text = (ROOT / "build.gradle.kts").read_text(encoding="utf-8")
     version_text = (ROOT / "topplecat-gradle-plugin/src/main/java/io/github/samzhu/topplecat/gradle/ToppleCatVersion.java").read_text(encoding="utf-8")
     skill_text = (ROOT / ".agents/skills/topplecat-acceptance/SKILL.md").read_text(encoding="utf-8")
@@ -333,9 +394,19 @@ def main() -> int:
                 failures.append(f"{relative}: must identify retired Markdown --spec as unsupported")
         elif "已停用的 Markdown `--spec` 選項仍不受支援" not in text:
             failures.append(f"{relative}: must identify retired Markdown --spec as unsupported")
-    for relative in ("docs/releases/0.5.0.md", "docs/releases/0.5.0.zh-TW.md"):
-        if "{#" in (ROOT / relative).read_text(encoding="utf-8"):
+    for suffix, site_text in (("", site_release), (".zh-TW", site_release_zh)):
+        relative = f"docs/releases/{CURRENT_RELEASE_VERSION}{suffix}.md"
+        note = ROOT / relative
+        if not note.is_file():
+            failures.append(f"{relative}: missing release notes")
+            continue
+        text = note.read_text(encoding="utf-8")
+        if "{#" in text:
             failures.append(f"{relative}: GitHub release notes must not contain MkDocs anchor attributes")
+        # The website adds front matter, heading links and earlier releases.
+        public_body = re.sub(r" \{#[\w-]+\}$", "", site_text, flags=re.MULTILINE)
+        if not text.strip() or text.strip() not in public_body:
+            failures.append(f"{relative}: release notes differ from the corresponding website text")
     coordinate_surfaces = (
         "README.md",
         "README.zh-TW.md",
@@ -343,6 +414,7 @@ def main() -> int:
         "site/docs/en/getting-started.md",
         "site/docs/zh-TW/getting-started.md",
         "site/src/App.jsx",
+        "docs/guide/getting-started.md",
         "samples/junit-cart-orders/build.gradle.kts",
         "samples/spring-boot-cart-orders/build.gradle.kts",
         "integration-tests/mutation-gate/build.gradle.kts",
@@ -353,9 +425,22 @@ def main() -> int:
             failures.append(f"{relative}: missing Gradle plugin coordinate {CURRENT_RELEASE_VERSION}")
         if f"topplecat-junit:{CURRENT_RELEASE_VERSION}" not in text:
             failures.append(f"{relative}: missing JUnit coordinate {CURRENT_RELEASE_VERSION}")
-    example_build = (ROOT / "docs/examples/spec-review-reading/build.gradle.kts").read_text(encoding="utf-8")
-    if f"topplecat-junit:{CURRENT_RELEASE_VERSION}" not in example_build:
-        failures.append("docs/examples/spec-review-reading: JUnit coordinate does not match the current release")
+        for version in re.findall(
+            r"""(?:io\.github\.samzhu\.topplecat['"]\)?\s+version\s+['"]|topplecat-junit:)([\w.+-]+)""", text
+        ):
+            if version != CURRENT_RELEASE_VERSION:
+                failures.append(f"{relative}: unexpected ToppleCat coordinate {version}")
+    examples = (
+        "spec-review-reading",
+        "operation-checks",
+        "api-descriptions",
+        "api-descriptions/generated-types",
+    )
+    for example in examples:
+        build = ROOT / "docs/examples" / example / "build.gradle.kts"
+        versions = re.findall(r"topplecat-junit:([\w.+-]+)", build.read_text(encoding="utf-8"))
+        if versions != [CURRENT_RELEASE_VERSION]:
+            failures.append(f"{build.relative_to(ROOT)}: JUnit coordinate must match the current release")
     current_policy_documents = (
         "README.md",
         "README.zh-TW.md",
@@ -369,15 +454,14 @@ def main() -> int:
         "docs/guide/verification-and-evidence.md",
         "docs/guide/troubleshooting.md",
         "docs/validation/README.md",
-        "docs/releases/0.5.0.md",
-        "docs/releases/0.5.0.zh-TW.md",
+        f"docs/releases/{CURRENT_RELEASE_VERSION}.md",
+        f"docs/releases/{CURRENT_RELEASE_VERSION}.zh-TW.md",
         "site/docs/en/getting-started.md",
         "site/docs/zh-TW/getting-started.md",
         "site/docs/en/authoring-contracts.md",
         "site/docs/zh-TW/authoring-contracts.md",
         "site/docs/en/release-notes.md",
         "site/docs/zh-TW/release-notes.md",
-        "docs/guide/getting-started.md",
         ".agents/skills/topplecat-acceptance/references/setup.md",
     )
     for relative in current_policy_documents:
@@ -576,6 +660,14 @@ def main() -> int:
             "--test-class",
             "--ac",
             "toppleCatSeal",
+            "toppleCatReseal",
+            "@Operation",
+            "@OperationInput",
+            "@OperationCheck",
+            "OpenAPI",
+            "GraphQL",
+            "ToppleGraphQl.document",
+            "RUN_ERROR",
             "snapshotFile",
             "namespaces",
             "shareableTables",

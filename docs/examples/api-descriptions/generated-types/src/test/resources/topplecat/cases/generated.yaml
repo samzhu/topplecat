@@ -1,0 +1,16 @@
+- acId: AC-REST-001
+  caseId: generated-rest-role
+  inputs: { locale: "zh-TW", name: "專案花園" }
+  expected: { create: { status: 200, id: "w-2", name: "專案花園", role: MANAGER } }
+- acId: AC-WORKSPACE-001
+  caseId: generated-unique-name
+  inputs: { title: "專案花園" }
+  expected:
+    current: { data: { current: { name: "既有空間", role: VIEWER } }, errorCodes: [] }
+    create: { data: { created: { identifier: "w-2", role: MANAGER } }, errorCodes: [] }
+- acId: AC-WORKSPACE-001
+  caseId: generated-duplicate-name
+  inputs: { title: "既有空間" }
+  expected:
+    current: { data: { current: { name: "既有空間", role: VIEWER } }, errorCodes: [] }
+    create: { data: { created: null }, errorCodes: [NAME_TAKEN] }

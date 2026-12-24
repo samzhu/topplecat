@@ -10,16 +10,9 @@ public record StepTemplate(
     List<StepToken> tokens,
     List<ArgumentBinding> argumentBindings,
     SourceRef sourceRef,
-    String stageBinaryName) {
-  public StepTemplate(
-      String stepId,
-      StepPhase phase,
-      List<StepToken> tokens,
-      List<ArgumentBinding> argumentBindings,
-      SourceRef sourceRef) {
-    this(stepId, phase, tokens, argumentBindings, sourceRef, "");
-  }
-
+    String stageBinaryName,
+    List<OperationTemplate> operations,
+    List<OperationCheckTemplate> checks) {
   public StepTemplate {
     if (stepId == null || stepId.isBlank()) {
       throw new ToppleCatException("Step id is required.");
@@ -29,6 +22,8 @@ public record StepTemplate(
     argumentBindings = List.copyOf(Objects.requireNonNull(argumentBindings, "argumentBindings"));
     sourceRef = Objects.requireNonNull(sourceRef, "sourceRef");
     stageBinaryName = stageBinaryName == null ? "" : stageBinaryName;
+    operations = List.copyOf(Objects.requireNonNull(operations, "operations"));
+    checks = List.copyOf(Objects.requireNonNull(checks, "checks"));
     for (StepToken token : tokens) {
       if (token.kind() != StepTokenKind.ARGUMENT) {
         continue;

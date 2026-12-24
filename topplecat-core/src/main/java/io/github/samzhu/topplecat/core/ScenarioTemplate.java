@@ -11,31 +11,20 @@ public record ScenarioTemplate(
     List<StepTemplate> steps,
     int scenarioParameterIndex,
     List<ScenarioStage> stageParameters) {
-  public ScenarioTemplate(
-      String scenarioId,
-      String acceptanceTestMethodIdentity,
-      SourceRef sourceRef,
-      List<StepTemplate> steps) {
-    this(scenarioId, acceptanceTestMethodIdentity, sourceRef, steps, -1, List.of());
-  }
-
   public ScenarioTemplate {
     requireText(scenarioId, "scenarioId");
     requireText(acceptanceTestMethodIdentity, "acceptanceTestMethodIdentity");
     sourceRef = Objects.requireNonNull(sourceRef, "sourceRef");
     steps = List.copyOf(Objects.requireNonNull(steps, "steps"));
-    stageParameters = List.copyOf(stageParameters == null ? List.of() : stageParameters);
+    stageParameters = List.copyOf(Objects.requireNonNull(stageParameters, "stageParameters"));
     if (steps.isEmpty()) {
       throw new ToppleCatException("Scenario " + scenarioId + " requires at least one Stage step.");
     }
-    if (scenarioParameterIndex < -1) {
+    if (scenarioParameterIndex < 0) {
       throw new ToppleCatException("Scenario parameter index is invalid.");
     }
-    if (scenarioParameterIndex == -1 && !stageParameters.isEmpty()) {
-      throw new ToppleCatException("Legacy Scenario templates cannot declare Stage parameters.");
-    }
-    if (scenarioParameterIndex >= 0 && stageParameters.isEmpty()) {
-      throw new ToppleCatException("A new Scenario template requires concrete Stage parameters.");
+    if (stageParameters.isEmpty()) {
+      throw new ToppleCatException("A Scenario template requires concrete Stage parameters.");
     }
   }
 

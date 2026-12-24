@@ -34,9 +34,18 @@ printf '\nGradle: ' >> "$evidence/environment.txt"
 "$consumer/gradlew" --version >> "$evidence/environment.txt"
 
 bad_java="$consumer/src/test/java/example/IdentityAcceptanceTest.java"
-perl -0pi -e 's/columns = \{"tenant_id", "account_id"\}, referencedTable = "user_account",\n          referencedColumns = \{"tenant_id", "id"\}/columns = {"account_id"}, referencedTable = "user_account",\n          referencedColumns = {"tenant_id", "id"}/' "$bad_java"
-grep -Fq 'columns = {"account_id"}, referencedTable = "user_account"' "$bad_java" \
-	|| { echo "Could not create the invalid foreign-key fixture." >&2; exit 1; }
+# Change only the local key. Formatting may wrap the remaining attributes.
+python3 - "$bad_java" <<'PY'
+from pathlib import Path
+import sys
+
+source = Path(sys.argv[1])
+original = source.read_text()
+local_key = 'columns = {"tenant_id", "account_id"}'
+if original.count(local_key) != 1:
+    raise SystemExit("Expected exactly one composite identity foreign key")
+source.write_text(original.replace(local_key, 'columns = {"account_id"}'))
+PY
 set +e
 	"$consumer/gradlew" -p "$consumer" toppleCatCheck --no-daemon --console=plain \
 	> "$evidence/invalid-compile.log" 2>&1

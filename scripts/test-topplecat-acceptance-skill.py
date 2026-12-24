@@ -107,16 +107,25 @@ def inspect_package():
     require("Leave commands, scope, narratives, and both handoffs empty." in failure,
             "invalid selections must not emit handoff material")
 
+    version = re.search(r'^  topplecat-version: "([0-9]+\.[0-9]+\.[0-9]+)"$', read(PACKAGE / "SKILL.md"), re.M)
+    require(version, "missing skill release version")
     setup = read(PACKAGE / "references/setup.md")
+    consumer_setup = setup.split("## Try an unpublished ToppleCat source checkout", 1)[0]
+    require("mavenLocal()" not in consumer_setup,
+            "normal consumer setup must not resolve artifacts from Maven Local")
+    for language in ("groovy", "kotlin"):
+        settings = re.search(rf"```{language}\n(pluginManagement .*?)\n```", consumer_setup, re.S)
+        require(settings and settings[1].count("mavenCentral()") == 2,
+                f"{language} settings must use Maven Central for the plugin and JUnit")
     for required in (
         "## Install a new project",
         "## Upgrade one module in a multi-module project",
         "## Check the Gradle JVM and dependency resolution",
         "## Install or update the project skill safely",
         "## Set up a framework contributor checkout",
-        "id 'io.github.samzhu.topplecat' version '0.5.0'",
-        'id("io.github.samzhu.topplecat") version "0.5.0"',
-        "topplecat-junit:0.5.0",
+        f"id 'io.github.samzhu.topplecat' version '{version[1]}'",
+        f'id("io.github.samzhu.topplecat") version "{version[1]}"',
+        f"topplecat-junit:{version[1]}",
         "mavenLocal()",
         "skills-lock.json",
     ):

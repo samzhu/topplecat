@@ -10,9 +10,9 @@ the implemented modules preserve them.
 
 | Module | Responsibility |
 | --- | --- |
-| `topplecat-core` | Case, evidence, custody, approval, Property, and safe-feedback models. |
-| `topplecat-junit` | `@ToppleAcceptanceTest`, typed rows, shared `@SpecTables` references, compiler-described Scenario/Stage proxies, expected consumption, and PBT engine. |
-| `topplecat-report` | Reviewer-only Spec Review and Verification Report projections, including shared-table navigation. |
+| `topplecat-core` | Case, operation, executable-check, evidence, custody, approval, Property, and safe-feedback models. |
+| `topplecat-junit` | `@ToppleAcceptanceTest`, typed rows, `@Operation`, `@OperationInput`, `@OperationCheck`, compiler-described Scenario/Stage proxies, expected consumption, and PBT engine. |
+| `topplecat-report` | Reviewer-only Spec Review and Verification Report projections, including operation attribution and shared-table navigation. |
 | `topplecat-gradle-plugin` | Commands, task wiring, schema capture and source publication, scope, custody, policy, integrity, and mutation orchestration. |
 
 ## Product boundary carried by the architecture
@@ -95,7 +95,7 @@ verdict or prove business behavior.
 
 ### Java build and runtime policy
 
-ToppleCat 0.5.0 builds and runs on JDK 25. All four Java modules
+ToppleCat 0.6.0 builds and runs on JDK 25. All four Java modules
 compile with `--release 25`, and Gradle publication metadata advertises JVM 25
 for API and runtime variants. The `--release` target controls language, Java
 SE API, and class-file output.
@@ -110,7 +110,8 @@ ordinary ./gradlew test
     no ToppleCat evidence, custody, review, report, or sealing dependency
 
 ./gradlew toppleCatVerify [--test-class fully.qualified.ClassName | --ac AC-...]
-    fresh formal public acceptance run
+    selects only the compiler-defined public Acceptance Methods and public rows
+    for the Delivery Scope during discovery, before tests run
     + enabled Hidden Tests, PBT, Mutation Testing, expected consumption
     -> current-run evidence and reports
 ```
@@ -120,7 +121,42 @@ Its body is compiler-checked orchestration: it receives one `ToppleScenario`
 plus concrete capability Stages and selects each direct Step. Public typed rows run only in
 `PUBLIC_ONLY` mode. Hidden typed rows reuse that same method only in
 `HIDDEN_ONLY` mode. Ordinary JUnit tests, including hidden helper tests, are
-not ToppleCat gate evidence.
+not ToppleCat gate evidence. The ordinary `test` task still runs the project's
+ordinary tests and public acceptance methods. Formal Verify uses a task-local
+`PostDiscoveryFilter` during discovery, before tests run. A test must have the
+acceptance tag and a compiler-derived method identity in the selected public
+contract to pass that filter. Ordinary methods in selected acceptance classes
+stay out. A team that needs both outcomes runs both tasks. Setup or lifecycle
+failures in selected acceptance execution remain formal failures; Verify
+preserves a run-level failure without needing a row identity. Missing, skipped,
+or unusable required case evidence cannot pass.
+
+An optional `@Operation` declaration assigns an operation ID, receiver,
+method, URI or prior operation's `Location`, content type, and whole expected
+keys to a Java Step method. `@OperationInput` binds a case input to a named
+operation and location. The compiler rejects ambiguous operation and input
+references. A repeated Step method needs a matching positive, one-based
+`onCall` for each operation, input binding, and check declaration. An input
+binding's `onCall` identifies its Step occurrence, and its `operation` names an
+operation declared there. A check's `onCall` selects when its declaring Step
+runs. Its `operation` and `otherOperation` can reference observations from
+earlier Steps. Every Step carries operation and check collections, including
+empty collections when it has no declarations. These declarations and the
+checks they affect participate in the current contract definition.
+
+`@OperationCheck` compiles a predicate over selected operation observations.
+The Stage records only a selected JSON projection with
+`step().observe(operationId, selectedJsonProjection)` while the owning Step is
+active. ToppleCat evaluates the checks after that Step method returns normally.
+It preserves the operands and outcome with the producing operation and source
+declaration. It does not infer transport from annotations, rerun patterns in
+the browser, or treat a declared check as consumption of a case expected key.
+Only a complete `c.verify` consumes that key. It may run in the Step that
+produces the expected key or in a later Step of the same case, but not before
+the producing Step starts. A whole-key comparison does not require an operation
+observation. Missing observations, invalid types, unresolved operands, and
+invalid patterns cannot pass through negation.
+There is no compatibility reader for old generated JSON or seals.
 
 `@ToppleProperty` is separate from typed acceptance. It receives
 `PropertyTrials`, has one literal existing AC, has no expected-value obligation,
@@ -161,6 +197,27 @@ Formal Verify owns its PIT producer: it pins PIT 1.25.5, passes only the fixed
 Acceptance Methods, requests a non-timestamped XML full matrix, and reruns
 without task-output or build-cache reuse. A project PIT task or report never
 becomes ToppleCat evidence.
+
+If an application and a dependency both contain a `graphql/` directory,
+searching the dependency first can hide the application's schema. ToppleCat
+writes PIT's additional classpath in Gradle's `test.runtimeClasspath` order
+and appends the JUnit selection service directory last. Sorting absolute
+paths would let the dependency cache location change resource precedence.
+
+For progress, a [PIT result listener](https://pitest.org/quickstart/advanced/)
+runs on the managed tool classpath. It counts the mutation results delivered
+in each callback. The console reports elapsed time and counts at bounded
+intervals, without names or values. A batch can take time to arrive. PIT
+test units are not a count of mutations. The listener supplies no evidence
+and cannot grant a Gate result. The adopting project needs no dependency,
+listener registration or logging changes.
+
+When public cases pass but PIT records a failure while checking the original
+program, ToppleCat keeps the JUnit result at `PASS` and records Mutation Testing
+as `INCOMPLETE`. The report may name the original-program coverage stage only
+when current producer evidence confirms it. An unknown interruption stays
+unknown. If public acceptance also fails, the report retains both observations
+and the aggregate verdict remains `FAIL` because a required check failed.
 PIT's JUnit 5 producer cannot select an Acceptance Method by its compiler JVM
 descriptor. If a selected delivery would target a test class that also contains
 an unselected public Acceptance Method, ToppleCat stops before PIT rather than
@@ -191,7 +248,7 @@ or ambiguous context remains unavailable. Java builds the per-AC list of
 undetected mutations from exact covering and killing relationships. The HTML
 renders that assessed list and never recomputes attribution or the Gate. A
 globally `KILLED` mutation can therefore remain an undetected detail for an AC
-whose own public method passed while another AC supplied the killing selector.
+whose own method has no matching kill. Another AC can supply that kill.
 These reviewer-only coordinates and details do not enter safe feedback.
 
 ## Scope and custody
@@ -225,8 +282,7 @@ fail during command configuration, before a formal Verify run starts.
 `toppleCatSeal` stores reviewer-only material under
 `~/.topplecat/projects/<sha256-project-key>/escrow/`, along with a mechanical
 approval. `toppleCatRestore` exposes it only in a reviewer boundary;
-`toppleCatReseal` replaces a restored, rechecked suite. The 0.2.0 format is the
-only supported format. Custody is plaintext mechanical storage, not encryption
+`toppleCatReseal` replaces a restored, rechecked suite. Only the current custody format is supported. Custody is plaintext mechanical storage, not encryption
 or a sandbox.
 
 Approval seals compiler-derived acceptance source closure (including resolved
@@ -237,6 +293,22 @@ resolves from acceptance methods and Stage owners; unrelated ordinary tests do
 not invalidate it.
 
 ## Evidence and information boundary
+
+### Credential masking and contract digests
+
+ToppleCat masks fields named for credentials, such as `password`, `cookie`,
+`token`, `apiKey`, and `privateKey`. It also recognizes OAuth `code` and
+`state` in URI, query, fragment, form, header, OAuth, and callback contexts,
+plus credential syntax in URLs, headers, prose, and diagnostics. Arbitrary
+secrets in business fields or custom application and test output may remain
+visible. Keep real secrets out of case files and Java source.
+
+Check computes the complete and public definition digests from the original
+typed values before masking generated definitions, report evidence, and runtime
+Step arguments. The seal uses the public digest and public source hashes. Hidden
+rows do not enter that seal. Changing a public credential still invalidates an
+existing seal even when generated values display `[REDACTED]`. JUnit continues
+to run the original typed rows.
 
 Every formal run starts below `build/topplecat/runs/current/`, discards any
 unarchived active workspace, gets a new UUID, and is archived after reports are
@@ -278,6 +350,96 @@ uses safe text for unsupported markup. Both report bundles are self-contained
 and load only bundled assets. Review context is reserved for the Reviewer,
 and formal execution results belong in the Verification Report.
 
+Review presents each case in authored BDD order as a complete Given, When,
+Then, and And narrative. It shows declared operations, case inputs, expected
+keys, and check operands with links to their Java declarations. Review shows
+what the contract declares before a test runs. Verify records which operation
+was observed and whether each Java predicate passed. A method or parameter
+declaration cannot prove what the client sent on the wire. See the
+[authoring guide](guide/authoring.md#declare-operations-and-checks) for the
+Java declarations and runtime boundary.
+
+## Supplemental API descriptions
+
+The Gradle plugin can match a selected operation with local Spring MVC and
+OpenAPI annotations in compiled main classes. The concrete controller method
+remains the Spring registration identity. A directly implemented local
+controller interface can supply operation summary and header text when its
+mapping method matches by name and JVM descriptor. A request or response DTO
+supplies direct record or plain public bean property text. Bean properties
+require a public getter and request properties also require a setter. Same-name
+`@JsonProperty`, `@Valid`, and `@NotNull` are supported. Renamed, ignored,
+hidden, conflicting, or ambiguous properties are omitted. For GraphQL, it can
+match a direct named query reference in a checked
+Step with the effective public query resource and a local GraphQL schema. The
+report receives only safe text tied to the matched operation, input, expected
+field, or recorded observation. It does not receive a copy of the API
+documents or a description catalog.
+
+Spec Review considers a standalone interface only when no controller route
+matches the method, path and request format. A hidden, conditional or
+ambiguous controller match blocks that fallback. The plugin reads class
+files from the same module without loading application classes. It excludes
+interfaces claimed by implementations or subinterfaces. A unique eligible
+declaration contributes the simple interface and method names to its safe
+notes. The report shows that source once per operation. These names and
+descriptions stay outside the Executable Contract and Gate evidence.
+Verify always uses controller matching, even with an empty registry.
+
+When Spring adds a prefix such as `/tenant`, a controller's compiled path
+alone may be insufficient. Spec Review stays static. For public verification,
+the plugin selects eligible operations from the checked definition. If the
+test runtime includes Spring Test and Spring MVC, an isolated listener can
+read the existing mapping registry before the acceptance method runs. It
+does not create a context, resolve a controller, generate a springdoc document
+or inspect HTTP traffic. Spring libraries are compile-only inputs for this
+listener. Ordinary tests and reviewer-only execution keep their classpaths.
+
+The lookup plan carries method identities and route declarations without
+case values. Each invocation writes a separate record for the current run.
+The plugin checks the run ID, public definition digest, selected AC, exact
+Acceptance Method and operation positions against the checked definition.
+It requires the expected number of public invocations and agreement on the
+handler for a given operation. The same compiled-class reader checks that
+handler and supplies the text. An ambiguous registration suppresses the
+match. An unavailable listener leaves the static reader in place. The
+run-local files have no role in a Gate verdict or future Spec Review.
+
+Spec Review presents the description as sourced interface text beside the
+authored operation declaration. Review does not run the client or establish
+that the declaration was followed. Verification Report adds a description
+only after the current full-contract integrity comparison passes and the
+current public query source matches the approved bytes. Expected and observed
+values still come from the Typed Case Row and the project test's recorded
+comparison. Description text never enters the Executable Contract, Mechanical
+Seal, Current-run Evidence, Gate results, or safe agent feedback.
+
+For a checked public Step, the plugin resolves Java method symbols and
+constant names for `GraphQlClient.documentName` and `ToppleGraphQl.document`.
+The latter reads the named test file for any client. The JUnit reader and
+Gradle inspection share name, extension, size and UTF-8 rules for this explicit
+selection. The plugin requires the public source and compares it with the
+processed and runtime resources before sealing. A dynamic explicit selection
+cannot be sealed. Ordinary reads, same-named methods on unrelated types and
+deferred calls do not identify a document. No HTTP interception is involved.
+
+Spec Review can disclose confirmed public GraphQL query filenames once per
+relevant AC, with their Step references. If a file cannot be confirmed, the
+disclosure names its Step. It does not claim that a request was sent.
+Verification Report identifies those files as matching the seal only after
+successful current full-contract integrity comparison. It does not show query
+contents or absolute paths.
+
+The Mechanical Seal protects the checked contract, its verification policy,
+and confirmed test-side GraphQL query files. Controller annotations and main
+GraphQL schema descriptions supply optional context and do not affect the
+Mechanical Seal. If a confirmed protected query changes, Verify stops before
+JUnit and reports the integrity difference. If the plugin cannot establish
+the current query source, it also stops before JUnit because it cannot make a
+trusted integrity comparison. An absent reader or unsupported API text only
+omits that description. The [authoring guide](guide/authoring.md#reuse-api-descriptions-in-bdd-reports)
+lists supported matches, omissions, and the mixed example.
+
 Class Javadoc may describe evidence context, an authored model, and an ordered
 business flow. The renderer preserves these structures in source order. Class
 navigation uses authored headings and table captions. AC references link only
@@ -288,13 +450,17 @@ literal. This navigation does not derive coverage or rules from prose.
 For valid JSON objects and arrays in Javadoc code blocks, the offline renderer
 adds display whitespace and syntax colors while preserving the source token
 sequence, including duplicate keys, key order, string escapes, and exact number
-spelling. Invalid JSON and non-JSON examples remain unchanged. Tables and code
+spelling. Unrecognized examples stay as text. An explicit Markdown
+`http` fence with a recognizable start line and headers has an additional
+view of its start line, ordered headers and body. The original stays available.
+Review resolves Step source links by compiler identity and displays only
+argument pointers present in that row. It never infers transport details
+from field names or reads network traffic. Tables and code
 preserve authored order and stay horizontally scrollable within their own
 blocks on narrow screens. No relationship, key, guarantee, or assertion is
 inferred from the rendered context.
 
-In 0.4.0, compiler source descriptors keep the existing
-raw Javadoc string and append a `ReviewDocument`. It contains same-class link
+Compiler source descriptors keep the raw Javadoc string and append a `ReviewDocument`. It contains same-class link
 ranges and ordered table, column, and constraint records. A link records its
 UTF-16 `[start, end)` offsets in that raw string, its AC ID, and authored label;
 an unresolved reference has an empty AC ID. The renderer uses these checked
@@ -331,20 +497,27 @@ Spec Review keeps its prose-oriented measure; narrow screens remain one column.
 When a `ToppleCase.verify(...)` comparison differs, the active compiler Step
 receives reviewer-only structured expected/actual field differences; that data
 never enters evidence feedback for the implementation agent.
-The failed case presents input and those structured differences before its
-collapsed complete expected value, Scenario execution details, Step values,
-and raw failure. Authored JSON paths and values are preserved rather than
-translated into inferred business meaning.
+For an AC without operation declarations, a failed case presents input and
+those structured differences before its collapsed complete expected value,
+Scenario execution details, Step values, and raw failure. An operation-bearing
+AC presents its case narratives in authored BDD order. Each case keeps bound
+inputs, expected groups, and checks beside the declared operation that owns
+them. Unbound inputs and expectations remain visible as case data and do not
+imply transport. A failed check records the producing operation, compared
+values, recording Step, and Java declaration. Authored JSON paths and values
+remain unchanged. Missing and skipped check records stay distinct and never
+count as passes.
 
 The Verification Report renderer keeps disclosure state in memory for the
 current page only. Each AC has an always-visible key-result layer and a
-controlled reader-detail region; the latter reuses the existing lazy case
-materialization boundary and opens every public and hidden case reader layer
-only when the AC is expanded. Complete expected data, execution details, raw
+controlled reader-detail region. For ACs with admitted operation declarations,
+the report opens all case narratives on load in authored order. Other ACs keep
+the summary-first entry. The existing AC and report-wide controls can collapse
+or reopen those reader regions. Complete expected data, execution details, raw
 failures, canonical Gate evidence, producer details, and PIT evidence remain
-independent nested disclosures. A report-wide expansion schedules bounded
-browser batches, reports completed ACs, and can cancel back to key results; it
-does not change the report model or any evidence artifact.
+independent nested disclosures. Report-wide expansion schedules bounded
+browser batches, reports completed ACs, and can return the list to key results.
+These display states do not change the report model or any evidence artifact.
 
 The report’s reading toolbar and active AC identity row use platform sticky
 positioning when available and remain ordinary document-flow controls when it
@@ -355,19 +528,22 @@ keeps the operated AC in view. These are presentation behaviors only: they do
 not alter `data.json`, Current-run Evidence, the Mechanical Seal, Gates,
 reviewer custody, or safe Implementation Agent feedback.
 
-Within Mutation Testing, the primary reading order is AC-first. For each
-selected AC, a mutation that still passes its unchanged public Acceptance Method
-is `FAIL`; detecting every attributed mutation is `PASS`; and no exact
-attribution remains a neutral gap or the recorded incomplete/disabled state.
-When Public Acceptance itself fails, Mutation Testing remains unavailable for
-every AC in that run even if PIT wrote producer diagnostics; the report never
-uses those diagnostics as a detection verdict.
-There is no percentage threshold or project-wide mutation score. The managed
-profile, PIT-wide outcomes, operator IDs, attribution counts, selectors, mutator
-descriptions, and raw PIT outcomes stay unchanged inside collapsed reviewer
-technical details. This presentation does not change Current-run Evidence, the
-Mechanical Seal, a Gate, the aggregate verdict, or safe Implementation Agent
-feedback.
+For a completed mutation assessment the Java report projection counts a PIT
+record once by its ordinal, even if several ACs cover it. Two records at the
+same source location remain distinct. The summary separates all producer
+entries, entries with an exact public attribution, and distinct entries
+missed by at least one method. Each covered AC lacking its own detection
+also contributes one AC detail. Thus a single mutation may appear in several
+ACs and a `KILLED` mutation can appear under a different AC. Only an exact
+matched killing method identifies another AC. A missing kill does not show
+that execution finished normally. Raw statuses and `detected` remain intact.
+
+The report displays this assessment only for usable results after a passing
+baseline. Disabled or incomplete evidence never looks like zero missed
+changes. Raw producer output may still be inspected independently. The
+browser localizes the Java projection without reassigning credit. Long
+identifiers wrap in expanded technical prose. Wide code and tables retain
+local scrolling.
 
 The Verification Report bundle uses one static, reusable information-control
 pattern for the initial Mutation Testing explanations. Each native button is

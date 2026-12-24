@@ -14,8 +14,9 @@ public abstract class ToppleStage {
     return step;
   }
 
-  final void bindStep(ToppleStep.AttachmentSink attachments) {
-    step.bind(attachments);
+  final void bindStep(
+      ToppleStep.AttachmentSink attachments, ToppleStep.ObservationSink observations) {
+    step.bind(attachments, observations);
   }
 
   final void clearStep() {

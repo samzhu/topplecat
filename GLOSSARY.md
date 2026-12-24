@@ -35,6 +35,41 @@ _Avoid_: phase field, Scenario parameter
 One business action or observation selected within a Scenario. A Step belongs
 to the executable contract even though its implementation is ordinary Java.
 
+**Operation Declaration／操作宣告**:
+A Java declaration that assigns an operation ID, receiver, method, URI source,
+content type, and expected keys to a Step method. It describes the contract.
+It does not prove the client's transport behavior.
+
+**Operation Input Binding／操作輸入綁定**:
+An explicit binding from a Typed Case Row input to a named operation and
+location, such as the `username` form field on a login POST. A case key's name
+alone does not establish its transport location.
+
+**Supplemental API Description／API 說明補充文字**:
+Safe text matched from local OpenAPI annotations or from a confirmed GraphQL
+query and schema, shown beside a selected operation in reviewer reports.
+Spec Review can label the source of a description as an interface declaration
+when a matching controller is absent. This identifies the declaring method
+only. It establishes neither service ownership nor route registration.
+The test can select a query file directly in a checked Step and pass its text
+to its own client. The selected public file belongs to the Executable Contract.
+The schema's descriptive text stays outside the Mechanical Seal.
+Spec Review may also identify confirmed public query filenames once per
+relevant AC with Step references. If a file cannot be confirmed, it names the
+Step. Verification Report may say confirmed files match the seal only after
+successful current full-contract integrity comparison. In
+Verify, a route registered in the public test's existing Spring MVC context
+can identify the controller that supplies this text. Neither disclosure nor
+description proves a request was sent, adds contract rules, establishes
+observed results, or affects a Gate.
+_Avoid_: inferred requirement, verified request
+
+**Operation Check／操作檢查**:
+A Java-declared predicate over selected JSON values observed by an operation.
+ToppleCat runs it after the owning Step method returns normally and records its
+operands and outcome. It does not consume an expected key. Only `c.verify` of
+the complete expected value does that.
+
 **Typed Case Row／型別案例資料列**:
 An authored JSON or YAML example containing an AC ID, inputs, and expected
 results. It is contract input; a generated trial is not a Typed Case Row.
@@ -78,9 +113,10 @@ Method and Acceptance Condition whose execution covered it. Attribution
 preserves the producer's mutation outcome and does not infer business meaning
 from missing coverage.
 
-The Verification Report may list an undetected mutation for an AC when that
-AC's public method covered it but still passed, even if PIT globally reports
-`KILLED` because another AC detected it. Source coordinates and original source
+A mutation appears once in the run total and once under each AC whose
+public method covered it without a matching detection. A different AC may
+have detected the very same mutation. An absent detection alone says
+nothing about whether the method completed normally. Source coordinates and original source
 lines are reviewer-only diagnostics; an exact replacement is shown only when
 the producer description and unique source context establish it.
 
@@ -111,7 +147,10 @@ A safeguard whose current-run evidence answers only its own question and cannot
 be replaced by another safeguard's evidence. After contract integrity passes,
 Hidden Tests and Property-Based Testing produce their own result even when
 Public Acceptance fails. Mutation Testing additionally needs a passing Public
-Acceptance baseline; otherwise its result is `INCOMPLETE`.
+Acceptance baseline; otherwise its result is `INCOMPLETE`. If Public Acceptance
+passes but PIT cannot complete its original-program check, `JUNIT` remains
+`PASS` and `MUTATION` is `INCOMPLETE`. A required failure still determines the
+aggregate `FAIL` when another safeguard is incomplete.
 _Avoid_: a passing gate used as coverage for a different gate
 
 ## Delivery and evidence
@@ -121,11 +160,16 @@ A reviewer-only, human-readable projection of the prepared contract. It has
 one page per acceptance class. The page shows class and method Javadoc, the
 compiler-described Scenario, checked public and reviewer rows, Properties,
 and Java source. Review shows the contract before execution results exist.
+Explicit operation declarations link case inputs to a Step and transport
+location. A case input's name alone does not establish an HTTP parameter.
+Authored HTTP examples are explanatory.
 _Avoid_: Contract Review, Public Spec, Living Documentation
 
 **Verification Report／驗證報告**:
 The reviewer-only, human-readable projection of one formal Verify run and its
-diagnostics. It is distinct from machine-readable Current-run Evidence and safe
+diagnostics, including recorded operation-check outcomes when present. It
+keeps case results, safeguard observations, and the aggregate Gate verdict
+distinct. It is distinct from machine-readable Current-run Evidence and safe
 agent feedback.
 _Avoid_: Verification Evidence, blended quality report
 

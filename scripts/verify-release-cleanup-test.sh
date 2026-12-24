@@ -34,7 +34,12 @@ fi
 rm -f "$failing_gradle"
 assert_empty
 
-TMPDIR="$tmp_parent" GRADLE_CMD="$root/gradlew" "$root/scripts/verify-release.sh" >"$success_log" 2>&1
+TMPDIR="$tmp_parent" GRADLE_CMD="$root/gradlew" "$root/scripts/verify-release.sh" >"$success_log" 2>&1 || {
+  status=$?
+  echo "Release verification exited with status $status during the cleanup test." >&2
+  tail -n 40 "$success_log" >&2
+  exit "$status"
+}
 assert_empty
 
 for expected in \

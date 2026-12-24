@@ -8,6 +8,7 @@ import io.github.samzhu.topplecat.core.CompilerPropertyDescriptor;
 import io.github.samzhu.topplecat.core.CompilerPropertyDescriptorJson;
 import io.github.samzhu.topplecat.core.CompilerScenarioDescriptor;
 import io.github.samzhu.topplecat.core.CompilerScenarioDescriptorJson;
+import io.github.samzhu.topplecat.core.ScenarioTemplateRenderer;
 import io.github.samzhu.topplecat.core.StepPhase;
 import io.github.samzhu.topplecat.core.StepTemplate;
 import java.nio.file.Files;
@@ -26,6 +27,47 @@ import org.junit.jupiter.api.io.TempDir;
 /** Regression fixtures compiled through javac and the shipped processor. */
 class ToppleAcceptanceProcessorTest {
   @TempDir Path tempDir;
+
+  @Test
+  void rendersCompilerGeneratedArgumentsSeparatelyAndPreservesAuthoredStepText() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/StepWordingFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class StepWordingFixture {
+              @ToppleAcceptanceTest("AC-STEP-WORDING")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).signIn(c.input("username", String.class), c.input("locale", String.class));
+                scenario.then(stage).create(c.input("title", String.class), c.input("locale", String.class));
+                scenario.and(stage).returns_a_value();
+              }
+              static class Stage extends ToppleStage {
+                void signIn(String username, String locale) {}
+                @As("建立{title}{locale}") void create(String title, String locale) {}
+                void returns_a_value() {}
+              }
+            }
+            """);
+
+    assertTrue(result.success(), result.messages());
+    Path contracts = result.classes().resolve("META-INF/topplecat/contracts");
+    CompilerScenarioDescriptor descriptor =
+        CompilerScenarioDescriptorJson.read(
+            Files.readString(
+                contracts.resolve(Files.readAllLines(contracts.resolve("index")).getFirst())));
+
+    assertEquals(
+        "When sign In bob, zh-TW",
+        ScenarioTemplateRenderer.render(descriptor.steps().get(0), List.of("bob", "zh-TW")));
+    assertEquals(
+        "Then 建立專案花園zh-TW",
+        ScenarioTemplateRenderer.render(descriptor.steps().get(1), List.of("專案花園", "zh-TW")));
+    assertEquals(
+        "And returns a value",
+        ScenarioTemplateRenderer.render(descriptor.steps().get(2), List.of()));
+  }
 
   @Test
   void emitsACompilerOwnedDescriptorForScenarioStagesAndNamedArguments() throws Exception {
@@ -73,6 +115,556 @@ class ToppleAcceptanceProcessorTest {
         "/inputs/cart/customerId",
         descriptor.steps().getFirst().argumentBindings().getFirst().jsonPointer());
     assertEquals("準備可結帳的購物車 ", descriptor.steps().getFirst().tokens().get(1).value());
+  }
+
+  @Test
+  void emitsDeclaredOperationsInputsAndExecutableChecksInSourceOrder() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/OperationFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class OperationFixture {
+              @ToppleAcceptanceTest("AC-OPS")
+              void accepts(ToppleCase c, ToppleScenario scenario, LoginStage login) {
+                scenario.when(login).submits(c.input("username", String.class));
+                scenario.then(login).checks(c);
+              }
+              static class LoginStage extends ToppleStage {
+                @Operation(id = "form", target = "Identity provider", method = "POST",
+                    uri = "/login", contentType = "application/x-www-form-urlencoded",
+                    expected = "formPostHttp")
+                @Operation(id = "audit", target = "Login audit store", method = "INSERT")
+                void submits(
+                    @OperationInput(name = "username", in = OperationInput.In.FORM, operation = "form")
+                    @OperationInput(name = "username", in = OperationInput.In.ARGUMENT, operation = "audit")
+                    String username) {}
+                @OperationCheck(operation = "form", field = "/status", operator = OperationCheck.Operator.EQUAL,
+                    otherOperation = "profile", otherField = "/status")
+                @OperationCheck(operation = "form", field = "/userId", operator = OperationCheck.Operator.MATCHES,
+                    pattern = "acct-[a-z]+")
+                @OperationCheck(operation = "profile", field = "/userId", operator = OperationCheck.Operator.EQUAL,
+                    otherOperation = "form", otherInput = "username")
+                @Operation(id = "profile", target = "Application", method = "GET", uri = "/api/me")
+                void checks(ToppleCase c) {}
+              }
+            }
+            """);
+
+    assertTrue(result.success(), result.messages());
+    Path contracts = result.classes().resolve("META-INF/topplecat/contracts");
+    CompilerScenarioDescriptor descriptor =
+        CompilerScenarioDescriptorJson.read(
+            Files.readString(
+                contracts.resolve(Files.readAllLines(contracts.resolve("index")).getFirst())));
+    StepTemplate submit = descriptor.steps().getFirst();
+    assertEquals("form", submit.operations().getFirst().id());
+    assertEquals(
+        List.of("form", "audit"),
+        submit.operations().stream().map(operation -> operation.id()).toList());
+    assertEquals("/login", submit.operations().getFirst().uri());
+    assertEquals(
+        "/inputs/username", submit.operations().getFirst().inputs().getFirst().jsonPointer());
+    assertEquals("audit", submit.operations().getLast().id());
+    assertEquals("ARGUMENT", submit.operations().getLast().inputs().getFirst().in().name());
+    assertEquals("POST", submit.operations().getFirst().method());
+    assertEquals("profile", descriptor.steps().getLast().checks().getFirst().otherOperation());
+    assertEquals("MATCHES", descriptor.steps().getLast().checks().get(1).operator().name());
+    assertEquals("username", descriptor.steps().getLast().checks().getLast().otherInput());
+    assertTrue(
+        Files.readString(
+                contracts.resolve(Files.readAllLines(contracts.resolve("index")).getFirst()))
+            .contains("\"operations\""));
+  }
+
+  @Test
+  void rejectsOperationInputsSourcedFromExpectedValues() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/ExpectedOperationInputFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class ExpectedOperationInputFixture {
+              @ToppleAcceptanceTest("AC-EXPECTED-INPUT")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).submits(c.expected("username", String.class));
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "form", target = "Identity provider", method = "POST", uri = "/login")
+                void submits(@OperationInput(name = "username", in = OperationInput.In.FORM)
+                    String username) {}
+              }
+            }
+            """);
+
+    assertFalse(result.success());
+    assertTrue(result.messages().contains("AC-EXPECTED-INPUT"), result.messages());
+    assertTrue(result.messages().contains("is not bound to a case input"), result.messages());
+    assertFalse(Files.exists(result.classes().resolve("META-INF/topplecat/contracts/index")));
+  }
+
+  @Test
+  void reportsInvalidOperationReferencesWithAcAndJavaLocation() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/InvalidOperationFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class InvalidOperationFixture {
+              @ToppleAcceptanceTest("AC-INVALID-OP")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.then(stage).checks();
+              }
+              static class Stage extends ToppleStage {
+                @OperationCheck(operation = "missing", operator = OperationCheck.Operator.MATCHES, pattern = "[")
+                void checks() {}
+              }
+            }
+            """);
+
+    assertFalse(result.success());
+    assertTrue(result.messages().contains("AC-INVALID-OP"), result.messages());
+    assertTrue(result.messages().contains("operation check missing"), result.messages());
+    assertTrue(result.messages().contains("InvalidOperationFixture.java"), result.messages());
+    assertFalse(result.messages().contains("PatternSyntaxException"), result.messages());
+    assertFalse(result.messages().contains("pattern = \"[\""), result.messages());
+    assertFalse(Files.exists(result.classes().resolve("META-INF/topplecat/contracts/index")));
+  }
+
+  @Test
+  void bindsRepeatedStepCallsByExplicitOneBasedCallNumber() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/RepeatedOperationFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class RepeatedOperationFixture {
+              @ToppleAcceptanceTest("AC-REPEATED")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).request();
+                scenario.and(stage).request();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "unauthenticated", target = "Application", method = "GET", uri = "/me", onCall = 1)
+                @Operation(id = "authenticated", target = "Application", method = "GET", uri = "/me", onCall = 2)
+                void request() {}
+              }
+            }
+            """);
+
+    assertTrue(result.success(), result.messages());
+    Path contracts = result.classes().resolve("META-INF/topplecat/contracts");
+    CompilerScenarioDescriptor descriptor =
+        CompilerScenarioDescriptorJson.read(
+            Files.readString(
+                contracts.resolve(Files.readAllLines(contracts.resolve("index")).getFirst())));
+    assertEquals("unauthenticated", descriptor.steps().getFirst().operations().getFirst().id());
+    assertEquals("authenticated", descriptor.steps().getLast().operations().getFirst().id());
+  }
+
+  @Test
+  void rejectsDanglingOperationReferencesAtTheDeclaringCheck() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/DanglingOperationFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class DanglingOperationFixture {
+              @ToppleAcceptanceTest("AC-DANGLING")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.then(stage).checks();
+              }
+              static class Stage extends ToppleStage {
+                @OperationCheck(operation = "profile", operator = OperationCheck.Operator.EQUAL,
+                    otherOperation = "readback", otherField = "/id")
+                void checks() {}
+              }
+            }
+            """);
+
+    assertFalse(result.success());
+    assertTrue(result.messages().contains("AC-DANGLING"), result.messages());
+    assertTrue(result.messages().contains("profile"), result.messages());
+    assertTrue(result.messages().contains("DanglingOperationFixture.java"), result.messages());
+  }
+
+  @Test
+  void rejectsDefaultOperationBindingWhenAStageMethodRunsTwice() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/AmbiguousCallFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class AmbiguousCallFixture {
+              @ToppleAcceptanceTest("AC-AMBIGUOUS-CALL")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).request();
+                scenario.and(stage).request();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "profile", target = "Application", method = "GET", uri = "/me")
+                void request() {}
+              }
+            }
+            """);
+
+    assertFalse(result.success());
+    assertTrue(result.messages().contains("AC-AMBIGUOUS-CALL"), result.messages());
+    assertTrue(result.messages().contains("explicit operation onCall values"), result.messages());
+    assertTrue(result.messages().contains("AmbiguousCallFixture.java"), result.messages());
+  }
+
+  @Test
+  void requiresOperationNameWhenAnInputCanBindToMultipleOperations() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/AmbiguousInputFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class AmbiguousInputFixture {
+              @ToppleAcceptanceTest("AC-AMBIGUOUS-INPUT")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).submit(c.input("username", String.class));
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "form", target = "Provider", method = "POST")
+                @Operation(id = "audit", target = "Audit store", method = "INSERT")
+                void submit(@OperationInput(name = "username", in = OperationInput.In.FORM) String username) {}
+              }
+            }
+            """);
+
+    assertFalse(result.success());
+    assertTrue(result.messages().contains("AC-AMBIGUOUS-INPUT"), result.messages());
+    assertTrue(result.messages().contains("ambiguous operation reference"), result.messages());
+    assertTrue(result.messages().contains("AmbiguousInputFixture.java"), result.messages());
+  }
+
+  @Test
+  void resolvesSameInputNameWithinEachOperation() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/ScopedInputFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class ScopedInputFixture {
+              @ToppleAcceptanceTest("AC-SCOPED-INPUT")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).profile(c.input("username", String.class));
+                scenario.and(stage).audit(c.input("auditName", String.class));
+                scenario.then(stage).checks();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "profile", target = "Application", method = "GET")
+                void profile(@OperationInput(name = "username", in = OperationInput.In.QUERY,
+                    operation = "profile") String value) {}
+                @Operation(id = "audit", target = "Audit store", method = "INSERT")
+                void audit(@OperationInput(name = "username", in = OperationInput.In.ARGUMENT,
+                    operation = "audit") String value) {}
+                @OperationCheck(operation = "profile", operator = OperationCheck.Operator.EQUAL,
+                    otherOperation = "audit", otherInput = "username")
+                void checks() {}
+              }
+            }
+            """);
+
+    assertTrue(result.success(), result.messages());
+    Path contracts = result.classes().resolve("META-INF/topplecat/contracts");
+    CompilerScenarioDescriptor descriptor =
+        CompilerScenarioDescriptorJson.read(
+            Files.readString(
+                contracts.resolve(Files.readAllLines(contracts.resolve("index")).getFirst())));
+    assertEquals(
+        "/inputs/username",
+        descriptor.steps().get(0).operations().getFirst().inputs().getFirst().jsonPointer());
+    assertEquals(
+        "/inputs/auditName",
+        descriptor.steps().get(1).operations().getFirst().inputs().getFirst().jsonPointer());
+  }
+
+  @Test
+  void rejectsChecksThatReferenceOperationsDeclaredInLaterSteps() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/ForwardCheckFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class ForwardCheckFixture {
+              @ToppleAcceptanceTest("AC-FORWARD-CHECK")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).checks();
+                scenario.then(stage).loadsProfile();
+              }
+              static class Stage extends ToppleStage {
+                @OperationCheck(operation = "profile", operator = OperationCheck.Operator.NON_BLANK)
+                void checks() {}
+                @Operation(id = "profile", target = "Application", method = "GET")
+                void loadsProfile() {}
+              }
+            }
+            """);
+
+    assertFalse(result.success());
+    assertTrue(result.messages().contains("AC-FORWARD-CHECK"), result.messages());
+    assertTrue(result.messages().contains("missing or later operation profile"), result.messages());
+  }
+
+  @Test
+  void rejectsDuplicateOperationIdsAcrossPartialCallSelectionsWithBothCallSites() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/DuplicateSelectionFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class DuplicateSelectionFixture {
+              @ToppleAcceptanceTest("AC-DUPLICATE-SELECTION")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).request();
+                scenario.and(stage).request();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "profile", target = "Application", method = "GET", onCall = 1)
+                @Operation(id = "profile", target = "Application", method = "GET", onCall = 2)
+                void request() {}
+              }
+            }
+            """);
+
+    assertFalse(result.success());
+    assertTrue(result.messages().contains("AC-DUPLICATE-SELECTION"), result.messages());
+    assertTrue(result.messages().contains("duplicate operation id profile"), result.messages());
+    assertTrue(result.messages().contains("first occurrence is at"), result.messages());
+    assertTrue(result.messages().contains("duplicate occurrence is at"), result.messages());
+    assertTrue(result.messages().contains("DuplicateSelectionFixture.java:6:"), result.messages());
+    assertTrue(result.messages().contains("DuplicateSelectionFixture.java:7:"), result.messages());
+  }
+
+  @Test
+  void rejectsSelfAndForwardLocationReferencesWithTheTargetSite() throws Exception {
+    Compilation self =
+        compile(
+            "fixture/SelfLocationFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class SelfLocationFixture {
+              @ToppleAcceptanceTest("AC-SELF-LOCATION")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).redirects();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "redirect", target = "Provider", method = "GET", uriFrom = "redirect")
+                void redirects() {}
+              }
+            }
+            """);
+    assertFalse(self.success());
+    assertTrue(self.messages().contains("AC-SELF-LOCATION"), self.messages());
+    assertTrue(self.messages().contains("later Location operation redirect"), self.messages());
+
+    Compilation forward =
+        compile(
+            "fixture/ForwardLocationFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class ForwardLocationFixture {
+              @ToppleAcceptanceTest("AC-FORWARD-LOCATION")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).redirects();
+                scenario.then(stage).startsLogin();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "redirect", target = "Provider", method = "GET", uriFrom = "start")
+                void redirects() {}
+                @Operation(id = "start", target = "Provider", method = "POST")
+                void startsLogin() {}
+              }
+            }
+            """);
+    assertFalse(forward.success());
+    assertTrue(forward.messages().contains("AC-FORWARD-LOCATION"), forward.messages());
+    assertTrue(
+        forward.messages().contains("later Location operation start at"), forward.messages());
+    assertTrue(forward.messages().contains("ForwardLocationFixture.java:7:"), forward.messages());
+  }
+
+  @Test
+  void reportsInvalidConstantPatternSyntaxAndDynamicPatternFlags() throws Exception {
+    Compilation constant =
+        compile(
+            "fixture/InvalidConstantPatternFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class InvalidConstantPatternFixture {
+              @ToppleAcceptanceTest("AC-BAD-PATTERN")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).loadsProfile();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "profile", target = "Application", method = "GET")
+                @OperationCheck(operation = "profile", operator = OperationCheck.Operator.MATCHES,
+                    pattern = "private-sentinel-[", negated = true)
+                void loadsProfile() {}
+              }
+            }
+            """);
+    assertFalse(constant.success());
+    assertTrue(constant.messages().contains("operation check profile"), constant.messages());
+    assertTrue(constant.messages().contains("Regex syntax is invalid"), constant.messages());
+    assertFalse(constant.messages().contains("PatternSyntaxException"), constant.messages());
+    assertFalse(constant.messages().contains("private-sentinel"), constant.messages());
+
+    Compilation dynamicFlags =
+        compile(
+            "fixture/InvalidDynamicPatternFlagsFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class InvalidDynamicPatternFlagsFixture {
+              @ToppleAcceptanceTest("AC-BAD-DYNAMIC-FLAGS")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).loadsProfile();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "profile", target = "Application", method = "GET")
+                @OperationCheck(operation = "profile", operator = OperationCheck.Operator.FIND,
+                    patternInput = "pattern", flags = 1048576)
+                void loadsProfile() {}
+              }
+            }
+            """);
+    assertFalse(dynamicFlags.success());
+    assertTrue(dynamicFlags.messages().contains("AC-BAD-DYNAMIC-FLAGS"), dynamicFlags.messages());
+    assertTrue(
+        dynamicFlags.messages().contains("operation check profile"), dynamicFlags.messages());
+    assertTrue(
+        dynamicFlags.messages().contains("Regex flags are invalid"), dynamicFlags.messages());
+  }
+
+  @Test
+  void rejectsMalformedOperationCheckPatternsAndOperands() throws Exception {
+    Compilation result =
+        compile(
+            "fixture/AmbiguousPatternFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class AmbiguousPatternFixture {
+              @ToppleAcceptanceTest("AC-AMBIGUOUS-PATTERN")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).loadsProfile();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "profile", target = "Application", method = "GET")
+                @OperationCheck(operation = "profile", operator = OperationCheck.Operator.MATCHES,
+                    pattern = "acct-[a-z]+", patternInput = "accountPattern")
+                void loadsProfile() {}
+              }
+            }
+            """);
+
+    assertFalse(result.success());
+    assertTrue(result.messages().contains("AC-AMBIGUOUS-PATTERN"), result.messages());
+    assertTrue(
+        result
+            .messages()
+            .contains("Operation check cannot declare both a literal pattern and a pattern input"),
+        result.messages());
+    assertFalse(Files.exists(result.classes().resolve("META-INF/topplecat/contracts/index")));
+
+    Compilation bothOperands =
+        compile(
+            "fixture/BothOperandsFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class BothOperandsFixture {
+              @ToppleAcceptanceTest("AC-BOTH-OPERANDS")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).loadsProfile();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "profile", target = "Application", method = "GET")
+                @Operation(id = "account", target = "Database", method = "READ")
+                @OperationCheck(operation = "profile", operator = OperationCheck.Operator.EQUAL,
+                    otherOperation = "account", otherField = "/id", otherInput = "accountId")
+                void loadsProfile() {}
+              }
+            }
+            """);
+
+    assertFalse(bothOperands.success());
+    assertTrue(bothOperands.messages().contains("AC-BOTH-OPERANDS"), bothOperands.messages());
+    assertTrue(
+        bothOperands
+            .messages()
+            .contains("Operation check cannot use both otherInput and otherField"),
+        bothOperands.messages());
+    assertFalse(Files.exists(bothOperands.classes().resolve("META-INF/topplecat/contracts/index")));
+
+    Compilation nonBlankOperand =
+        compile(
+            "fixture/NonBlankOperandFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class NonBlankOperandFixture {
+              @ToppleAcceptanceTest("AC-NON-BLANK-OPERAND")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).loadsProfile();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "profile", target = "Application", method = "GET")
+                @Operation(id = "account", target = "Database", method = "READ")
+                @OperationCheck(operation = "profile", operator = OperationCheck.Operator.NON_BLANK,
+                    otherOperation = "account", otherField = "/id")
+                void loadsProfile() {}
+              }
+            }
+            """);
+
+    assertFalse(nonBlankOperand.success());
+    assertTrue(
+        nonBlankOperand.messages().contains("AC-NON-BLANK-OPERAND"), nonBlankOperand.messages());
+    assertTrue(
+        nonBlankOperand
+            .messages()
+            .contains("NON_BLANK operation check cannot declare a comparison operand"),
+        nonBlankOperand.messages());
+    assertFalse(
+        Files.exists(nonBlankOperand.classes().resolve("META-INF/topplecat/contracts/index")));
+
+    Compilation emptyLiteral =
+        compile(
+            "fixture/EmptyLiteralPatternFixture.java",
+            """
+            package fixture;
+            import io.github.samzhu.topplecat.junit.*;
+            class EmptyLiteralPatternFixture {
+              @ToppleAcceptanceTest("AC-EMPTY-LITERAL-PATTERN")
+              void accepts(ToppleCase c, ToppleScenario scenario, Stage stage) {
+                scenario.when(stage).loadsProfile();
+              }
+              static class Stage extends ToppleStage {
+                @Operation(id = "profile", target = "Application", method = "GET")
+                @OperationCheck(operation = "profile", operator = OperationCheck.Operator.MATCHES)
+                void loadsProfile() {}
+              }
+            }
+            """);
+    assertTrue(emptyLiteral.success(), emptyLiteral.messages());
   }
 
   @Test

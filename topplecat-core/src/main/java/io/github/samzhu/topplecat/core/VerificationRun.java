@@ -13,7 +13,7 @@ public record VerificationRun(
     Instant finishedAt,
     EvidenceVerdict verdict,
     List<CaseRun> caseRuns) {
-  public static final String SCHEMA_VERSION = "topplecat.verification-run.v1";
+  public static final String SCHEMA_VERSION = "topplecat.verification-run.v2";
 
   public VerificationRun {
     if (!SCHEMA_VERSION.equals(schemaVersion)) {

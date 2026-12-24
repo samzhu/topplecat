@@ -35,9 +35,10 @@ breaking change has one inventory row.
 ## 2. Curate the repository
 
 Use the inventory to update current-product docs, guides, samples, and agent
-skills. Keep one authoritative explanation for each behavior. The repository
-keeps the current release-note pair; published tags and GitHub Releases retain
-history. Leave existing authorized version and note work intact while preparing.
+skills. Keep one authoritative explanation for each behavior. Update the current
+release-note pair and site links. Preserve historical note pairs as required by
+`CONTRIBUTING.md` and the documentation checks. Leave existing authorized
+version and note work intact while preparing.
 
 Make an explicit site decision from the current site. Update it when its public
 API example, product promise, report UI, screenshots, requirements, or links
@@ -69,8 +70,8 @@ unresolved item is named.
 ## 4. Finalize the authorized candidate
 
 Confirm the authorized `X.Y.Z` value. Update every version coordinate,
-including the site install command, and replace the current English and
-Traditional-Chinese release-note pair. Read
+including the site install command, and make the new English and Traditional-Chinese
+release-note pair current. Read
 [the release-note reference](references/release-notes.md) before writing it.
 
 Before committing, make the candidate worktree exclusive to intended release

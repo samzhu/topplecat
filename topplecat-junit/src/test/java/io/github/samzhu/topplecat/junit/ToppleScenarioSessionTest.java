@@ -11,6 +11,7 @@ import io.github.samzhu.topplecat.core.ArgumentBinding;
 import io.github.samzhu.topplecat.core.CaseVisibility;
 import io.github.samzhu.topplecat.core.NarrativeExecution;
 import io.github.samzhu.topplecat.core.NarrativeStepStatus;
+import io.github.samzhu.topplecat.core.OperationTemplate;
 import io.github.samzhu.topplecat.core.ScenarioStage;
 import io.github.samzhu.topplecat.core.ScenarioTemplate;
 import io.github.samzhu.topplecat.core.SourceRef;
@@ -54,6 +55,200 @@ class ToppleScenarioSessionTest {
     assertEquals("PASS", session.invocations().getFirst().status());
     assertEquals(1, session.invocations().getFirst().attachmentCount());
     assertDoesNotThrow(session::finish);
+    session.close();
+  }
+
+  @Test
+  void observationRequiresItsActiveDeclaredOperationAndInvocationThread() {
+    ToppleScenarioSession wrongId =
+        session(List.of(operationStep("observesUnknown")), List.of(OperationStage.class));
+    OperationStage wrongIdStage = wrongId.stage(2, OperationStage.class);
+    wrongId.bindCase(caseData("wrong-id"));
+    assertThrows(
+        ToppleCatException.class, () -> wrongId.scenario().when(wrongIdStage).observesUnknown());
+    wrongId.close();
+
+    ToppleScenarioSession wrongOwner =
+        session(
+            List.of(operationStep("observesForeign")),
+            List.of(OperationStage.class, OperationStage.class));
+    OperationStage ownerStage = wrongOwner.stage(2, OperationStage.class);
+    wrongOwner.bindCase(caseData("wrong-owner"));
+    ownerStage.foreignHandle = wrongOwner.stage(3, OperationStage.class).observationHandle;
+    assertThrows(
+        ToppleCatException.class, () -> wrongOwner.scenario().when(ownerStage).observesForeign());
+    wrongOwner.close();
+
+    ToppleScenarioSession duplicate =
+        session(List.of(operationStep("observesTwice")), List.of(OperationStage.class));
+    OperationStage duplicateStage = duplicate.stage(2, OperationStage.class);
+    duplicate.bindCase(caseData("duplicate"));
+    assertThrows(
+        ToppleCatException.class, () -> duplicate.scenario().when(duplicateStage).observesTwice());
+    duplicate.close();
+
+    ToppleScenarioSession crossThread =
+        session(List.of(operationStep("observesFromAnotherThread")), List.of(OperationStage.class));
+    OperationStage crossThreadStage = crossThread.stage(2, OperationStage.class);
+    crossThread.bindCase(caseData("cross-thread"));
+    assertThrows(
+        ToppleCatException.class,
+        () -> crossThread.scenario().when(crossThreadStage).observesFromAnotherThread());
+    crossThread.close();
+
+    ToppleScenarioSession stale =
+        session(List.of(operationStep("observes")), List.of(OperationStage.class));
+    OperationStage staleStage = stale.stage(2, OperationStage.class);
+    stale.bindCase(caseData("stale"));
+    stale.scenario().when(staleStage).observes();
+    assertThrows(
+        ToppleCatException.class,
+        () -> staleStage.observationHandle.observe("profile", Map.of("userId", "acct-bob")));
+    stale.close();
+  }
+
+  @Test
+  void mappedExpectedCannotBeVerifiedBeforeItsProducingStepStarts() {
+    ToppleScenarioSession session =
+        session(
+            List.of(
+                step(
+                    OperationStage.class,
+                    StepPhase.WHEN,
+                    "catchesPrematureVerification",
+                    ToppleCase.class),
+                operationStep("completesWithoutObservation", List.of("result"))),
+            List.of(OperationStage.class));
+    OperationStage stage = session.stage(2, OperationStage.class);
+    ToppleCase testCase = caseData("early-verify");
+    session.bindCase(testCase);
+
+    ToppleCatException failure =
+        assertThrows(
+            ToppleCatException.class,
+            () -> session.scenario().when(stage).catchesPrematureVerification(testCase));
+
+    assertTrue(failure.getMessage().contains("before the producing Step for operation profile"));
+    assertEquals(ExpectedConsumption.UNTOUCHED, testCase.expectedConsumption().get("result"));
+    assertEquals(0, stage.producerStarts);
+    session.close();
+  }
+
+  @Test
+  void mappedExpectedCanBeVerifiedInsideItsProducingStepBeforeOptionalObservation() {
+    ToppleScenarioSession session =
+        session(
+            List.of(operationStep("verifiesThenObserves", List.of("result"), ToppleCase.class)),
+            List.of(OperationStage.class));
+    OperationStage stage = session.stage(2, OperationStage.class);
+    ToppleCase testCase = caseData("same-step-before-observe");
+    session.bindCase(testCase);
+
+    session.scenario().when(stage).verifiesThenObserves(testCase);
+    session.finish();
+
+    assertEquals(ExpectedConsumption.ASSERTED, testCase.expectedConsumption().get("result"));
+    assertEquals(1, stage.observationCalls);
+    session.close();
+  }
+
+  @Test
+  void mappedExpectedCanBeVerifiedInsideItsProducingStepWithoutObservation() {
+    ToppleScenarioSession session =
+        session(
+            List.of(
+                operationStep("verifiesBeforeObservation", List.of("result"), ToppleCase.class)),
+            List.of(OperationStage.class));
+    OperationStage stage = session.stage(2, OperationStage.class);
+    ToppleCase testCase = caseData("same-step-no-observe");
+    session.bindCase(testCase);
+
+    session.scenario().when(stage).verifiesBeforeObservation(testCase);
+    session.finish();
+
+    assertEquals(ExpectedConsumption.ASSERTED, testCase.expectedConsumption().get("result"));
+    session.close();
+  }
+
+  @Test
+  void mappedExpectedVerificationCannotCrossThreadOrSessionBoundaries() {
+    ToppleScenarioSession owner =
+        session(
+            List.of(
+                operationStep("verifiesFromAnotherThread", List.of("result"), ToppleCase.class)),
+            List.of(OperationStage.class));
+    OperationStage ownerStage = owner.stage(2, OperationStage.class);
+    ToppleCase ownerCase = caseData("cross-thread-verify");
+    owner.bindCase(ownerCase);
+
+    assertThrows(
+        ToppleCatException.class,
+        () -> owner.scenario().when(ownerStage).verifiesFromAnotherThread(ownerCase));
+    assertEquals(ExpectedConsumption.UNTOUCHED, ownerCase.expectedConsumption().get("result"));
+    owner.close();
+
+    ToppleScenarioSession source =
+        session(
+            List.of(
+                operationStep("verifiesBeforeObservation", List.of("result"), ToppleCase.class)),
+            List.of(OperationStage.class));
+    ToppleCase sourceCase = caseData("foreign-session-source");
+    source.bindCase(sourceCase);
+    ToppleScenarioSession target =
+        session(
+            List.of(operationStep("verifiesForeignCase", List.of("result"), ToppleCase.class)),
+            List.of(OperationStage.class));
+    OperationStage targetStage = target.stage(2, OperationStage.class);
+    ToppleCase targetCase = caseData("foreign-session-target");
+    target.bindCase(targetCase);
+    targetStage.foreignCase = sourceCase;
+
+    assertThrows(
+        ToppleCatException.class,
+        () -> target.scenario().when(targetStage).verifiesForeignCase(targetCase));
+    assertEquals(ExpectedConsumption.UNTOUCHED, sourceCase.expectedConsumption().get("result"));
+    assertEquals(ExpectedConsumption.UNTOUCHED, targetCase.expectedConsumption().get("result"));
+    source.close();
+    target.close();
+  }
+
+  @Test
+  void sameStepMappedMismatchStillFailsAndConsumesTheExpectedKey() {
+    ToppleScenarioSession session =
+        session(
+            List.of(
+                operationStep("verifiesMismatchedExpected", List.of("result"), ToppleCase.class)),
+            List.of(OperationStage.class));
+    OperationStage stage = session.stage(2, OperationStage.class);
+    ToppleCase testCase = caseData("same-step-mismatch");
+    session.bindCase(testCase);
+
+    assertThrows(
+        AssertionError.class,
+        () -> session.scenario().when(stage).verifiesMismatchedExpected(testCase));
+
+    assertEquals(ExpectedConsumption.ASSERTED, testCase.expectedConsumption().get("result"));
+    assertEquals(ToppleScenarioSession.State.FAILED, session.state());
+    session.close();
+  }
+
+  @Test
+  void mappedExpectedCanBeVerifiedAfterItsProducingStepWithoutAnObservation() {
+    ToppleScenarioSession session =
+        session(
+            List.of(
+                operationStep("completesWithoutObservation", List.of("result")),
+                step(OperationStage.class, StepPhase.THEN, "verifiesExpected", ToppleCase.class)),
+            List.of(OperationStage.class));
+    OperationStage stage = session.stage(2, OperationStage.class);
+    ToppleCase testCase = caseData("later-verify");
+    session.bindCase(testCase);
+
+    session.scenario().when(stage).completesWithoutObservation();
+    session.scenario().then(stage).verifiesExpected(testCase);
+    session.finish();
+
+    assertEquals(ExpectedConsumption.ASSERTED, testCase.expectedConsumption().get("result"));
     session.close();
   }
 
@@ -345,7 +540,39 @@ class ToppleScenarioSessionTest {
             new StepToken(StepTokenKind.LITERAL, methodName)),
         List.<ArgumentBinding>of(),
         new SourceRef("ToppleScenarioSessionTest.java", 1, 1),
-        stage.getName());
+        stage.getName(),
+        List.of(),
+        List.of());
+  }
+
+  private static StepTemplate operationStep(String methodName) {
+    return operationStep(methodName, List.of());
+  }
+
+  private static StepTemplate operationStep(
+      String methodName, List<String> expected, Class<?>... parameters) {
+    Method method = method(OperationStage.class, methodName, parameters);
+    String descriptor =
+        MethodType.methodType(method.getReturnType(), method.getParameterTypes())
+            .descriptorString();
+    return new StepTemplate(
+        OperationStage.class.getName() + "#" + methodName + descriptor,
+        StepPhase.WHEN,
+        List.of(new StepToken(StepTokenKind.PHASE, "WHEN")),
+        List.of(),
+        new SourceRef("ToppleScenarioSessionTest.java", 1, 1),
+        OperationStage.class.getName(),
+        List.of(
+            new OperationTemplate(
+                "profile",
+                "identity provider",
+                "GET",
+                "/profile",
+                "",
+                "application/json",
+                expected,
+                List.of())),
+        List.of());
   }
 
   private static Method method(Class<?> type, String name, Class<?>... parameters) {
@@ -413,6 +640,115 @@ class ToppleScenarioSessionTest {
       if (throwFromHelper) {
         throw new IllegalStateException("nested");
       }
+    }
+  }
+
+  static class OperationStage extends ToppleStage {
+    private ToppleCatException crossThreadFailure;
+    private final ToppleStep observationHandle = step();
+    private ToppleStep foreignHandle;
+    private int producerStarts;
+    private int observationCalls;
+    private ToppleCase foreignCase;
+
+    void observes() {
+      step().observe("profile", Map.of("userId", "acct-bob"));
+    }
+
+    void observesUnknown() {
+      step().observe("unknown", Map.of("userId", "acct-bob"));
+    }
+
+    void observesForeign() {
+      foreignHandle.observe("profile", Map.of("userId", "acct-bob"));
+    }
+
+    void observesTwice() {
+      step().observe("profile", Map.of("userId", "acct-bob"));
+      step().observe("profile", Map.of("userId", "acct-bob"));
+    }
+
+    void observesFromAnotherThread() {
+      Thread worker =
+          new Thread(() -> {
+            try {
+              step().observe("profile", Map.of("userId", "acct-bob"));
+            } catch (ToppleCatException exception) {
+              crossThreadFailure = exception;
+            }
+          });
+      worker.start();
+      try {
+        worker.join(2_000);
+      } catch (InterruptedException exception) {
+        Thread.currentThread().interrupt();
+        throw new AssertionError("Observation worker was interrupted.");
+      }
+      if (worker.isAlive()) {
+        throw new AssertionError("Cross-thread observation blocked behind the active Step.");
+      }
+      if (crossThreadFailure == null) {
+        throw new AssertionError("Cross-thread observation was accepted.");
+      }
+      throw crossThreadFailure;
+    }
+
+    void verifiesBeforeObservation(ToppleCase testCase) {
+      testCase.verify("result", "ok");
+    }
+
+    void verifiesThenObserves(ToppleCase testCase) {
+      testCase.verify("result", "ok");
+      observationCalls++;
+      step().observe("profile", Map.of("userId", "acct-bob"));
+    }
+
+    void verifiesMismatchedExpected(ToppleCase testCase) {
+      testCase.verify("result", "wrong");
+    }
+
+    void catchesPrematureVerification(ToppleCase testCase) {
+      try {
+        testCase.verify("result", "ok");
+      } catch (ToppleCatException ignored) {
+      }
+    }
+
+    void verifiesFromAnotherThread(ToppleCase testCase) {
+      Thread worker =
+          new Thread(() -> {
+            try {
+              testCase.verify("result", "ok");
+            } catch (ToppleCatException exception) {
+              crossThreadFailure = exception;
+            }
+          });
+      worker.start();
+      try {
+        worker.join(2_000);
+      } catch (InterruptedException exception) {
+        Thread.currentThread().interrupt();
+        throw new AssertionError("Verification worker was interrupted.");
+      }
+      if (worker.isAlive()) {
+        throw new AssertionError("Cross-thread verification blocked behind the active Step.");
+      }
+      if (crossThreadFailure == null) {
+        throw new AssertionError("Cross-thread verification was accepted.");
+      }
+      throw crossThreadFailure;
+    }
+
+    void verifiesForeignCase(ToppleCase ignoredCase) {
+      foreignCase.verify("result", "ok");
+    }
+
+    void completesWithoutObservation() {
+      producerStarts++;
+    }
+
+    void verifiesExpected(ToppleCase testCase) {
+      testCase.verify("result", "ok");
     }
   }
 

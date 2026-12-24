@@ -1,0 +1,46 @@
+- caseId: oidc-browser-login-bob
+  acId: AC-OIDC-002
+  inputs:
+    username: bob
+  expected:
+    beforeLoginHttp:
+      status: 401
+    authorizationHttp:
+      status: 302
+    loginFormHttp:
+      status: 200
+      usernameFieldPresent: true
+    formPostHttp:
+      status: 302
+    callbackHttp:
+      status: 302
+    profileHttp:
+      status: 200
+    apiResponse:
+      email: bob@example.invalid
+    accountReadback:
+      rows: 1
+      email: bob@example.invalid
+- caseId: oidc-browser-login
+  acId: AC-OIDC-002
+  inputs:
+    username: alice
+  expected:
+    beforeLoginHttp:
+      status: 401
+    authorizationHttp:
+      status: 302
+    loginFormHttp:
+      status: 200
+      usernameFieldPresent: true
+    formPostHttp:
+      status: 302
+    callbackHttp:
+      status: 302
+    profileHttp:
+      status: 200
+    apiResponse:
+      email: alice@example.invalid
+    accountReadback:
+      rows: 1
+      email: alice@example.invalid

@@ -25,7 +25,7 @@ stays.
 To set up this flow in your project, start with
 [Getting started](getting-started.md#ai-assisted-authoring).
 
-ToppleCat 0.5.0 builds and runs on JDK 25 and compiles to Java 25. Its
+ToppleCat 0.6.0 builds and runs on JDK 25 and compiles to Java 25. Its
 contract compiler uses the daemon's JDK 25 system compiler. Consumer source
 targets Java 25.
 
@@ -123,6 +123,16 @@ passing public baseline before it can assess temporary production changes.
 Formal Mutation Testing uses ToppleCat's fixed managed PIT profile and maps PIT
 observations to exact public Acceptance Methods. Project-specific PIT tasks stay
 outside ToppleCat evidence.
+
+An application and a dependency can both contain a `graphql/` directory.
+ToppleCat preserves Gradle's test runtime classpath order when passing those
+resources to PIT. Moving a dependency cache therefore does not give the
+dependency's directory priority over the application's schema.
+
+The managed PIT listener counts batches of results as they arrive, without
+adding anything to the project's test classpath. Progress does not enter
+the evidence. Java prepares the [run and AC counts](verification-and-evidence.md#mutation-counts)
+from the same completed matrix that supplies method attribution.
 
 ## Custody and information boundary {#information-boundary}
 

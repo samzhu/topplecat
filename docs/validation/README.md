@@ -22,14 +22,24 @@ public and reviewer handoffs. This script validates the authored fixtures.
 It does not access Maven repositories. See the Gradle TestKit suite for
 execution behavior.
 
+`python3 scripts/verify-docs.py` compares the English and Traditional Chinese
+release notes with their site copies, checks the four example builds against
+the release version and checks the linked operation snippets against Java.
+
 To check the acceptance skill against a published artifact, run
 `scripts/smoke-acceptance-skill-central.sh /path/to/evidence`. This separate,
 network-dependent historical smoke creates a temporary consumer with an
 isolated Gradle cache, resolves the previously published `0.4.0` without
 `mavenLocal()`, captures the foreign key diagnostic, compiles the corrected
 Java and YAML example, and generates Spec Review. It does not run as part of
-`validate-skill.sh`; current `0.5.0` coordinates are checked without requiring
+`validate-skill.sh`; current `0.6.0` coordinates are checked without requiring
 that version to exist on Maven Central.
+
+After the current version reaches Maven Central, `scripts/verify-central-consumer.sh`
+can verify the project skill's Groovy and Kotlin instructions against the
+published coordinates. It covers a new build and an existing module for each
+DSL. It expects the exact skill version, uses fresh Gradle caches and rejects
+Maven Local and composite builds. A local candidate cannot prove publication.
 
 The consumer compatibility script runs the supported Java 25 source target
 on JDK 25 and completes ordinary acceptance and formal verification.

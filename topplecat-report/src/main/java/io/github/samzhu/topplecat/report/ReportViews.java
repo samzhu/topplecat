@@ -4,8 +4,7 @@ import io.github.samzhu.topplecat.core.CaseVisibility;
 import io.github.samzhu.topplecat.core.EvidenceGate;
 import io.github.samzhu.topplecat.core.EvidenceVerdict;
 import io.github.samzhu.topplecat.core.NarrativeStep;
-import io.github.samzhu.topplecat.core.ScenarioTemplateRenderer;
-import io.github.samzhu.topplecat.core.SourceRef;
+import io.github.samzhu.topplecat.core.OperationTemplate;
 import io.github.samzhu.topplecat.core.StepTemplate;
 import io.github.samzhu.topplecat.core.ToppleCaseData;
 import io.github.samzhu.topplecat.pitest.PitMutationAssessment;
@@ -18,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import tools.jackson.databind.JsonNode;
 
 /** Factories that enforce the information boundary before rendering begins. */
 public final class ReportViews {
@@ -48,27 +48,9 @@ public final class ReportViews {
         expectedConsumptionEnforced,
         gates,
         generatedAt,
-        null);
-  }
-
-  /** Builds the reviewer projection from the exact compiler-owned scenario templates. */
-  public static VerificationView verificationFromTemplates(
-      Map<String, String> titles,
-      List<ToppleCaseData> cases,
-      Map<String, CaseExecution> executions,
-      Map<String, List<StepTemplate>> scenarios,
-      boolean expectedConsumptionEnforced,
-      List<EvidenceGate> gates,
-      Instant generatedAt) {
-    return verificationFromTemplates(
-        titles,
-        cases,
-        executions,
-        scenarios,
-        expectedConsumptionEnforced,
-        gates,
-        generatedAt,
-        null);
+        null,
+        OperationNoteIndex.from(List.of()),
+        Map.of());
   }
 
   /**
@@ -83,56 +65,82 @@ public final class ReportViews {
       boolean expectedConsumptionEnforced,
       List<EvidenceGate> gates,
       Instant generatedAt,
-      DeliveryScope deliveryScope) {
-    Map<String, List<String>> templates = new LinkedHashMap<>();
-    Map<String, Map<String, SourceRef>> sources = new LinkedHashMap<>();
-    Map<String, Map<String, io.github.samzhu.topplecat.core.StepPhase>> phases =
-        new LinkedHashMap<>();
+      DeliveryScope deliveryScope,
+      Map<String, Map<String, String>> stepMethodSources) {
+    return verificationFromTemplates(
+        titles,
+        cases,
+        executions,
+        scenarios,
+        expectedConsumptionEnforced,
+        gates,
+        generatedAt,
+        deliveryScope,
+        stepMethodSources,
+        ApiDescriptionProjection.empty());
+  }
+
+  public static VerificationView verificationFromTemplates(
+      Map<String, String> titles,
+      List<ToppleCaseData> cases,
+      Map<String, CaseExecution> executions,
+      Map<String, List<StepTemplate>> scenarios,
+      boolean expectedConsumptionEnforced,
+      List<EvidenceGate> gates,
+      Instant generatedAt,
+      DeliveryScope deliveryScope,
+      Map<String, Map<String, String>> stepMethodSources,
+      ApiDescriptionProjection apiDescriptions) {
+    ApiDescriptionProjection descriptions =
+        apiDescriptions == null ? ApiDescriptionProjection.empty() : apiDescriptions;
+    OperationNoteIndex noteIndex =
+        OperationNoteIndex.from(
+            descriptions.operationNotes().stream()
+                .filter(note -> note.interfaceMethod() == null)
+                .toList());
+    Map<String, List<ScenarioStepProjection>> occurrences = new LinkedHashMap<>();
+    Map<String, Map<String, String>> currentMethodSources = new LinkedHashMap<>();
     scenarios.forEach((acId, steps) -> {
-      templates.put(acId, steps.stream().map(ScenarioTemplateRenderer::template).toList());
-      sources.put(
-          acId,
-          steps.stream()
-              .collect(
-                  java.util.stream.Collectors.toMap(
-                      StepTemplate::stepId,
-                      StepTemplate::sourceRef,
-                      (left, right) -> left,
-                      LinkedHashMap::new)));
-      phases.put(
-          acId,
-          steps.stream()
-              .collect(
-                  java.util.stream.Collectors.toMap(
-                      StepTemplate::stepId,
-                      StepTemplate::phase,
-                      (left, right) -> left,
-                      LinkedHashMap::new)));
+      occurrences.put(acId, steps.stream().map(ScenarioStepProjection::from).toList());
+      Map<String, String> sourcesForSteps = new LinkedHashMap<>();
+      steps.forEach(step -> {
+        String source = stepMethodSources.getOrDefault(acId, Map.of()).get(step.stepId());
+        if (source != null) {
+          sourcesForSteps.put(step.stepId(), source);
+        }
+      });
+      if (!sourcesForSteps.isEmpty()) {
+        currentMethodSources.put(acId, sourcesForSteps);
+      }
     });
     return verificationWithSources(
         titles,
         cases,
         executions,
-        templates,
-        sources,
-        phases,
+        occurrences,
+        currentMethodSources,
+        scenarios,
         expectedConsumptionEnforced,
         gates,
         generatedAt,
-        deliveryScope);
+        deliveryScope,
+        noteIndex,
+        descriptions.queryFilesByAc());
   }
 
   private static VerificationView verificationWithSources(
       Map<String, String> titles,
       List<ToppleCaseData> cases,
       Map<String, CaseExecution> executions,
-      Map<String, List<String>> scenarios,
-      Map<String, Map<String, SourceRef>> stepSources,
-      Map<String, Map<String, io.github.samzhu.topplecat.core.StepPhase>> stepPhases,
+      Map<String, List<ScenarioStepProjection>> scenarioSteps,
+      Map<String, Map<String, String>> stepMethodSources,
+      Map<String, List<StepTemplate>> scenarioTemplates,
       boolean expectedConsumptionEnforced,
       List<EvidenceGate> gates,
       Instant generatedAt,
-      DeliveryScope deliveryScope) {
+      DeliveryScope deliveryScope,
+      OperationNoteIndex operationNotes,
+      Map<String, QueryFileProjection> queryFiles) {
     Map<String, List<ToppleCaseData>> byAc = group(cases);
     List<VerificationAcceptanceCondition> acs = new ArrayList<>();
     for (Map.Entry<String, List<ToppleCaseData>> entry : byAc.entrySet()) {
@@ -147,20 +155,32 @@ public final class ReportViews {
                     .forEach(key ->
                         consumption.put(
                             key, execution.expectedConsumption().getOrDefault(key, "UNKNOWN")));
+                List<String> resolvedSentences =
+                    ReviewScenarioResolver.resolve(
+                            scenarioTemplates.getOrDefault(row.acId(), List.of()),
+                            row.inputs(),
+                            row.expected())
+                        .stream()
+                        .map(ScenarioStepProjection::sentence)
+                        .toList();
                 return new VerificationCase(
                     row.caseId(),
                     row.visibility(),
                     row.inputs(),
                     row.expected(),
                     execution.status(),
+                    execution.narrativeRecorded(),
                     consumption,
                     execution.steps(),
-                    execution.failure());
+                    execution.failure(),
+                    resolvedSentences,
+                    operationNotesForCase(
+                        operationNotes,
+                        row.acId(),
+                        row.visibility(),
+                        scenarioTemplates.getOrDefault(row.acId(), List.of()),
+                        row.expected()));
               })
-              .sorted(
-                  Comparator.comparing(
-                          (VerificationCase row) -> row.status() != CaseResultStatus.FAIL)
-                      .thenComparing(VerificationCase::caseId))
               .toList();
       CaseResultStatus status =
           rows.stream().map(VerificationCase::status).anyMatch(CaseResultStatus.FAIL::equals)
@@ -172,11 +192,14 @@ public final class ReportViews {
           new VerificationAcceptanceCondition(
               entry.getKey(),
               title(titles, entry.getKey()),
-              scenarios.getOrDefault(entry.getKey(), List.of()),
               status,
               rows,
-              stepSources.getOrDefault(entry.getKey(), Map.of()),
-              stepPhases.getOrDefault(entry.getKey(), Map.of())));
+              scenarioSteps.getOrDefault(entry.getKey(), List.of()),
+              stepMethodSources.getOrDefault(entry.getKey(), Map.of()),
+              List.of(),
+              List.of(),
+              List.of(),
+              queryFiles.getOrDefault(entry.getKey(), QueryFileProjection.empty())));
     }
     acs.sort(
         Comparator.comparing(
@@ -191,6 +214,7 @@ public final class ReportViews {
         gates,
         acs,
         deliveryScope,
+        null,
         null,
         null);
   }
@@ -218,12 +242,15 @@ public final class ReportViews {
               return new VerificationAcceptanceCondition(
                   ac.acId(),
                   ac.title(),
-                  ac.scenario(),
                   status,
                   ac.cases(),
-                  ac.stepSources(),
-                  ac.stepPhases(),
-                  attached);
+                  ac.scenarioSteps(),
+                  ac.stepMethodSources(),
+                  attached,
+                  ac.safeguards(),
+                  ac.undetectedMutations(),
+                  ac.mutationMissCounts(),
+                  ac.queryFiles());
             })
             .sorted(
                 Comparator.comparing((VerificationAcceptanceCondition ac) ->
@@ -240,12 +267,27 @@ public final class ReportViews {
         acceptanceConditions,
         view.deliveryScope(),
         view.mutationAttribution(),
-        view.run());
+        view.mutationObservation(),
+        view.run(),
+        view.mutationSummary());
   }
 
   /** Adds reviewer-only raw PIT attribution after the mutation producer result is available. */
   public static VerificationView withMutationAttribution(
       VerificationView view, PitMutationAttribution mutationAttribution) {
+    return withMutationAttribution(view, mutationAttribution, null);
+  }
+
+  /** Adds PIT evidence and its separate, allowlisted producer observation. */
+  public static VerificationView withMutationAttribution(
+      VerificationView view,
+      PitMutationAttribution mutationAttribution,
+      VerificationMutationObservation mutationObservation) {
+    EvidenceVerdict mutationVerdict = gate(view.gates(), "MUTATION").verdict();
+    if (gate(view.gates(), "CONTRACT_INTEGRITY").verdict() != EvidenceVerdict.PASS
+        || mutationVerdict != EvidenceVerdict.INCOMPLETE) {
+      mutationObservation = null;
+    }
     VerificationView attached =
         new VerificationView(
             VerificationView.SCHEMA_VERSION,
@@ -256,14 +298,16 @@ public final class ReportViews {
             view.acceptanceConditions(),
             view.deliveryScope(),
             mutationAttribution,
-            view.run());
+            mutationObservation,
+            view.run(),
+            mutationSummary(view, mutationAttribution));
     return withAcSafeguards(attached);
   }
 
   /** Projects already-assessed safeguard evidence into the fixed order of every AC card. */
   private static VerificationView withAcSafeguards(VerificationView view) {
     Map<String, PitMutationAssessment> mutations =
-        view.mutationAttribution() == null
+        view.mutationAttribution() == null || view.mutationSummary() == null
             ? Map.of()
             : view.mutationAttribution().assessments().stream()
                 .collect(
@@ -272,7 +316,12 @@ public final class ReportViews {
     List<VerificationAcceptanceCondition> assessed =
         view.acceptanceConditions().stream()
             .map(ac ->
-                assessAc(ac, view.gates(), mutations.get(ac.acId()), view.mutationAttribution()))
+                assessAc(
+                    ac,
+                    view.gates(),
+                    mutations.get(ac.acId()),
+                    view.mutationSummary() == null ? null : view.mutationAttribution(),
+                    view.mutationObservation()))
             .sorted(
                 Comparator.comparing((VerificationAcceptanceCondition ac) ->
                         ac.status() == CaseResultStatus.PASS)
@@ -288,14 +337,17 @@ public final class ReportViews {
         assessed,
         view.deliveryScope(),
         view.mutationAttribution(),
-        view.run());
+        view.mutationObservation(),
+        view.run(),
+        view.mutationSummary());
   }
 
   private static VerificationAcceptanceCondition assessAc(
       VerificationAcceptanceCondition ac,
       List<EvidenceGate> gates,
       PitMutationAssessment mutation,
-      PitMutationAttribution mutationAttribution) {
+      PitMutationAttribution mutationAttribution,
+      VerificationMutationObservation mutationObservation) {
     List<VerificationMutationDetail> undetectedMutations =
         undetectedMutations(ac.acId(), mutationAttribution);
     List<VerificationSafeguard> safeguards =
@@ -316,7 +368,8 @@ public final class ReportViews {
                 gates),
             expectedSafeguard(ac, gates),
             propertySafeguard(ac, gates),
-            mutationSafeguard(mutation, gate(gates, "MUTATION"), gate(gates, "JUNIT")));
+            mutationSafeguard(
+                mutation, gate(gates, "MUTATION"), gate(gates, "JUNIT"), mutationObservation));
     CaseResultStatus status =
         safeguards.stream().anyMatch(item -> item.verdict() == EvidenceVerdict.FAIL)
             ? CaseResultStatus.FAIL
@@ -326,14 +379,15 @@ public final class ReportViews {
     return new VerificationAcceptanceCondition(
         ac.acId(),
         ac.title(),
-        ac.scenario(),
         status,
         ac.cases(),
-        ac.stepSources(),
-        ac.stepPhases(),
+        ac.scenarioSteps(),
+        ac.stepMethodSources(),
         ac.properties(),
         safeguards,
-        undetectedMutations);
+        undetectedMutations,
+        mutationMissCounts(undetectedMutations),
+        ac.queryFiles());
   }
 
   private static VerificationSafeguard caseSafeguard(
@@ -350,6 +404,16 @@ public final class ReportViews {
     }
     if (!cases.isEmpty()
         && cases.stream().allMatch(item -> item.status() == CaseResultStatus.PASS)) {
+      if (name.equals("PUBLIC_ACCEPTANCE")
+          && cases.stream().anyMatch(item -> !item.narrativeRecorded())) {
+        return safeguard(
+            name,
+            EvidenceVerdict.INCOMPLETE,
+            VerificationSafeguardOutcome.UNABLE_TO_ASSESS,
+            VerificationSafeguardReason.NARRATIVE_RECORD_MISSING,
+            "JUnit passed this public acceptance case, but this run's operation steps are missing.",
+            gateName);
+      }
       return safeguard(
           name,
           EvidenceVerdict.PASS,
@@ -453,21 +517,16 @@ public final class ReportViews {
   }
 
   private static VerificationSafeguard mutationSafeguard(
-      PitMutationAssessment assessment, EvidenceGate gate, EvidenceGate publicAcceptanceGate) {
+      PitMutationAssessment assessment,
+      EvidenceGate gate,
+      EvidenceGate publicAcceptanceGate,
+      VerificationMutationObservation observation) {
     if (gate.verdict() == EvidenceVerdict.DISABLED
         || gate.verdict() == EvidenceVerdict.INCOMPLETE
         || gate.verdict() == EvidenceVerdict.NOT_APPLICABLE) {
       VerificationSafeguardReason unavailableReason =
-          gate.verdict() == EvidenceVerdict.INCOMPLETE
-                  && publicAcceptanceGate.verdict() == EvidenceVerdict.FAIL
-              ? VerificationSafeguardReason.MUTATION_BASELINE_FAILED
-              : VerificationSafeguardReason.MUTATION_EVIDENCE_UNAVAILABLE;
-      return absentSafeguard(
-          "MUTATION_TESTING",
-          gate,
-          "MUTATION",
-          unavailableReason,
-          "Mutation Testing has no applicable current-run evidence for this AC.");
+          mutationUnavailableReason(gate, publicAcceptanceGate, observation);
+      return absentSafeguard("MUTATION_TESTING", gate, "MUTATION", unavailableReason, "");
     }
     if (assessment == null) {
       return absentSafeguard(
@@ -491,9 +550,8 @@ public final class ReportViews {
           "MUTATION_TESTING",
           EvidenceVerdict.FAIL,
           VerificationSafeguardOutcome.PROBLEM_FOUND,
-          VerificationSafeguardReason.MUTATION_SURVIVED,
-          "An altered program still passed this AC's public acceptance, so the current acceptance"
-              + " may not reveal a problem in this function.",
+          VerificationSafeguardReason.MUTATION_NOT_DETECTED,
+          "This rule missed at least one change linked to its public acceptance method.",
           "MUTATION");
     }
     return safeguard(
@@ -503,6 +561,27 @@ public final class ReportViews {
         VerificationSafeguardReason.MUTATION_DETECTED,
         "Every attributed altered program made this AC's public acceptance fail as expected.",
         "MUTATION");
+  }
+
+  private static VerificationSafeguardReason mutationUnavailableReason(
+      EvidenceGate gate,
+      EvidenceGate publicAcceptanceGate,
+      VerificationMutationObservation observation) {
+    if (gate.verdict() == EvidenceVerdict.INCOMPLETE
+        && publicAcceptanceGate.verdict() == EvidenceVerdict.FAIL) {
+      return VerificationSafeguardReason.MUTATION_BASELINE_FAILED;
+    }
+    if (gate.verdict() == EvidenceVerdict.INCOMPLETE && observation != null) {
+      return switch (observation.kind()) {
+        case PREPARATION_AMBIGUOUS_SELECTED_METHODS ->
+            VerificationSafeguardReason.MUTATION_PREPARATION_AMBIGUOUS;
+        case ORIGINAL_PROGRAM_COVERAGE_FAILED ->
+            VerificationSafeguardReason.MUTATION_ORIGINAL_PROGRAM_FAILED;
+        case COMPLETED_WITHOUT_MUTANTS -> VerificationSafeguardReason.MUTATION_NO_MUTANTS;
+        case UNKNOWN -> VerificationSafeguardReason.MUTATION_EVIDENCE_UNAVAILABLE;
+      };
+    }
+    return VerificationSafeguardReason.MUTATION_EVIDENCE_UNAVAILABLE;
   }
 
   private static List<VerificationMutationDetail> undetectedMutations(
@@ -534,9 +613,93 @@ public final class ReportViews {
               mutation.description(),
               mutation.originalSourceLine(),
               replacement.before(),
-              replacement.after()));
+              replacement.after(),
+              mutationClassification(mutation, acId)));
     }
     return List.copyOf(result);
+  }
+
+  private static VerificationMutationClassification mutationClassification(
+      PitMutationEvidence mutation, String acId) {
+    if (mutation.status().equals("SURVIVED")) return VerificationMutationClassification.SURVIVED;
+    if (mutation.status().equals("TIMED_OUT")) return VerificationMutationClassification.TIMED_OUT;
+    if (mutation.status().equals("KILLED")) {
+      return mutation.detectedAcceptanceConditionIds().stream().anyMatch(id -> !id.equals(acId))
+          ? VerificationMutationClassification.KILLED_BY_OTHER_AC
+          : VerificationMutationClassification.KILLED_WITHOUT_MATCHED_AC;
+    }
+    return VerificationMutationClassification.OTHER_STATUS;
+  }
+
+  private static List<VerificationMutationMissCount> mutationMissCounts(
+      List<VerificationMutationDetail> details) {
+    record Key(VerificationMutationClassification classification, String status) {}
+    Map<Key, Integer> counts = new LinkedHashMap<>();
+    for (VerificationMutationDetail detail : details) {
+      Key key = new Key(detail.classification(), detail.pitStatus());
+      counts.merge(key, 1, Integer::sum);
+    }
+    return counts.entrySet().stream()
+        .map(entry ->
+            new VerificationMutationMissCount(
+                entry.getKey().classification(), entry.getKey().status(), entry.getValue()))
+        .toList();
+  }
+
+  private static VerificationMutationSummary mutationSummary(
+      VerificationView view, PitMutationAttribution attribution) {
+    if (attribution == null
+        || gate(view.gates(), "CONTRACT_INTEGRITY").verdict() != EvidenceVerdict.PASS
+        || gate(view.gates(), "JUNIT").verdict() != EvidenceVerdict.PASS) {
+      return null;
+    }
+    EvidenceVerdict verdict = gate(view.gates(), "MUTATION").verdict();
+    if (verdict != EvidenceVerdict.PASS && verdict != EvidenceVerdict.FAIL) return null;
+    if (attribution.producerMutationCount() == 0) return null;
+    record StatusCounts(int total, int attributable, int missedByAtLeastOneAc) {
+      StatusCounts add(boolean hasAttribution, boolean missed) {
+        return new StatusCounts(
+            total + 1,
+            attributable + (hasAttribution ? 1 : 0),
+            missedByAtLeastOneAc + (missed ? 1 : 0));
+      }
+    }
+    Map<String, StatusCounts> statuses = new LinkedHashMap<>();
+    for (String common : List.of("KILLED", "SURVIVED", "TIMED_OUT", "NO_COVERAGE")) {
+      statuses.put(common, new StatusCounts(0, 0, 0));
+    }
+    int attributed = 0;
+    int distinctMisses = 0;
+    int acMisses = 0;
+    for (PitMutationEvidence mutation : attribution.mutations()) {
+      boolean hasAttribution = !mutation.attributedAcceptanceConditionIds().isEmpty();
+      if (hasAttribution) {
+        attributed++;
+      }
+      int misses =
+          (int)
+              mutation.attributedAcceptanceConditionIds().stream()
+                  .filter(ac -> !mutation.detectedAcceptanceConditionIds().contains(ac))
+                  .count();
+      if (misses > 0) distinctMisses++;
+      statuses.compute(
+          mutation.status(),
+          (ignored, counts) ->
+              (counts == null ? new StatusCounts(0, 0, 0) : counts)
+                  .add(hasAttribution, misses > 0));
+      acMisses += misses;
+    }
+    List<VerificationPitStatusSummary> pitStatuses =
+        statuses.entrySet().stream()
+            .map(entry ->
+                new VerificationPitStatusSummary(
+                    entry.getKey(),
+                    entry.getValue().total(),
+                    entry.getValue().attributable(),
+                    entry.getValue().missedByAtLeastOneAc()))
+            .toList();
+    return new VerificationMutationSummary(
+        pitStatuses, attribution.producerMutationCount(), attributed, distinctMisses, acMisses);
   }
 
   /** Identifies only replacements supported by both the PIT description and the original line. */
@@ -610,12 +773,24 @@ public final class ReportViews {
                   ? VerificationSafeguardOutcome.NOT_APPLICABLE
                   : VerificationSafeguardOutcome.UNABLE_TO_ASSESS;
       VerificationSafeguardReason presentationReason =
-          absentReason == VerificationSafeguardReason.MUTATION_BASELINE_FAILED
-                  || absentReason == VerificationSafeguardReason.MUTATION_EVIDENCE_UNAVAILABLE
-              ? absentReason
-              : VerificationSafeguardReason.GATE_RECORDED;
+          switch (absentReason) {
+            case MUTATION_BASELINE_FAILED,
+                MUTATION_EVIDENCE_UNAVAILABLE,
+                MUTATION_PREPARATION_AMBIGUOUS,
+                MUTATION_ORIGINAL_PROGRAM_FAILED,
+                MUTATION_NO_MUTANTS ->
+                absentReason;
+            default -> VerificationSafeguardReason.GATE_RECORDED;
+          };
       return safeguard(
-          name, gate.verdict(), outcome, presentationReason, reason(gate), technicalGate);
+          name,
+          gate.verdict(),
+          outcome,
+          presentationReason,
+          presentationReason == VerificationSafeguardReason.GATE_RECORDED
+              ? reason(gate)
+              : availableExplanation,
+          technicalGate);
     }
     return safeguard(
         name,
@@ -672,6 +847,21 @@ public final class ReportViews {
             view.acceptanceConditions().stream()
                 .filter(ac -> ac.status() == CaseResultStatus.NOT_REPORTED)
                 .count();
+    List<VerificationCase> publicCases =
+        view.acceptanceConditions().stream()
+            .flatMap(ac -> ac.cases().stream())
+            .filter(testCase -> testCase.visibility() == CaseVisibility.PUBLIC)
+            .toList();
+    int passedPublicCases =
+        (int)
+            publicCases.stream()
+                .filter(testCase -> testCase.status() == CaseResultStatus.PASS)
+                .count();
+    EvidenceGate junit = gate(view.gates(), "JUNIT");
+    boolean publicFailureWithoutFailedCase =
+        junit.verdict() == EvidenceVerdict.FAIL
+            && publicCases.stream()
+                .noneMatch(testCase -> testCase.status() == CaseResultStatus.FAIL);
     return new VerificationView(
         VerificationView.SCHEMA_VERSION,
         view.generatedAt(),
@@ -681,6 +871,7 @@ public final class ReportViews {
         view.acceptanceConditions(),
         view.deliveryScope(),
         view.mutationAttribution(),
+        view.mutationObservation(),
         new VerificationRunSummary(
             runId,
             startedAt,
@@ -690,7 +881,11 @@ public final class ReportViews {
             failedAcs,
             failedCases,
             passedAcs,
-            incompleteAcs));
+            incompleteAcs,
+            publicCases.size(),
+            passedPublicCases,
+            publicFailureWithoutFailedCase),
+        view.mutationSummary());
   }
 
   private static CaseResultStatus suiteVerdict(
@@ -719,6 +914,27 @@ public final class ReportViews {
       Map<String, List<StepTemplate>> templates,
       Instant generatedAt,
       DeliveryScope deliveryScope) {
+    return review(
+        titles,
+        cases,
+        methods,
+        templates,
+        generatedAt,
+        deliveryScope,
+        ApiDescriptionProjection.empty());
+  }
+
+  public static ReviewView review(
+      Map<String, String> titles,
+      List<ToppleCaseData> cases,
+      Map<String, ReviewMethod> methods,
+      Map<String, List<StepTemplate>> templates,
+      Instant generatedAt,
+      DeliveryScope deliveryScope,
+      ApiDescriptionProjection apiDescriptions) {
+    ApiDescriptionProjection descriptions =
+        apiDescriptions == null ? ApiDescriptionProjection.empty() : apiDescriptions;
+    OperationNoteIndex noteIndex = OperationNoteIndex.from(descriptions.operationNotes());
     Map<String, List<ToppleCaseData>> byAc = group(cases);
     java.util.LinkedHashSet<String> acIds = new java.util.LinkedHashSet<>();
     acIds.addAll(titles.keySet());
@@ -735,14 +951,22 @@ public final class ReportViews {
                       row.inputs(),
                       row.expected(),
                       ReviewScenarioResolver.resolve(
-                          templates.getOrDefault(acId, List.of()), row.inputs(), row.expected())))
+                          templates.getOrDefault(acId, List.of()), row.inputs(), row.expected()),
+                      operationNotesForCase(
+                          noteIndex,
+                          row.acId(),
+                          row.visibility(),
+                          templates.getOrDefault(acId, List.of()),
+                          row.expected())))
               .toList();
       acceptanceConditions.add(
           new ReviewAcceptanceCondition(
               acId,
               title(titles, acId),
               rows,
-              methods.getOrDefault(acId, new ReviewMethod(List.of(), ""))));
+              methods.getOrDefault(acId, new ReviewMethod(List.of(), "")),
+              List.of(),
+              descriptions.queryFilesByAc().getOrDefault(acId, QueryFileProjection.empty())));
     }
     return new ReviewView(
         ReviewView.SCHEMA_VERSION, generatedAt, acceptanceConditions, deliveryScope, List.of());
@@ -759,7 +983,8 @@ public final class ReportViews {
                     ac.title(),
                     ac.cases(),
                     ac.method(),
-                    properties.getOrDefault(ac.acId(), List.of())))
+                    properties.getOrDefault(ac.acId(), List.of()),
+                    ac.queryFiles()))
             .toList();
     return new ReviewView(
         ReviewView.SCHEMA_VERSION,
@@ -780,10 +1005,76 @@ public final class ReportViews {
         advisories);
   }
 
+  private static List<ReviewCase.OperationNoteProjection> operationNotesForCase(
+      OperationNoteIndex notes,
+      String acId,
+      CaseVisibility visibility,
+      List<StepTemplate> scenario,
+      JsonNode expected) {
+    if (visibility != CaseVisibility.PUBLIC || notes.isEmpty()) {
+      return List.of();
+    }
+    List<ReviewCase.OperationNoteProjection> projections = new ArrayList<>();
+    for (int stepIndex = 0; stepIndex < scenario.size(); stepIndex++) {
+      StepTemplate step = scenario.get(stepIndex);
+      for (OperationTemplate operation : step.operations()) {
+        OperationNote.Site site =
+            new OperationNote.Site(acId, stepIndex, step.stepId(), operation.id());
+        for (OperationNote note : notes.at(site)) {
+          if (noteMatchesCase(note, operation, scenario, expected)) {
+            projections.add(ReviewCase.OperationNoteProjection.from(note));
+          }
+        }
+      }
+    }
+    return List.copyOf(projections);
+  }
+
+  private static boolean noteMatchesCase(
+      OperationNote note,
+      OperationTemplate operation,
+      List<StepTemplate> scenario,
+      JsonNode expected) {
+    OperationNote.Slot slot = note.slot();
+    if (slot instanceof OperationNote.Summary) return true;
+    if (slot instanceof OperationNote.Input input) {
+      return operation.inputs().contains(input.binding());
+    }
+    if (slot instanceof OperationNote.Expected value) {
+      return operation.expected().contains(value.expectedKey())
+          && !expected.path(value.expectedKey()).at(value.pointer()).isMissingNode();
+    }
+    OperationNote.Observed value = (OperationNote.Observed) slot;
+    return scenario.stream()
+        .flatMap(template -> template.checks().stream())
+        .anyMatch(check ->
+            (check.operation().equals(operation.id()) && check.field().equals(value.pointer()))
+                || (check.otherOperation().equals(operation.id())
+                    && check.otherField().equals(value.pointer())));
+  }
+
+  private record OperationNoteIndex(Map<OperationNote.Site, List<OperationNote>> bySite) {
+    private static OperationNoteIndex from(List<OperationNote> notes) {
+      Map<OperationNote.Site, List<OperationNote>> bySite = new LinkedHashMap<>();
+      OperationNote.unambiguous(notes)
+          .forEach(
+              note -> bySite.computeIfAbsent(note.site(), ignored -> new ArrayList<>()).add(note));
+      bySite.replaceAll((site, siteNotes) -> List.copyOf(siteNotes));
+      return new OperationNoteIndex(Map.copyOf(bySite));
+    }
+
+    private List<OperationNote> at(OperationNote.Site site) {
+      return bySite.getOrDefault(site, List.of());
+    }
+
+    private boolean isEmpty() {
+      return bySite.isEmpty();
+    }
+  }
+
   private static Map<String, List<ToppleCaseData>> group(List<ToppleCaseData> cases) {
     Map<String, List<ToppleCaseData>> groups = new java.util.TreeMap<>();
-    for (ToppleCaseData testCase :
-        cases.stream().sorted(Comparator.comparing(ToppleCaseData::caseId)).toList()) {
+    for (ToppleCaseData testCase : cases) {
       groups.computeIfAbsent(testCase.acId(), ignored -> new ArrayList<>()).add(testCase);
     }
     return groups;
@@ -798,6 +1089,7 @@ public final class ReportViews {
       CaseResultStatus status,
       String failure,
       List<NarrativeStep> steps,
+      boolean narrativeRecorded,
       Map<String, String> expectedConsumption) {
     public CaseExecution {
       steps = List.copyOf(steps == null ? List.of() : steps);
@@ -805,12 +1097,8 @@ public final class ReportViews {
           Map.copyOf(expectedConsumption == null ? Map.of() : expectedConsumption);
     }
 
-    public CaseExecution(CaseResultStatus status, String failure, List<NarrativeStep> steps) {
-      this(status, failure, steps, Map.of());
-    }
-
     public static CaseExecution notReported() {
-      return new CaseExecution(CaseResultStatus.NOT_REPORTED, null, List.of(), Map.of());
+      return new CaseExecution(CaseResultStatus.NOT_REPORTED, null, List.of(), false, Map.of());
     }
   }
 }

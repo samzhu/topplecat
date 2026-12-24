@@ -9,6 +9,8 @@ dependencies {
     api(libs.jackson.databind)
     // Consumers compile composed JUnit annotations and extension types from this module.
     api(libs.junit.jupiter)
+    // The formal task activates this filter through an isolated service directory.
+    compileOnly(libs.junit.platform.launcher)
     testImplementation(libs.junit.jupiter)
     // ToppleScenario runtime backend for JDK 25.
     implementation(libs.byte.buddy)

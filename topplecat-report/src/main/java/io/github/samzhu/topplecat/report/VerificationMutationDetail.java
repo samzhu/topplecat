@@ -20,7 +20,8 @@ public record VerificationMutationDetail(
     String description,
     String originalSourceLine,
     String replacementBefore,
-    String replacementAfter) {
+    String replacementAfter,
+    VerificationMutationClassification classification) {
   public VerificationMutationDetail {
     if (ordinal < 1
         || pitStatus == null
@@ -28,7 +29,8 @@ public record VerificationMutationDetail(
         || mutatedClass == null
         || mutatedClass.isBlank()
         || description == null
-        || description.isBlank()) {
+        || description.isBlank()
+        || classification == null) {
       throw new IllegalArgumentException("Verification mutation detail is incomplete.");
     }
     sourceFile = optionalText(sourceFile);

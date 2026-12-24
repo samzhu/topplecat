@@ -16,10 +16,11 @@ applies the fixed service and verifies again.
 
 ## Review the Java contract
 
-From the sample directory, run:
+The demo builds the plugin and JUnit library in Maven Local. To review the
+same candidate after the demo, run this in `samples/spring-boot-cart-orders`.
 
 ```bash
-./gradlew toppleCatReview --test-class sample.cartorders.SpringCouponAcceptanceTest
+./gradlew -Ptopplecat.useMavenLocal=true toppleCatReview --test-class sample.cartorders.SpringCouponAcceptanceTest
 ```
 
 Open `build/topplecat/reports/review/index.html` to read the prepared contract

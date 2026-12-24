@@ -22,7 +22,7 @@ copied_label: Copied
 
 要把這套流程加進專案，先讀[開始使用](getting-started.md#ai-assisted-authoring)。
 
-ToppleCat 0.5.0 使用 JDK 25 建置與執行，編譯目標為 Java 25，並使用 daemon 的 JDK 25
+ToppleCat 0.6.0 使用 JDK 25 建置與執行，編譯目標為 Java 25，並使用 daemon 的 JDK 25
 system compiler。使用端 source target 為 Java 25。
 
 ## 一次交付的完整流程 {#execution-flow}
@@ -105,6 +105,14 @@ Mutation Testing 比較特殊：公開驗收要先通過，才有可信的原始
 
 正式的 Mutation Testing 使用 ToppleCat 固定的 PIT 設定，並把 PIT 的觀察結果連回
 精確的公開驗收方法。專案自己設定的 PIT 工作不會混入 ToppleCat 證據。
+
+應用程式和相依套件可能都有 `graphql/` 目錄。ToppleCat 把這些資源交給 PIT 時，
+會保留 Gradle 測試執行時的搜尋順序。即使搬移相依套件的快取目錄，也不會因此
+讓套件裡的同名目錄排到應用程式的 Schema 前面。
+
+ToppleCat 在 PIT 工具端統計每一批回報的結果，不在專案的測試執行路徑加入監聽器。
+進度不參與驗收判定。Java 依同一份完整的突變紀錄產生
+[本輪統計與各 AC 明細](verification-and-evidence.md#mutation-counts)。
 
 ## 審閱者專用內容如何保管 {#information-boundary}
 

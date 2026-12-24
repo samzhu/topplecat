@@ -28,6 +28,13 @@ and decides whether that evidence is sufficient for the next delivery decision. 
 The team may run ToppleCat locally, in CI, or through another workflow. That
 placement does not change the product boundary.
 
+Ordinary `./gradlew test` still runs the project's ordinary tests and public
+acceptance methods together. Formal Verify selects only the public Acceptance
+Methods and public Typed Case Rows in its compiler-defined Delivery Scope
+during discovery, before tests run. An ordinary test, including one in a
+selected acceptance class, does not enter formal Public Acceptance. Teams that
+need both results run both tasks.
+
 ## Audience and roles
 
 ToppleCat serves Java/JUnit product teams that delegate implementation to AI
@@ -53,9 +60,29 @@ coding agents while a human remains accountable for acceptance.
    checked contract and preserves explanatory examples as context. Multiple
    classes may reference the same versioned Java table definition, with
    offline links between the table and the Specs in the selected Review bundle.
+   A Reviewer can follow a login name to the form Step and separately inspect
+   the expected profile. An HTTP example documents what the author described.
+   Only the test can establish what it sent and checked. Review presents each
+   case as a complete BDD narrative in authored order, with declared operation
+   inputs and executable comparisons beside the Step that owns them. When a
+   checked operation has a clear match in local OpenAPI annotations or a
+   GraphQL query and schema, Review can add sourced interface text beside the
+   declaration. The adopting project owns those descriptions. They add no
+   rule and do not prove what a client sent. The
+   [authoring guide](guide/authoring.md#reuse-api-descriptions-in-bdd-reports)
+   explains the sources and their limits.
 2. **After the agent's done claim:** formal Verify produces Current-run Evidence
    and Verification Report so the human can judge the delivery before accepting
-   it or submitting a PR.
+   it or submitting a PR. For a login case, the Reviewer can read Bob's form
+   username, the expected 401 and 200 responses, and the profile checks in order,
+   then continue to Alice without opening another card. If the profile returns
+   `acct-other` while the independent account readback is `acct-bob`, the sample
+   regex can pass while the ID equality check fails. Verify links that failure to
+   its recorded values and Java declaration. If the public test already has
+   a Spring MVC route with a prefix, Verify can reuse the matching controller's
+   OpenAPI summary on both profile reads. Each read keeps its own expectations.
+   The registration tells the Reviewer which description fits the route.
+   Only the project test can establish what it sent and received.
 
 The normal Verify command is the full-project command used in CI. A Reviewer
 may instead request a fast report for a just-finished feature by selecting its
@@ -72,29 +99,32 @@ or upstream workflow decides which work to pursue and whether to keep the draft.
 
 ## Java adoption boundary
 
-ToppleCat 0.5.0 requires JDK 25 to build and run ToppleCat.
+ToppleCat 0.6.0 requires JDK 25 to build and run ToppleCat.
 Its Java modules and the adopting project's acceptance source target Java 25.
 The Gradle daemon and contract compiler run on JDK 25.
 
 Verification Report serves Reviewers with different technical backgrounds. Its
 first layer uses reader outcomes such as `Passed`, `Problem found`, `Comparison
-completed`, and `Unable to assess`; canonical Gate verdicts and producer terms
-remain unchanged in collapsed technical evidence. A completed expected-result
+completed`, and `Unable to assess`; canonical Gate verdicts and raw
+producer evidence remain available in collapsed technical details. The run
+summary also pairs PIT outcome names with short explanations. A completed expected-result
 comparison means that the comparison ran, not that expected and actual values
-matched. Failed cases therefore lead with their authored input and structured
-expected/actual differences before Scenario Steps and raw failures.
+matched. A failed case without operation declarations leads with its authored
+input and structured expected/actual differences before Scenario Steps and raw
+failures. An operation-bearing AC presents its cases as complete BDD narratives
+in authored order, with declared inputs, expected groups, and comparison results
+beside their operations.
 
-Each Verification Report opens every Acceptance Condition at that key-result
-layer: its ID, title, status, plain-language verification result, and the five
-safeguard outcomes. A safeguard that found a problem or could not be assessed
-is visually emphasized and keeps its recorded reader-safe reason beside the
-outcome; passing and neutral safeguards remain compact for scanning. Reader
-details start closed, including for failed or unreported ACs. The Reviewer can
-expand one AC to read all of its case-level reader content, or use the
-report-wide control to expand and later return the complete list to key
-results; technical evidence remains a separate deliberate disclosure. Links to
-an AC or safeguard reveal the required reader content before positioning the
-page, while the controls preserve the Reviewer’s place.
+Each Verification Report keeps every Acceptance Condition's ID, title, status,
+plain-language result, and five safeguard outcomes visible. A safeguard that
+found a problem or could not be assessed is visually emphasized with its
+recorded reader-safe reason. For an AC whose admitted Scenario declares
+operations, the report opens every case narrative in authored BDD order. An AC
+without operation declarations starts with its key result only. The Reviewer
+can collapse or reopen an AC, or use the report-wide control to change all ACs
+to the key-result view. Technical evidence remains a separate deliberate
+disclosure. Links to an AC or safeguard reveal the required reader content
+before positioning the page, while the controls preserve the Reviewer's place.
 
 For either reading moment, the Reviewer may select `--language en` or
 `--language zh-TW` on that command. English is the default. This changes only
@@ -166,6 +196,7 @@ Contract, no runtime translation, and no delivery evidence surface.
 | Checking and mechanically sealing contract bytes and verification policy | Organizational review, approval, delivery history, and sign-off |
 | Fresh formal verification, independent Gate results, and current-run evidence | Deciding who runs ToppleCat and whether it runs locally, in CI, or elsewhere |
 | Reviewer-only reports and safe implementation-agent feedback | PR creation, merge enforcement, task management, and Spec lifecycle |
+| Showing clear local API descriptions beside selected operation declarations | Maintaining API descriptions and client behavior, and deciding whether tests fully describe a delivery |
 | The fixed managed PIT profile, exact Acceptance Method attribution, and Mutation Gate policy | Ordinary unit/QA tests, custom PIT, performance, and security programs |
 | Resolving shared table references and projecting them in offline Spec Review | Authorizing schema sources and deciding which generated table definitions to commit |
 | Plaintext Reviewer Custody as a mechanical handoff safeguard | Encryption, hostile-process isolation, CI isolation, and operating-system security |
@@ -173,6 +204,26 @@ Contract, no runtime translation, and no delivery evidence surface.
 ToppleCat starts at the executable acceptance boundary. It is not an AI
 development platform, task or Spec manager, CI product, general test framework,
 approval system, or security boundary.
+
+For example, a workspace test can use a request DTO generated from OpenAPI.
+Before a controller exists, Spec Review can already explain the request's
+`name` field and show which interface declared the operation. The Reviewer
+can compare that declaration with the intended service. Only the test run
+can supply an actual response.
+The Adopting Project decides whether and how to generate API interfaces, DTOs
+and clients. ToppleCat does not install, configure or invoke API generators.
+It can [reuse matching local API descriptions](guide/authoring.md#reuse-api-descriptions-in-bdd-reports).
+The case still specifies that the creator receives the `MANAGER` role, and the
+test checks the response's raw `role` key independently of a generated DTO
+getter. In the GraphQL example, the public test uses `Current.graphql` and
+`Create.graphql`. `Current` selects the existing workspace's `name` and `role`.
+`Create` selects the new workspace's `id` as `identifier` and its `role`, but
+not its `name`. A test can pass the selected document text to its existing
+HTTP client and independently check the query and variables the client wrote.
+Spec Review can identify those confirmed files once for the AC. Verification Report can
+say they match the seal only after current full-contract integrity succeeds.
+Neither disclosure proves an HTTP request was sent. The adopting project owns
+code generation, client setup, request behavior, and assertions.
 
 The team decides which claims need proof and what evidence supports them. A
 project test owns its observation interface and assertions. For example, a
@@ -224,33 +275,45 @@ When a public example already finds a problem, ToppleCat records Mutation
 Testing as `INCOMPLETE`: it cannot truthfully say how the unchanged Acceptance
 Method reacted to a temporary production change. Any producer output remains
 reviewer technical context, not a Mutation verdict for that AC.
+
+PIT can also fail while checking the original program after Public Acceptance
+passes. In that case the report keeps the passing public cases visible and
+explains that PIT could not finish its baseline run. `JUNIT` remains `PASS`,
+`MUTATION` is `INCOMPLETE`, and an AC with no failed check is `NOT_REPORTED`.
+If a public case fails in the same run, the report keeps both observations and
+the required failure determines the aggregate `FAIL`. ToppleCat names a case
+only when current-run evidence identifies it. A missing, skipped, or unusable
+required result cannot pass, and a failure without a row remains a run-level
+failure.
 Verification Report presents that state as `Unable to assess` and explains that
 the original Public Acceptance did not supply a passing baseline; it does not
 present the state as a test-strength finding.
 
 In Verification Report, Mutation Testing starts with the Reviewer question for
 each selected AC: did its unchanged public Acceptance Method detect every
-temporary production-behavior change attributed to it? An attributed mutation
-that still passes that acceptance fails the AC and the aggregate Gate. Public
+temporary production-behavior change attributed to it? When a completed
+matrix lacks that method's detection of an attributed change, the AC fails
+Mutation Testing and the aggregate Gate fails. Public
 Acceptance, Hidden Tests, Expected Result Check, Property-Based Testing, and
 Mutation Testing stay visibly separate in the same AC card. Raw PIT outcomes
 and attribution remain available as reviewer technical evidence; they do not
 become a claim that the unmodified program is correct in every case.
 
-For an AC that misses attributed changes, the reviewer-facing Mutation Testing
-section explains the total, detected, and undetected counts and then shows only
-the undetected changes. Each detail identifies what changed, where the
-production source was located when that context is unambiguous, and that the
-AC's unchanged public acceptance still passed. Exact before/after wording is
-shown only when PIT's description and the original source line support it;
-otherwise the report states the limitation. A mutation globally marked
-`KILLED` may still be listed for an AC when another AC supplied the killing
-method. These details remain reviewer-only and do not affect the existing Gate
-policy or safe agent feedback. A compact `ⓘ` control beside Mutation Testing,
-attributed changes, undetected mutation, original source line, and descriptor
-bridges unfamiliar terms to short ToppleCat-owned explanations. It supplements
-the visible result; it does not replace the result, add evidence, or change the
-meaning of PIT's recorded terms.
+For example, checking the exact total can catch a missing discount even
+when a second rule only checks that the total is nonnegative. The Reviewer
+sees one change in the PIT total and a missing detection under the second
+rule. Multiple ACs can miss the same change. The report distinguishes unique
+changes from the number of AC entries and preserves PIT's outcome for each.
+A timeout says that execution exceeded its limit. It cannot establish that
+the test passed.
+
+Each affected AC shows counts and details for the changes its own method
+missed. Its cards describe the change and show a source line when unambiguous.
+Exact replacement text requires both the PIT description and source context.
+Short explanations remain available beside unfamiliar terms. These details
+stay in reviewer material. During a long run the developer can follow the
+number of results received without exposing test data. Progress has no role
+in a Gate or delivery decision.
 
 ## Product-fit test
 

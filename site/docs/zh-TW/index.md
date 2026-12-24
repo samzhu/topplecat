@@ -78,6 +78,10 @@ Java/JUnit 方法，以及寫有輸入和預期結果的 JSON 或 YAML 範例。
 這份頁面讓負責驗收的人先看清楚：「我們選了哪些業務規則？準備了哪些公開與額外
 範例？之後究竟會執行什麼？」它是審閱資料，還沒有測試結果。
 
+例如登入表單送出 `username=bob`，接著查詢個人資料時只帶工作階段 Cookie。
+[依序讀一個 API 案例](authoring-contracts.md#api-case-reading)，就能知道每一步的輸入、
+預期狀態和比對條件。
+
 ### AI 說完成後：Verification Report
 
 這份頁面先告訴你本次執行是通過、發現問題，還是證據不足，再列出每條規則與各項
@@ -119,7 +123,7 @@ ToppleCat 適合使用 Java/JUnit、把部分實作交給 AI，並且希望由�
 | 了解完整流程、審閱者專用內容與系統邊界 | [從規則到結果](architecture.md) |
 | 把自己的業務規則接到 Java/JUnit | [把規則寫成可執行檢查](authoring-contracts.md) |
 | 解決安裝或驗證問題 | [排除問題](troubleshooting.md) |
-| 查看目前版本與環境需求 | [ToppleCat 0.5.0 發行說明](release-notes.md) |
+| 查看目前版本與環境需求 | [ToppleCat 0.6.0 發行說明](release-notes.md) |
 
 ## 讓 AI 協助閱讀或安裝 {#ai-help}
 

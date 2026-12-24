@@ -1,0 +1,6 @@
+mutation Create($title: String!) {
+  created: createWorkspace(name: $title) {
+    identifier: id
+    role
+  }
+}

@@ -20,6 +20,9 @@ copied_label: Copied
 請使用 JDK 25 執行 Gradle，並以 Java 25 編譯使用端程式。契約編譯器使用 Gradle daemon 的 JDK 25 system compiler。
 完整的 Groovy 與 Kotlin 設定檔、多模組升級步驟及貢獻者專用流程，請見[使用端設定參考](https://github.com/samzhu/topplecat/blob/main/.agents/skills/topplecat-acceptance/references/setup.md)。
 
+**已有封印的契約嗎？** 更新前請 Reviewer 先用原版本還原並私下備份審閱者原始碼。
+詳見[升級步驟](release-notes.md#upgrade-a-sealed-contract-safely)。
+
 這一頁會帶你完成三件事：安裝 ToppleCat、讓 AI 能把已確認的規則寫成可執行檢查，並知道
 功能完成後該用哪個指令驗證。
 
@@ -53,6 +56,10 @@ JSON 或 YAML 案例列提供一台具體購物車，以及預期收到的收據
 - `topplecat-acceptance` skill 告訴 AI，怎麼把你選定的驗收條件寫成
   Java/JUnit 能執行的驗收方法與案例。
 
+技能裝在 Git 專案根目錄。Gradle 指令請在含有對應 `gradlew` 的建置目錄執行。
+例如 `backend/gradlew` 管理獨立建置，就先執行 `cd backend`。若是多模組建置，
+則在建置根目錄指定任務路徑，例如 `:backend:toppleCatReview`。
+
 在使用端的 `settings.gradle.kts` 為外掛與相依套件設定 Maven Central。
 
 ```kotlin
@@ -69,7 +76,7 @@ dependencyResolutionManagement {
 }
 ```
 
-若要在 `0.5.0` 提供於 Maven Central 前預覽，請在 ToppleCat checkout 執行
+若要在 `0.6.0` 提供於 Maven Central 前預覽，請在 ToppleCat checkout 執行
 `./gradlew publishToMavenLocal`，並在兩處 repository lists 中把 `mavenLocal()` 放在
 `mavenCentral()` 前面。使用已發布套件時，請移除本機 repository 設定。
 
@@ -78,11 +85,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.5.0"
+    id("io.github.samzhu.topplecat") version "0.6.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.6.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -96,7 +103,7 @@ tasks.test { useJUnitPlatform() }
 npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agent codex -y
 ```
 
-核對技能版本為 0.5.0，審查後將 `.agents/skills/topplecat-acceptance/` 和 `skills-lock.json` 一起納入版控。若找不到技能，請在同一專案開新對話。
+核對技能版本為 0.6.0，審查後將 `.agents/skills/topplecat-acceptance/` 和 `skills-lock.json` 一起納入版控。若找不到技能，請在同一專案開新對話。
 
 ```text
 $topplecat-acceptance
@@ -110,43 +117,22 @@ $topplecat-acceptance
 
 ToppleCat 可以和任何 SDD 開發流程一起用。團隊原本怎麼談需求、寫 Spec、安排工作、叫 AI
 實作，就照原本方式進行；那些事仍由你的工作流負責。ToppleCat 從你選定驗收條件後才加入：
-它把條件寫成 Java/JUnit 可執行檢查，等 AI 說做完後再獨立驗證。
+你用 Java/JUnit 將條件寫成可執行檢查，等 AI 說做完後再獨立驗證。
 
-下面用 [Matt Pocock 的 skills](https://github.com/mattpocock/skills/tree/main/skills)
-示範一條完整流程。你使用別的 SDD 工作流也沒關係，照同樣的 ToppleCat 步驟即可。
+若團隊已使用 [Matt Pocock 的 skills](https://github.com/mattpocock/skills) 等工作流程，可以照常使用。下面的範例只需要上一節安裝的專案技能。
 
-### 先安裝需要的 skills
-
-在 Codex 或其他 coding agent 裡，先把 Matt Pocock 的 skills 安裝到專案：
+### 把確認過的規則寫成測試
 
 ```text
-npx skills@latest add mattpocock/skills
+$topplecat-acceptance
+AC-CART-COUPON 已確認的規則是符合條件的購物車使用 SAVE100 可固定折抵 100 元。
+請寫公開的 Java/JUnit 驗收測試，並用型別案例列描述小計 500、折抵 100、應付 400。
+沿用現有的呼叫方式，保留業務實作。
+執行 toppleCatCheck 和 toppleCatReview --language zh-TW。
+回報 HTML 路徑和待確認的問題，停在預覽，不要封印。
 ```
 
-安裝程式會讓你選 skill。請選 `setup-matt-pocock-skills`、`to-spec`、`to-tickets` 和
-`implement`。`implement` 收尾時會使用 `code-review`，所以不用把 code review 當成
-ToppleCat 另外要求的一步。
-
-每個專案第一次使用時，再在 agent 對話裡執行：
-
-```text
-$setup-matt-pocock-skills
-```
-
-它會詢問這個專案的工作追蹤位置和領域文件放在哪裡。也要安裝前一節的
-ToppleCat acceptance skill；兩組 skills 都準備好後，再開始這次交付。
-
-### 在同一段對話裡寫規則和可執行檢查
-
-假設規則是：可以結帳的購物車使用 `SAVE100` 時，折 100 元。在同一段對話中一起使用：
-
-```text
-$to-spec + $topplecat-acceptance
-```
-
-`$to-spec` 會把對話中已經談妥的規則整理成 Spec。`$topplecat-acceptance` 會把你選定的
-每一條 Acceptance Condition（AC）寫成 Java/JUnit 驗收方法和 ToppleCat 能執行的案例。
-它會準備實作 AI 可以看的公開內容，也會另外準備給審閱者的內容。
+請核對測試和案例列的應付金額是否一致。另由 Reviewer 在受保護的工作目錄準備獨立案例。
 
 規則有兩種可能意思時，先回答問題，不要讓 AI 自己選。例如，優惠券是否能套用到含有
 排除商品的購物車？這種決定要由人寫回規則，skill 不能代替你決定。
@@ -159,23 +145,27 @@ $to-spec + $topplecat-acceptance
 Java 驗收方法與型別案例列準備好後，執行：
 
 ```bash
-./gradlew toppleCatReview
+./gradlew toppleCatReview --language zh-TW
 ```
 
 開啟審閱者的私人索引 `build/topplecat/reports/review/index.html`。每個類別各有一頁，
 呈現 Javadoc、情境步驟、已檢查的案例資料及斷言原始碼。可用 `--test-class` 指定完整
 Java 類別名稱。若只想檢查驗收方法與案例是否綁定，可執行 `./gradlew toppleCatCheck`。
 
+若是服務專案，先[檢視一個 API 案例](authoring-contracts.md#api-case-reading)。
+`username` 是否只出現在表單 POST？查詢個人資料的 GET 預期狀態是否正確？
+Review 不必啟動服務，就能沿用本機的 OpenAPI 與 GraphQL 說明。實際回應留給 Verify 核對。
+沿用專案的客戶端與日誌設定即可。
+
 以購物車範例為例，只審閱優惠券的驗收類別：
 
 ```bash
-./gradlew toppleCatReview --test-class sample.cartorders.CouponAcceptanceTest
+./gradlew toppleCatReview --test-class sample.cartorders.CouponAcceptanceTest --language zh-TW
 ```
 
 ### 在 agent 對話裡：需要時才拆票
 
-如果已確認的 Spec 有好幾塊可以分開完成的工作，使用 `$to-tickets`。它會產生可以各自
-完成的工作票，並標示先後關係。小改動可以略過這一步，直接依 Spec 實作。
+若已確認的規格包含多項可獨立完成的工作，在團隊的追蹤系統記錄各項任務與先後順序即可。小改動可以直接依規格實作。
 
 ### 在終端機裡：實作前保護驗收內容
 
@@ -193,9 +183,8 @@ Seal 是內容完整性記錄，不是加密、作業系統隔離，也不是人
 
 ### 在 agent 對話裡：實作已確認的工作
 
-把 Spec 或 tickets 交給 `$implement`。它會在開發時使用專案原本的測試，並在收尾時使用
-`code-review`。實作 AI 只根據公開驗收程式工作；不要把私人的 Spec Review、審閱者案例或
-審閱者原始碼交給它。
+將公開規格、公開驗收測試與公開案例交給實作 Agent，開發期間沿用專案原本的測試。
+私人 Spec Review、審閱者案例與原始碼都由 Reviewer 保管。
 
 AI 說完成後，回到終端機進行正式驗證。
 
@@ -204,7 +193,7 @@ AI 說完成後，回到終端機進行正式驗證。
 實作 AI 說工作完成後，執行：
 
 ```bash
-./gradlew toppleCatVerify
+./gradlew toppleCatVerify --language zh-TW
 ```
 
 `toppleCatVerify` 會重跑公開契約、執行每一道已啟用的獨立檢查，並產生只給審閱者

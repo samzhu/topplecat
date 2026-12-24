@@ -37,9 +37,9 @@ agent:
   notices a changed boundary or arithmetic operation.
 
 After implementation, ToppleCat runs each enabled safeguard independently and
-shows all results together. A selected AC whose public acceptance lets an
-attributed altered program pass fails Mutation Testing and the aggregate run;
-only when every required Gate passes does ToppleCat record `PASS` for the
+shows all results together. If a public method covers a change
+and the completed matrix lacks a matching detection, that AC fails Mutation
+Testing and the run fails. All required Gates must pass for a `PASS` on the
 current run. The human reads the evidence and makes the delivery decision.
 ToppleCat cannot infer a missing rule, such as a VIP discount that the Spec
 never stated.
@@ -86,21 +86,21 @@ preserves PIT's official outcomes. Project-specific PIT tasks remain separate
 and never enter ToppleCat evidence. See the
 [verification guide](docs/guide/verification-and-evidence.md#independent-formal-work).
 
-When an AC's unchanged public acceptance misses an attributed mutation, its
-report section shows the detected and undetected counts followed by cards for
-only the undetected changes. The cards explain the change, source location, and
-that the acceptance still passed; exact replacements are shown only when the
-PIT description and unambiguous source line support them. These reviewer-only
-details stay out of safe agent feedback. A compact `ⓘ` control beside Mutation
-Testing and its unfamiliar card terms gives a short explanation in the selected
-report language. Hover or focus reveals it; clicking or tapping keeps it open
-until the Reviewer dismisses it. The visible result and the existing technical
-disclosures remain readable without opening help.
+Suppose two checkout rules run the same discount calculation. Only the rule
+that checks the exact total notices a missing discount. PIT reports one
+`KILLED` change. The other rule still needs attention. The report
+shows [how to read these counts](docs/guide/verification-and-evidence.md#reading-mutation-results)
+alongside each rule's result. During long runs, Gradle prints how many
+results PIT has reported so far. The final verdict comes from Verify.
 
-ToppleCat 0.5.0 requires JDK 25 for the Gradle daemon and Java 25 for
-acceptance source. See the [0.5.0 release notes](docs/releases/0.5.0.md).
+ToppleCat 0.6.0 requires JDK 25 for the Gradle daemon and Java 25 for
+acceptance source. See the [0.6.0 release notes](docs/releases/0.6.0.md).
 
 ## Quick start
+
+**Already sealed a contract?** Have the Reviewer restore and back up the
+reviewer sources with the installed version before updating. Follow the
+[upgrade steps](docs/releases/0.6.0.md#upgrade-a-sealed-contract-safely).
 
 From the root of the project you are testing, review the [skill source](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-acceptance).
 Save any local customizations before installing or updating. For Codex with Node.js and npx, run:
@@ -110,7 +110,7 @@ npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agen
 ```
 
 Review and commit `.agents/skills/topplecat-acceptance/` and `skills-lock.json`
-together. Check that the skill targets ToppleCat 0.5.0. If needed, open a new
+together. Check that the skill targets ToppleCat 0.6.0. If needed, open a new
 Codex session in this project. Try this before asking for code:
 
 ```text
@@ -120,8 +120,10 @@ Separate provider guarantees from observed data. List open questions and wait fo
 my confirmation before writing Java tests or changing the implementation.
 ```
 
-Add Maven Central to both repository lists below. Merge the repository settings
-into your existing settings.
+Run Gradle from the build that owns the acceptance module. Its wrapper may
+be in a subdirectory of the Git repository. For a published version, merge
+Maven Central into both repository lists below. For a source trial, check
+[how Gradle resolves both components](.agents/skills/topplecat-acceptance/references/setup.md#try-an-unpublished-topplecat-source-checkout).
 For complete Groovy and Kotlin examples, multi-module upgrades, and separate
 contributor instructions, use the [consumer setup reference](.agents/skills/topplecat-acceptance/references/setup.md).
 
@@ -146,11 +148,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.5.0"
+    id("io.github.samzhu.topplecat") version "0.6.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.6.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -178,6 +180,14 @@ formal run with one Java acceptance class or repeated AC IDs. Choose one selecto
 ./gradlew toppleCatVerify --test-class example.CheckoutAcceptanceTest
 ./gradlew toppleCatVerify --ac AC-CHECKOUT-THRESHOLD --ac AC-CHECKOUT-VIP
 ```
+
+The public acceptance step in Verify runs only the selected public methods and
+case rows, even when an ordinary test shares their class. Other enabled
+safeguards still run for that scope. For example, three workspace cases can
+pass while a separate table test fails under `./gradlew test`. Run both tasks
+when you need both results. See the
+[verification guide](docs/guide/verification-and-evidence.md) for the full
+scope and PIT evidence rules.
 
 `toppleCatCheck` validates the whole executable contract. Plain `toppleCatReview`
 lists every acceptance class in the index. Add
@@ -256,11 +266,81 @@ Public rows live under `src/test`; reviewer-owned rows use the same schema under
 `src/hiddenTest`. See [Authoring contracts](docs/guide/authoring.md) for the
 complete Java, Stage, case, expected-value, and Property rules.
 
+### Follow an API case from the request to the check
+
+In the [sign-in example](docs/examples/operation-checks/README.md) the first
+`GET /api/v1/me` expects 401. Bob submits `username=bob` in the login form.
+A later GET uses the session cookie and expects 200. The final check compares
+the response `userId` with `user_account.user_id` read independently.
+The username belongs to the POST. Whether the login page contains a username
+field is a check on the page it returned.
+
+Describe those steps with `@Operation` and `@OperationInput`. Use `c.verify`
+for a complete expected result. For a cross-step comparison, record the
+needed fields with `step().observe` and declare `@OperationCheck`. The
+[authoring guide](docs/guide/authoring.md#declare-operations-and-checks)
+shows when each is needed.
+
+### Reuse the project's API descriptions
+
+In the synthetic `unique-name` case, the test declares `title=專案花園` in the request body at
+`variables.title`. Both GraphQL examples expect HTTP 200. `Current.graphql`
+selects the existing workspace's `name` and `role`. `Create.graphql` selects
+the new workspace's `id` as `identifier` and its `role`, but not its `name`. The
+unique-name case expects `data.created.identifier=w-2` and
+`data.created.role=MANAGER`. The duplicate-name case expects
+`data.created=null` and `errorCodes=[NAME_TAKEN]`. The local schema describes
+selected fields but supplies neither expected values nor the alias mapping.
+
+Descriptions help a Reviewer read existing declarations and results. Java
+Acceptance Methods and Typed Case Rows still define operations, inputs,
+expected values, and checks. A synthetic wrong-role example deliberately
+changes the response to `VIEWER`. Verify links the expected `MANAGER` and
+observed `VIEWER` to the check and Java source. Descriptions do not prove what
+the client sent or affect a Gate. Authors can reuse local API text without
+copying it into test prose.
+
+Before a controller exists, Review can already explain `X-Locale` and the
+JSON field `name` on a workspace request. Compile the Spring MVC interface
+and DTOs with the project's usual build. Review labels a unique OpenAPI
+declaration such as `WorkspaceApi#add` and leaves its registration unconfirmed.
+It starts no application. The project owns code generation.
+
+Once a matching controller exists, its mapping takes precedence. The same
+interface and DTOs can supply descriptions to both Review and Verify.
+If Spring Test already has a route such as
+`GET /tenant/api/v1/me` registered, Verify can also match it to the controller
+at `/api/v1/me` and reuse its summary. Keep the login form input on the POST
+and the 401 and 200 expectations on their respective GETs. No HTTP interceptor
+or extra setup is needed. See [when route descriptions appear](docs/guide/authoring.md#openapi-and-spring-mvc-matches).
+
+In the [GraphQL example](docs/examples/api-descriptions/src/test/java/demo/WorkspaceTest.java),
+both requests use `POST /graphql`. The Steps call `ToppleGraphQl.document("Current")`
+and `ToppleGraphQl.document("Create")` and pass the returned text to the same
+`RestTestClient`. The test compares each written `query` with its file and the
+second request's `variables.title` with the case input. Projects already using
+Spring's `GraphQlClient.documentName(...)` can keep that call.
+
+Spec Review may identify confirmed GraphQL query files once per relevant AC.
+Verification Report can say those files match the seal only after current
+full-contract integrity succeeds. Neither statement proves a request was
+sent. The optional generated-source variant has two ACs and three examples.
+Its GraphQL client exposes no HTTP status, so those examples make no GraphQL
+transport-status assertion. Its generated DTO getter does not replace the
+case's raw `role` key check.
+
+Read the [API descriptions example README](docs/examples/api-descriptions/README.md)
+for its composite build instructions, and the [operation authoring guide](docs/guide/authoring.md#declare-operations-and-checks).
+The existing [seven-operation Java example](docs/examples/operation-checks/src/test/java/example/oidc/IdentityAcceptanceTest.java)
+and [case rows](docs/examples/operation-checks/src/test/resources/topplecat/cases/oidc.yml)
+remain available. Its [runnable instructions](docs/examples/operation-checks/README.md)
+explain the composite build. See [how to read a Verification Report](docs/guide/verification-and-evidence.md#reading-one-ac).
+
 ## Read the result
 
 | Artifact | Audience | Purpose |
 | --- | --- | --- |
-| `build/topplecat/reports/review/index.html` | Reviewer | Spec Review before handoff: one page per acceptance class with Javadoc and the checked executable material. |
+| `build/topplecat/reports/review/index.html` | Reviewer | Spec Review before handoff: one page per acceptance class with Javadoc, case inputs, expected checks and links from Steps to Java source. |
 | `build/topplecat/reports/verification/index.html` | Reviewer | Verification Report for the current formal run, with AC-first results and private diagnostics. |
 | `build/topplecat/evidence.json` | Reviewer / automation | Machine-readable current-run verdict and Gate digests. |
 | `build/topplecat/agent-feedback.json` | Implementation Agent | Safe Gate-level remediation without reviewer answers. |
@@ -270,14 +350,18 @@ Both Reviewer HTML reports accept the same invocation-only `--language en` or
 text, controls, explanations, and HTML language metadata, but never report
 JSON, evidence, safe feedback, the Mechanical Seal, or the contract itself.
 Verification Report uses plain reader outcomes before canonical technical
-evidence. Failed cases show input and expected/actual differences first;
-Scenario Steps, raw failures, Gate verdicts, and PIT details remain available
-for deeper inspection. Every AC begins with its key result visible; use its
-reading control for one AC or the report-wide control for incremental all-AC
-reading. A failed or incomplete safeguard is emphasized with its recorded
-plain-language reason; the fixed safeguard order and technical evidence remain
-unchanged. Technical evidence remains independently collapsed, and linked AC
-or safeguard targets are revealed before the report moves to them.
+evidence. Every AC keeps its status and five safeguard outcomes visible. An AC
+with admitted operation declarations opens all case narratives in authored BDD
+order. The Reviewer can read Bob's form username, the expected 401 and 200
+responses, and the profile checks, then continue to Alice without opening
+another card. An `acct-other` profile can match the sample regex but fail
+equality with the independent `acct-bob` readback. Verify links that failure to
+its values and Java declaration. ACs without operation declarations start with
+the key result only. Their failed cases show input and expected/actual
+differences when opened. AC and report-wide controls remain available. A failed
+or incomplete safeguard is emphasized with its recorded plain-language reason.
+Technical evidence stays independently collapsed, and linked AC or safeguard
+targets are revealed before the report moves to them.
 
 The aggregate verdict is:
 
@@ -318,6 +402,7 @@ before proposing a new ToppleCat responsibility.
 - [Architecture](docs/architecture.md)
 - [ToppleCat glossary](GLOSSARY.md)
 - [Documentation index](docs/README.md)
+- [0.6.0 release notes](docs/releases/0.6.0.md)
 - [0.5.0 release notes](docs/releases/0.5.0.md)
 - [0.4.0 release notes](docs/releases/0.4.0.md)
 - [Earlier release notes: 0.3.0](docs/releases/0.3.0.md)

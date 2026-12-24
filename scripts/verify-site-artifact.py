@@ -42,13 +42,13 @@ REQUIRED_ANCHORS = {
         "ai-help",
     },
     "getting-started": {"contract-example", "ai-assisted-authoring", "formal-verify", "human-decision"},
-    "authoring-contracts": {"contract-example", "acceptance-method", "typed-case-rows", "human-completeness"},
+    "authoring-contracts": {"contract-example", "acceptance-method", "typed-case-rows", "human-completeness", "api-case-reading"},
     "verification-and-evidence": {"delivery-example", "three-evidence-layers", "gates-and-verdicts", "reviewer-boundary"},
-    "troubleshooting": {"symptom-map", "public-acceptance", "incomplete-evidence", "safe-next-action"},
+    "troubleshooting": {"symptom-map", "public-acceptance", "incomplete-evidence", "safe-next-action", "api-descriptions"},
     "product-definition": {"use-moment", "responsibility-boundary", "what-topplecat-does-not-own"},
     "architecture": {"four-modules", "execution-flow", "information-boundary", "contract-authority"},
     "glossary": {"executable-contract", "acceptance-condition", "independent-safeguard", "mechanical-seal"},
-    "release-notes": {"current-release", "jdk-25", "manual-output-cleanup"},
+    "release-notes": {"current-release", "upgrade-a-sealed-contract-safely", "jdk-25", "manual-output-cleanup"},
 }
 HOME_SECTION_ORDER = (
     "problem",

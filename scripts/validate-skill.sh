@@ -120,15 +120,31 @@ for required in \
   '@DisplayName' \
   '@As' \
   'discarded generator input'; do
-  grep -Fq -- "$required" "$skill_root/references/authoring.md" \
+  grep -Fq -- "$required" "$authoring_reference" \
     || fail "authoring reference is missing current API: $required"
+done
+
+# Pin the example to source/API facts without coupling this validator to prose.
+for required in \
+  '@OperationInput' \
+  'OperationCheck.Operator.MATCHES' \
+  'ToppleGraphQl.document("Create")' \
+  'GraphQlClient.documentName(' \
+  'step().observe' \
+  'c.verify("profileHttp"' \
+  'c.verify("apiResponse"' \
+  'c.verify("accountReadback"'; do
+  grep -Fq -- "$required" "$authoring_reference" \
+    || fail "operation example is missing current API fact: $required"
 done
 
 java_api_reference="$skill_root/references/java-api.md"
 [[ -s "$java_api_reference" ]] || fail "$java_api_reference was not found or is empty."
 grep -Fq '[Java API reference](references/java-api.md)' "$skill_root/SKILL.md" \
   || fail "SKILL.md must route authors to the canonical Java API reference."
-grep -Fq '[0.5.0 Java API reference](java-api.md)' "$authoring_reference" \
+grep -Fq '[operation-check example](references/authoring.md#read-one-case-from-request-to-assertion)' "$skill_root/SKILL.md" \
+  || fail "SKILL.md must route operation authors to the standalone case example."
+grep -Fq "[$skill_version Java API reference](java-api.md)" "$authoring_reference" \
   || fail "authoring reference must link the canonical Java API reference."
 grep -Fq "topplecat-junit:$skill_version" "$java_api_reference" \
   || fail "Java API reference version must match the installed skill version."
@@ -138,6 +154,10 @@ for required in \
   '@SpecConstraint' \
   '@ToppleAcceptanceTest' \
   '@ToppleProperty' \
+  '@Operation`' \
+  '@OperationInput`' \
+  '@OperationCheck`' \
+  'ToppleGraphQl.document(' \
   '@As' \
   'ToppleCase' \
   'ToppleScenario' \
@@ -146,8 +166,17 @@ for required in \
   'Only Verify' \
   'produces Current-run Evidence'; do
   grep -Fq -- "$required" "$java_api_reference" \
-    || fail "Java API reference is missing 0.5.0 API guidance: $required"
+    || fail "Java API reference is missing $skill_version API guidance: $required"
 done
+if grep -Eiq 'development[- ](build|only)|not in released' "$skill_path" "$authoring_reference" "$java_api_reference"; then
+  fail "The installed skill must describe the operation APIs as part of the current version."
+fi
+grep -Fq 'step().observe(operationId, projection)' "$java_api_reference" \
+  || fail "Java API reference must describe the active-Step observation call."
+grep -Fq 'projection is a JSON-compatible `Map<String, ?>`' "$java_api_reference" \
+  || fail "Java API reference must describe the observation projection type."
+! grep -Fq 'userIdMatchesAccount:' "$authoring_reference" \
+  || fail "case rows must not duplicate operation predicates as profile-check booleans."
 
 central_smoke="$root/scripts/smoke-acceptance-skill-central.sh"
 central_fixture="$root/scripts/fixtures/acceptance-skill-central"
@@ -158,10 +187,10 @@ central_fixture="$root/scripts/fixtures/acceptance-skill-central"
   || fail "Central smoke fixture must not use Maven Local."
 grep -Fq '0.4.0' "$central_fixture/build.gradle.kts" \
   || fail "Central smoke fixture must use published 0.4.0 artifacts."
-grep -Fq 'ToppleCat 0.5.0 plugin and JUnit library' "$skill_root/references/setup.md" \
-  || fail "Consumer setup must use the current 0.5.0 coordinates."
-grep -Fq 'Resolve ToppleCat 0.5.0 from Maven' "$skill_root/references/setup.md" \
-  || fail "Multi-module setup must use the current 0.5.0 coordinates."
+grep -Fq "ToppleCat $skill_version plugin and JUnit library" "$skill_root/references/setup.md" \
+  || fail "Consumer setup must use the current $skill_version coordinates."
+grep -Fq "Resolve ToppleCat $skill_version from Maven" "$skill_root/references/setup.md" \
+  || fail "Multi-module setup must use the current $skill_version coordinates."
 schema_reference="$skill_root/references/schema-capture.md"
 for required in \
   'No schema block is needed' \

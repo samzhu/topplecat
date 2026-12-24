@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -12,14 +11,17 @@ import java.util.Set;
 import java.util.stream.Stream;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.JsonNodeFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /** Reads ToppleCat JSON or YAML case rows without converting their typed payloads to strings. */
 public final class ToppleCaseReader {
   private static final Set<String> CASE_FIELDS = Set.of("caseId", "acId", "inputs", "expected");
-  private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final YAMLMapper YAML = YAMLMapper.builder().build();
+  private static final JsonMapper JSON =
+      JsonMapper.builder().enable(JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
+  private static final YAMLMapper YAML =
+      YAMLMapper.builder().enable(JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
 
   private ToppleCaseReader() {}
 
@@ -28,7 +30,6 @@ public final class ToppleCaseReader {
     for (ToppleCaseSource source : sources) {
       cases.addAll(read(source));
     }
-    cases.sort(Comparator.comparing(ToppleCaseData::acId).thenComparing(ToppleCaseData::caseId));
     Set<String> ids = new HashSet<>();
     for (ToppleCaseData testCase : cases) {
       if (!ids.add(testCase.caseId())) {

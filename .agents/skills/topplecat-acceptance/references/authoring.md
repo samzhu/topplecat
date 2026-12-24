@@ -24,21 +24,434 @@ writing a test.
    Javadoc, individual rationale in method Javadoc, and runnable examples in
    typed rows. Avoid a second hand-maintained copy of the generated report.
 
+### Discuss and bind one API operation
+
+Before code, carry forward decisions the owner has already confirmed. For
+example, the owner may have confirmed `POST /api/v1/workspaces`,
+`X-Locale` in the header, `name` in the JSON body, and an expected creator
+role of `MANAGER`. Keep the wire key `role` distinct from the meaning of the
+creator's role. Ask only about unresolved business decisions. During
+discussion, do not create files or run generation.
+
+After the owner authorizes binding, the adopting project may use its existing
+tooling to generate code from the one agreed API source before writing tests.
+Generation belongs to the adopting project's API workflow. Do not add a
+dependency solely to make ToppleCat show API text. The project may add packages
+for its own API workflow after separate authorization.
+
+For API-first REST, use the API source as the single source for generated
+code. A unique generated Spring MVC interface and matching DTO annotations
+can supply operation and field labels. Reuse those labels without copying
+them into Javadoc or `@As`. ToppleCat does not ingest raw OpenAPI YAML. Keep
+the declared input locations and original wire names in Java. For
+schema-first GraphQL, use the SDL and the actual named query, selected fields
+and aliases, variables, and expected errors. A generated query object does
+not establish which `.graphql` file the test uses or add that file to the
+Mechanical Seal. Use [a direct document selection](#select-a-graphql-document)
+in the public Step. The filenames in Review identify checked resources.
+They do not show that the client sent a request.
+
+Keep typed business inputs and expected outcomes in case rows. Use Java to
+declare input locations and cross-operation relationships, record
+observations, and assert expected results. Do not copy an entire schema or
+all field descriptions into the test. When a response wire key is itself
+contractual, assert the raw JSON key independently so a shared generated DTO
+cannot hide its rename. The agent authorized to author acceptance writes the
+Java class and Steps. Humans review the generated HTML before handoff. In the
+offline Spec Review, a reader can check one case in BDD order for its declared
+inputs, locations, expected results, and matching API labels without opening
+Java or case files. Review does not show runtime observations.
+
+After changing Java or case data, recompile before refreshing Review. If only
+an API description changes, refresh generated sources when the project's
+workflow requires it, recompile the class whose annotations changed, then
+rerun Review and compare the labels. The acceptance Java and case rows need no
+edits for a description-only change. If a contractual wire key changes, the
+independent raw response assertion must fail. Ask the owner to decide that
+contract change and follow the existing full-contract Reseal workflow. Never
+reseal automatically.
+
 ### Describe each public operation
 
 Identify the actor, permission scope and resource key. Explain which values
 the caller supplies, which the service derives and which system owns each
-identifier. Show sanitized requests, responses and errors consistent with
-the agreed schema. Distinguish omission, explicit null, empty values,
-defaults and units at the API boundary. Database constraints alone cannot
-establish what a caller may omit.
+identifier. Follow each `c.input(...)` through the Stage and any helpers to
+its use. A case input can prepare a fixture, select an actor or supply a
+request value. Keep each request beside its own expected response and checks.
+Use the existing protocol and case format. Do not invent a request schema.
 
-For a denial, keep all other inputs valid so the example isolates the reason
-for refusal. For example, a GraphQL mutation might return HTTP 200 for both
-an accepted edit and a permission error. Check the transport status and the
-agreed response fields independently. If the rule requires no writes, compare
-the record before and after the rejected operation. Use only confirmed
-branches and [document the source of external values](#document-external-data-and-flow).
+For HTTP, show the method and known target. Identify relevant path and query
+parameters, headers, cookies, content type and body at that step. Show the
+actual form fields, JSON members or GraphQL operation and variables that the
+source establishes. Describe expected status, headers and body fields only
+to the extent checked. Label any requested illustration as an example and
+follow the confirmed schema. Omit secrets and mask sensitive values.
+
+Keep the original field name. Use the direction, location and format to
+explain its role. For example, `username=bob` belongs to the login POST.
+Bind `username` with `@OperationInput` using `FORM` for a URL-encoded form
+or `BODY` for a JSON member. Declare the corresponding `contentType` on
+`@Operation`. An external form needs no local Controller. Use `uriFrom`
+when a previous response's `Location` supplies its URL. A subsequent GET
+using only a session cookie has no `username` binding.
+
+If the test computes `usernameFieldPresent` by inspecting returned HTML,
+keep that check with the operation that fetched the page. It is a test
+result, distinct from a submitted input or a server field. For a cross-step
+comparison, identify both sources and the relationship, such as the profile
+response's `userId` equalling the independently read `user_account.user_id`.
+
+Distinguish a value the test sets from one the client manages. A missing
+`.header(...)` call leaves the header unspecified. Only claim absence on
+the wire from an observation at a boundary that can see the final request.
+An `@As` sentence may state only omissions the Step actually checks. Keep an
+unmentioned header unknown.
+An assertion of absence describes a requirement until it runs. A request
+with no configured body differs from JSON `{}`, JSON `null` or a form
+containing `username=`. Distinguish omission, explicit null, empty values,
+defaults and units. Database constraints alone cannot establish what a
+caller may omit.
+
+For a denial, keep all other inputs valid. Use only confirmed branches and
+[document the source of external values](#document-external-data-and-flow).
+
+| Example operation | What to show in the Step | What to check |
+| --- | --- | --- |
+| Anonymous profile lookup | `GET /api/v1/me` with `Accept: application/problem+json`, no query or configured body | Expect 401. If the test checks only the presence of `code`, leave its value unspecified. |
+| Read-only user attempts to create a workspace | `POST /graphql` with `Content-Type: application/json`, a masked `X-XSRF-TOKEN` header, the `createWorkspace` mutation and its `variables.name` | Check HTTP 200 and the agreed error at `errors[0].extensions.code` separately. Independently read back the target to verify no workspace was created. |
+
+Use the project's actual GraphQL document and variables. A 200 response
+with a permission error must fail a case that expects a successful write.
+
+### Reuse local API descriptions
+
+Use this when the adopting project already has static API descriptions for an
+Acceptance Method's declared operation. These descriptions can help a Reviewer
+understand a matched operation and field without making a second copy in test
+Javadoc or `@As`. If no description matches, keep the existing Step and case
+text. Missing descriptions do not block acceptance work.
+
+Use the project's existing generated DTOs or clients when they fit the test.
+Follow [the API operation workflow](#discuss-and-bind-one-api-operation) for
+project-owned code generation. Do not run a generator only to populate a
+ToppleCat report.
+
+Before a controller exists, compile the project's own Spring MVC interface
+and DTOs as main classes in the same module. Run the usual `toppleCatReview`.
+Look for a source such as `WorkspaceApi#add` on the operation. Verify that
+it belongs to the intended service, especially when there is no OpenAPI
+title. Keep the original wire keys and expected values in the test and case.
+Avoid copying descriptions or writing a placeholder controller for Review.
+
+This fallback needs one unclaimed public top-level interface, a direct
+Swagger `@Operation` and an explicit Spring MVC GET or POST with a fixed
+path and a matching POST content type. A controller candidate takes
+precedence. If the source is ambiguous or mismatched, inspect the local
+declaration and compile inputs. Keep the acceptance rules unchanged.
+
+Keep three sources distinct. The operation declaration records what the test
+claims to call and where its inputs belong. A local API description names an
+operation or field. A recorded observation and its assertion show what the
+project test actually checked. A description cannot create an operation,
+bind a case value, establish wire behavior, set an expected value, or replace
+the client call, observation, or `c.verify(...)` assertion.
+
+For REST, the generated-source example reuses descriptions without editing
+generated sources. Its controller interface supplies mapping, summary, and
+header text. DTOs supply direct request and response property descriptions.
+A concrete `ResponseEntity<T>` can reuse the annotated record declared inside
+the controller. Keep the existing return type and check the original JSON keys.
+For example, the interface describes the operation and `X-Locale` header. Its
+DTOs describe request `name` and response `id`, `name`, and `role`. Keep the
+declared input location and original JSON field names. The Java test owns
+setup, client behavior, and assertions. Check raw JSON keys independently when
+a DTO getter could hide a renamed response key.
+Keep the input location from the test declaration. For example, a server's
+`@RequestParam` does not tell you whether the client used a query parameter or
+a form field. Skip a match if routes conflict, are conditional or hidden, use
+a dynamic path, or do not identify one service. A missing description does not
+mean the service lacks that field.
+
+If Spring adds `/tenant` to `/api/v1/me`, declare the client path
+`GET /tenant/api/v1/me`. Keep the anonymous and authenticated responses on
+their own Steps. Spec Review reads compiled annotations. Public Verify can
+also match a prefix through the MVC registry already loaded by Spring Test.
+Do not add a Spring context, a springdoc endpoint, a custom listener or an
+HTTP interceptor just to populate a description. For an external form,
+declare the POST's content type and bind `username` with `@OperationInput`
+at `FORM`. Leave it off the session GET. A boolean check for a field in
+returned HTML belongs to the test's assertion.
+
+### Select a GraphQL document
+
+When two Steps post to `/graphql`, select the document in each checked
+public Step. Keep the project's existing client and transport setup.
+
+| Direct call in the Step | Resource | ToppleCat result |
+| --- | --- | --- |
+| `ToppleGraphQl.document("Create")` with an HTTP client such as `RestTestClient` | One local test file in `graphql-documents/` | Returns the query text. Seal requires a unique, readable public test source and matching runtime bytes. |
+| `GraphQlClient.documentName(...)`, including `HttpSyncGraphQlClient` | Classpath `graphql-documents/` | A checked public Step can identify a matching test file at `src/test/resources/graphql-documents/<name>.graphql` or `.gql`. The Mechanical Seal covers the recognized test file, and integrity checks compare its effective public bytes. |
+| `GraphQlTester.documentName(...)` | Classpath `graphql-test/` | The test can execute successfully, but ToppleCat does not confirm its query file or add GraphQL descriptions for that call. |
+
+The argument must be a string literal, a bounded compile-time constant from
+checked public source, or a `+` combination of those forms. Calls through
+helpers, lambdas, inline documents, and custom `documentSource` are outside
+this detector.
+
+For a plain HTTP helper, select the file in the Step and pass the text and
+variables to the helper. Keep `variables.title` on the create operation only.
+
+```java
+// One line in the query Step
+current = execute(ToppleGraphQl.document("Current"), Map.of());
+
+// One line in the create Step
+created = execute(ToppleGraphQl.document("Create"), Map.of("title", title));
+```
+
+Use `io.github.samzhu.topplecat.junit.ToppleGraphQl`. The project's `execute`
+helper sends a JSON object with `query` and `variables`. When the Spec requires
+it, independently compare the written query and variables with the file text
+and bound inputs. For `RestTestClient`, read `getRequestBodyContent()` on the
+exchange result. Project only safe fields such as the actual title. No
+interceptor, new client or second copy of the query is needed. A matching
+file alone cannot establish what the client sent or the service received.
+
+ToppleCat uses SDL under `src/main/resources/graphql/` only for optional field
+descriptions. Finding a query file, adding an SDL description, and observing
+client behavior are separate facts. Response-field descriptions require a
+declared path that matches the query root and its immediate selected fields
+after aliases. For example, `query Members { members { role } }` can match the
+`members` root summary, while `/data/members/0/role` cannot match the SDL note
+for `role` because the path includes a list index. A deeper selection such as
+`query Team { team { members { role } } }` can suppress all descriptions for
+the operation. Check cannot establish what the original JSON contained. Verify
+can report only observations recorded by the JUnit test.
+
+In the example, `Current.graphql` selects `name` and `role`.
+`Create.graphql` selects `id` as `identifier` and also selects `role`, not
+`name`. Spec Review identifies confirmed public query filenames once per
+relevant AC with Step references. When ToppleCat cannot confirm a file, the
+disclosure names the Step. Verification Report can say the files match the
+seal only after successful current full-contract integrity comparison.
+Neither disclosure means an HTTP request was sent.
+
+Reuse only descriptions that match the selected operation, its declared
+variables, or fields already present in an expected or observed path. Do not
+search unrelated query files or pair multiple possible operations by order.
+A variable name in a case row does not prove its GraphQL argument or
+transport location.
+
+Treat API descriptions as optional reviewer text. They do not change the
+Mechanical Seal, Verify result, or Aggregate Verdict. When a protected query
+differs from the effective public resource, contract integrity must stop
+execution. When ToppleCat cannot confirm which resource the test uses or what
+it contains, integrity evidence is incomplete and execution must stop. Never
+use an old report or an automatic reseal to get past either result. After a
+human confirms an intentional query change, follow the existing full-contract
+Reseal workflow.
+
+Use the matching plugin and library from [consumer setup](setup.md).
+For a local source trial, check both resolutions using the
+[composite build instructions](setup.md#try-an-unpublished-topplecat-source-checkout).
+A composite build only verifies that checkout.
+
+When a client and its declaration repeat a field name, a test-side constant
+can keep the spelling in one place. Keep the server's name independent, and
+retain an observation that checks the request at a boundary that sees it.
+Shared spelling alone cannot detect a client and declaration that changed in
+the same wrong way.
+
+#### Official API documentation
+
+- <https://spec.openapis.org/oas/latest.html>
+- <https://springdoc.org/>
+- <https://openapi-generator.tech/docs/generators/spring/>
+- <https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/bind/annotation/RequestMapping.html>
+- <https://spec.graphql.org/>
+- <https://docs.spring.io/spring-boot/reference/web/spring-graphql.html>
+- <https://docs.spring.io/spring-graphql/reference/client.html>
+- <https://docs.spring.io/spring-graphql/reference/testing.html>
+- <https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/test/web/servlet/client/ExchangeResult.html#getRequestBodyContent()>
+- <https://netflix.github.io/dgs/generating-code-from-schema/>
+
+## Read one case from request to assertion
+
+Start with the API action before reading its Java binding. Bob's form `POST`
+sends `username=bob` as `application/x-www-form-urlencoded` to the authorization
+URL from the sign-in entry point's `Location` response header. Expect `302`.
+That response's `Location` supplies the callback URL. After the callback, the
+application `GET /api/v1/me` carries a session Cookie, has no username query or
+request body, and expects `200`. Compare its `userId` and `email` with an
+independent account lookup keyed by the test's known issuer and subject. An ID
+mismatch records unequal observed values and cannot identify which account the
+application used. Here `acct-[a-z]+` means `acct-` followed by one or more
+lowercase English letters. This format is only a synthetic example rule.
+
+The two Java fixtures below select the session actor from the form value and
+keep the database readback independent. The YAML carries no dynamic ID.
+
+This self-contained synthetic example keeps the BDD order visible. Replace the small fixture methods with the project HTTP and store calls.
+
+```java
+import io.github.samzhu.topplecat.junit.*;
+import java.util.Map;
+
+class IdentityAcceptanceTest {
+  @ToppleAcceptanceTest("AC-OIDC-002")
+  void readsOwnProfile(ToppleCase c, ToppleScenario scenario, IdentityStage identity) {
+    scenario.given(identity).startsWithoutSession();
+    scenario.when(identity).submitsLoginForm(c.input("username", String.class));
+    scenario.and(identity).readsProfile();
+    scenario.and(identity).readsAccount(c.input("username", String.class));
+    scenario.then(identity).verifies(c);
+  }
+
+  static class IdentityStage extends ToppleStage {
+    private static final Map<String, SessionActor> SESSION_ACTORS = Map.of(
+        "bob", new SessionActor("acct-bob", "bob@example.invalid"),
+        "alice", new SessionActor("acct-alice", "alice@example.invalid"));
+    private static final Map<String, StoredAccount> ACCOUNT_ROWS = Map.of(
+        "bob", new StoredAccount("acct-bob", "bob@example.invalid"),
+        "alice", new StoredAccount("acct-alice", "alice@example.invalid"));
+
+    private String signedInUsername = "";
+    private Profile profile = new Profile(0, "", "");
+    private AccountReadback readback = new AccountReadback(0, new StoredAccount("", ""));
+
+    @As("Start without an authenticated session")
+    void startsWithoutSession() {
+      signedInUsername = "";
+    }
+
+    @Operation(id = "form", target = "Identity provider", method = "POST",
+        uri = "/login", contentType = "application/x-www-form-urlencoded")
+    @As("POST the case username as a form field")
+    void submitsLoginForm(
+        @OperationInput(name = "username", in = OperationInput.In.FORM, operation = "form")
+            String username) {
+      if (!SESSION_ACTORS.containsKey(username)) {
+        throw new IllegalArgumentException("Unknown synthetic actor.");
+      }
+      signedInUsername = username;
+      step().observe("form", Map.of("status", 302));
+    }
+
+    @Operation(id = "profile", target = "Identity API", method = "GET",
+        uri = "/api/v1/me", expected = {"profileHttp", "apiResponse"})
+    @As("GET my profile without sending a username")
+    @OperationCheck(operation = "profile", field = "/userId",
+        operator = OperationCheck.Operator.MATCHES, pattern = "acct-[a-z]+")
+    void readsProfile() {
+      SessionActor actor = SESSION_ACTORS.get(signedInUsername);
+      if (actor == null) {
+        throw new IllegalStateException("No synthetic session actor.");
+      }
+      profile = new Profile(200, actor.userId(), actor.email());
+      step().observe("profile", Map.of("status", profile.status(),
+          "userId", profile.userId(), "email", profile.email()));
+    }
+
+    @Operation(id = "account", target = "Account store", method = "SELECT",
+        expected = {"accountReadback"})
+    @As("Read the account independently by the case username")
+    @OperationCheck(operation = "profile", field = "/userId",
+        operator = OperationCheck.Operator.EQUAL, otherOperation = "account",
+        otherField = "/user_account/user_id")
+    @OperationCheck(operation = "profile", field = "/email",
+        operator = OperationCheck.Operator.EQUAL, otherOperation = "account",
+        otherField = "/user_account/email")
+    void readsAccount(
+        @OperationInput(name = "username", in = OperationInput.In.ARGUMENT, operation = "account")
+            String username) {
+      StoredAccount row = ACCOUNT_ROWS.get(username);
+      if (row == null) {
+        throw new IllegalArgumentException("No synthetic account row.");
+      }
+      readback = new AccountReadback(1, row);
+      step().observe("account", Map.of("rows", readback.rows(), "user_account",
+          Map.of("user_id", row.userId(), "email", row.email())));
+    }
+
+    @As("Check the complete expected groups")
+    void verifies(ToppleCase c) {
+      c.verify("profileHttp", Map.of("status", profile.status()));
+      c.verify("apiResponse", Map.of("email", profile.email()));
+      c.verify("accountReadback", Map.of("rows", readback.rows(),
+          "email", readback.account().email()));
+    }
+
+    private record SessionActor(String userId, String email) {}
+    private record StoredAccount(String userId, String email) {}
+    private record Profile(int status, String userId, String email) {}
+    private record AccountReadback(int rows, StoredAccount account) {}
+  }
+}
+```
+
+The profile response uses `userId` and `email`. The account projection uses `user_account.user_id` and `user_account.email`. `MATCHES` checks the whole `userId` string with Java `Pattern`. The `EQUAL` checks compare the profile fields with the independent store fields. ToppleCat runs these checks after their owning Steps. In Then, `c.verify(...)` checks each complete expected key once. The profile and account IDs stay out of YAML.
+
+`@OperationInput` belongs on a method parameter. Use `OperationInput.In.FORM` for an encoded form value and `OperationInput.In.BODY` for JSON body data. Use `OperationInput.In.QUERY` or `OperationInput.In.PATH` for GET inputs placed in the URI. Use `OperationInput.In.HEADER` for a header. Bind only locations the project client actually uses. A declaration does not prove wire behavior.
+
+Keep credentials, cookies, tokens, authorization codes, complete HTTP messages, and raw exceptions out of projections and diagnostics. Missing or invalid check operands fail closed, including for negated checks. Leave unknown request locations unknown.
+
+```yaml
+- caseId: oidc-browser-login-bob
+  acId: AC-OIDC-002
+  inputs: {username: bob}
+  expected:
+    profileHttp: {status: 200}
+    apiResponse: {email: bob@example.invalid}
+    accountReadback: {rows: 1, email: bob@example.invalid}
+- caseId: oidc-browser-login-alice
+  acId: AC-OIDC-002
+  inputs: {username: alice}
+  expected:
+    profileHttp: {status: 200}
+    apiResponse: {email: alice@example.invalid}
+    accountReadback: {rows: 1, email: alice@example.invalid}
+```
+
+Keep one illustrative HTTP request or response in each `http` fence. Put the
+response in a separate fence from its request. Label fixed messages as
+illustrative. Never handwrite HTML or CSS for a report.
+
+Illustrative form request for Bob:
+
+```http
+POST /login HTTP/1.1
+Content-Type: application/x-www-form-urlencoded
+
+username=bob
+```
+
+Illustrative profile request. The `GET` sends no username:
+
+```http
+GET /api/v1/me HTTP/1.1
+```
+
+Illustrative profile response:
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"userId":"acct-bob","email":"bob@example.invalid"}
+```
+
+### Improve an assertion
+
+Read the value passed to `c.verify(...)` back to its source. Name derived
+checks after the condition they evaluate. Keep original response field names
+for original values. Explain the narrowest claim the check supports.
+
+Try a wrong result that still passes. If the confirmed AC rules it out,
+strengthen the check against an independent expectation. Update the Step,
+its `@As` sentence and all affected rows together. Run a positive case and
+the counterexample. Report which result now fails and why. Preserve coverage
+of existing rules. Ask the owner about any new business requirement. Return
+changed sealed contracts to the Reviewer for review and resealing.
 
 ## Acceptance binding
 
@@ -213,9 +626,9 @@ point.
 
 ## Structured model documentation
 
-For the 0.5.0 API's annotation signatures, required values,
+For the 0.6.0 API's annotation signatures, required values,
 defaults, legal combinations, and report behavior, see the
-[0.5.0 Java API reference](java-api.md).
+[0.6.0 Java API reference](java-api.md).
 For a definition shared by several Acceptance Classes or for generated table
 sources, use [Share table definitions and capture a schema](schema-capture.md).
 Keep the reference as the canonical API definition; this section explains how
@@ -309,7 +722,8 @@ and fenced SQL or JSON for illustrative material. A resolved same-class
 `{@link #appliesCoupon}` points to the corresponding AC. Ambiguous, missing
 and cross-class references stay text. Mark uncovered branches as untested.
 Existing traditional Javadoc remains readable. Ordinary comments are source
-only. Do not hand-code layout, HTML tables, scripts or a second executable DSL.
+only. Never handwrite HTML, CSS or scripts for a Spec. Use the existing
+Markdown and annotation support without adding a second executable DSL.
 
 ## Complete checkout example
 

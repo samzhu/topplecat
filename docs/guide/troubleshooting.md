@@ -5,7 +5,7 @@ and [Traditional Chinese documentation](https://topplecat.samzhu.dev/docs/zh-TW/
 
 ## Use a JDK 25 runtime and Java 25 source
 
-ToppleCat 0.5.0 uses JDK 25 for the Gradle daemon and contract
+ToppleCat 0.6.0 uses JDK 25 for the Gradle daemon and contract
 compiler. Configure the adopting project to compile acceptance source with
 `--release 25` as well.
 
@@ -60,6 +60,46 @@ accepts either one `--test-class` or repeated `--ac` selectors. With an old
 `--spec` command, remove the option for Check. For Review or Verify, use a
 Java scope or run the task without a selector.
 
+## An API description is missing or a query changed
+
+API descriptions appear only when ToppleCat can match a selected operation to
+one supported local source. Use the matching rules in the [authoring guide](authoring.md#reuse-api-descriptions-in-bdd-reports).
+An omitted description means ToppleCat could not confirm a unique supported
+match, or could not read the local schema or parser. It does not change the
+contract or its verdict.
+
+If `WorkspaceApi#add` appears only in Review, check whether a controller
+implements that operation. Review can use a compiled declaration before
+implementation. Verify skips that source. If neither report shows the text,
+check the module's main class output, HTTP method, full path, request format
+and service title. When `role` becomes `accessLevel`, the old `role` check
+remains in the case and loses its matching description. Run the test to
+check the actual response.
+
+Keep declarations and observations separate while diagnosing a missing field.
+In the synthetic example, the FORM binding names `username`, while the probe
+checks that the login used a form field and that the later profile request had
+a session Cookie. The client sends `X-Locale`, but its test does not
+independently check that header's location or value.
+
+If Spec Review cannot identify the document behind an HTTP Step, put
+`ToppleGraphQl.document("Create")` directly in that Step. Pass the returned
+text to the request helper. Check for a single `Create.graphql` or `Create.gql`
+under `src/test/resources/graphql-documents/`. A main resource, an archive,
+a dynamically computed name, or both extensions cannot satisfy this explicit
+selection at Seal. If a file is listed but descriptions are absent, check the
+[selection and SDL limits](authoring.md#graphql-matches).
+
+Query integrity is separate from optional description parsing. A confirmed
+query or effective-resource byte change fails integrity before JUnit. If the
+effective query resource is uncertain, integrity is incomplete and JUnit does
+not run. Remove resource rewriting and make the processed and runtime bytes
+match the checked source before retrying. For an intentional query change, run
+Check and Review, inspect the complete contract, then Reseal. Any Verify
+selection still checks confirmed query files across the full contract. Use the
+[API example's isolated wrong-role procedure](../examples/api-descriptions/README.md#inspect-a-wrong-role)
+to compare expected and observed values with the same Reviewer state and Seal.
+
 ## A `.feature` file is ignored
 
 Write the contract as Java/JUnit Acceptance Methods and Typed Case Rows.
@@ -90,6 +130,48 @@ runs the later Mutation safeguard. `PROPERTY=INCOMPLETE` instead means the
 Property task did not complete, or its current events/JUnit evidence was
 missing or damaged. Do not inspect an earlier run as a replacement.
 
+## PIT cannot assess mutation detection
+
+If Public Acceptance passed but PIT failed while checking the original
+program, the report keeps the public cases as passed and explains that
+Mutation Testing could not be assessed. The machine evidence can show
+`JUNIT=PASS` and `MUTATION=INCOMPLETE`. An AC with no failed check remains
+`NOT_REPORTED`. A completed managed PIT matrix with no mutants also leaves
+`MUTATION=INCOMPLETE` because no mutation could be assessed. The report names
+the original-program stage only when current PIT evidence confirms it.
+Otherwise, the cause stays unknown.
+
+A mutation that an exactly attributed public method missed is a different
+result. Missing, stale, damaged, interrupted, or unusable matrix evidence
+cannot establish either outcome. PIT's official outcome names remain
+unchanged. An exit code or previous run cannot identify a failed case or PIT
+stage. If Public Acceptance also fails, the report keeps both observations and
+the required failure makes the aggregate verdict `FAIL`.
+
+Address a cause only when current evidence establishes it. If the cause is
+unknown, inspect the current PIT evidence before running Verify again. Do not
+disable a safeguard or reseal the contract to clear this error.
+
+## PIT says KILLED but an AC still needs attention
+
+Open that AC's mutation detail and compare it with the current technical
+evidence. A different method may have detected the change. An individual
+`TIMED_OUT` result needs a timing investigation. It does not establish
+that the original program failed. If the counter pauses, a batch may still
+be running. See [Reading Mutation results](verification-and-evidence.md#reading-mutation-results)
+before changing any assertion.
+
+## PIT reports RUN_ERROR for one change
+
+[PIT](https://pitest.org/quickstart/basic_concepts/) encountered a problem
+while testing that mutation. Preserve the status separately from `SURVIVED`.
+PIT 1.25.5 [sets its detection flag](https://github.com/hcoles/pitest/blob/1.25.5/pitest/src/main/java/org/pitest/mutationtest/DetectionStatus.java)
+for this outcome. Only matching method evidence can establish AC detection.
+Inspect the mutation, current technical evidence and local runner diagnostics
+privately. A count of zero reported tests alone cannot identify where the
+process stopped. If the cause is unknown, say so. Read the Mutation Gate and
+aggregate verdict separately.
+
 ## Mutation evidence is missing or fails
 
 Formal Verify owns the PIT producer. It pins PIT 1.25.5 and the fixed
@@ -97,7 +179,7 @@ Formal Verify owns the PIT producer. It pins PIT 1.25.5 and the fixed
 Methods, and writes its internal current-run XML. Do not configure a custom
 producer, custom report path, or project `pitest` task for ToppleCat; those are
 not supported formal-evidence inputs. A missing, damaged, interrupted, stale,
-profile-mismatched, non-full-matrix, or zero-mutant managed result leaves the
+profile-mismatched or non-full-matrix managed result leaves the
 Mutation Gate incomplete.
 
 Project-wide `tasks.withType(PitestTask)` configuration remains available for a
@@ -127,7 +209,7 @@ on its own.
 
 ## Custody cannot be restored
 
-The 0.2.0 custody state is reviewer-local under
+Custody state is reviewer-local under
 `~/.topplecat/projects/<sha256-project-key>/escrow/`. The project must be opened
 at the same resolved path and with the reviewer state available. Prior-format
 custody is not migrated; create a new sealed reviewer state.

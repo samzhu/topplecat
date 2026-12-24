@@ -2,12 +2,19 @@ package io.github.samzhu.topplecat.junit;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.samzhu.topplecat.core.CaseVisibility;
+import io.github.samzhu.topplecat.core.ExpectedActualComparison;
+import io.github.samzhu.topplecat.core.OperationResult;
+import io.github.samzhu.topplecat.core.OperationResultKind;
+import io.github.samzhu.topplecat.core.OperationResultStatus;
 import io.github.samzhu.topplecat.core.ToppleCaseData;
+import io.github.samzhu.topplecat.core.ToppleCatException;
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -53,6 +60,80 @@ class ToppleCaseTest {
         assertThrows(AssertionError.class, () -> testCase.verify("discount", 99));
 
     assertEquals(true, error.getMessage().contains("expected.discount"));
+  }
+
+  @Test
+  void conversionFailureRedactsUriCredentialsFromExceptionText() throws Exception {
+    ToppleCase testCase =
+        testCase(
+            """
+            {"payload":"https://user:exception-password-sentinel@service.invalid/callback#access_token=exception-token-sentinel&state=exception-state-sentinel"}
+            """,
+            "{\"ok\":true}");
+
+    ToppleCatException error =
+        assertThrows(ToppleCatException.class, () -> testCase.input("payload", Payload.class));
+
+    assertFalse(error.getMessage().contains("exception-password-sentinel"));
+    assertFalse(error.getMessage().contains("exception-token-sentinel"));
+    assertFalse(error.getMessage().contains("exception-state-sentinel"));
+  }
+
+  @Test
+  void mappedMismatchRecordsSafeOperandsAndPreservesWholeKeyConsumption() throws Exception {
+    ToppleCase testCase = testCase("{}", "{\"access_token\":\"expected-sentinel\"}");
+    List<OperationResult> results = new ArrayList<>();
+    testCase.bindRuntimeEvidence(
+        ignored -> {}, results::add, Map.of("access_token", "profile"), (key, operation) -> {});
+
+    AssertionError error =
+        assertThrows(
+            AssertionError.class, () -> testCase.verify("access_token", "actual-sentinel"));
+
+    assertFalse(error.getMessage().contains("expected-sentinel"));
+    assertFalse(error.getMessage().contains("actual-sentinel"));
+    assertEquals(ExpectedConsumption.ASSERTED, testCase.expectedConsumption().get("access_token"));
+    assertEquals(1, results.size());
+    assertEquals("profile", results.getFirst().operationId());
+    assertEquals(OperationResultKind.EXPECTED, results.getFirst().kind());
+    assertEquals(OperationResultStatus.FAILED, results.getFirst().status());
+    assertEquals("[REDACTED]", results.getFirst().left().value().asString());
+    assertEquals("[REDACTED]", results.getFirst().right().value().asString());
+  }
+
+  @Test
+  void verifyKeepsNestedCredentialMismatchFailedAndRecordsOnlyMaskedOperands() throws Exception {
+    ToppleCase testCase =
+        testCase(
+            "{}",
+            """
+            {"payload":{"headers":{"Authorization":{"value":"expected-auth-sentinel"}},
+             "status":{"code":"problem.code"}}}
+            """);
+    List<ExpectedActualComparison> comparisons = new ArrayList<>();
+    testCase.bindRuntimeEvidence(comparisons::add, ignored -> {}, Map.of(), (key, operation) -> {});
+
+    AssertionError failure =
+        assertThrows(
+            AssertionError.class,
+            () ->
+                testCase.verify(
+                    "payload",
+                    JSON.readTree(
+                        """
+                        {"headers":{"Authorization":{"value":"actual-auth-sentinel"}},
+                         "status":{"code":"different.code"}}
+                        """)));
+
+    assertFalse(failure.getMessage().contains("expected-auth-sentinel"));
+    assertFalse(failure.getMessage().contains("actual-auth-sentinel"));
+    assertEquals(ExpectedConsumption.ASSERTED, testCase.expectedConsumption().get("payload"));
+    assertEquals(1, comparisons.size());
+    assertEquals(
+        "[REDACTED]", comparisons.getFirst().differences().getFirst().expected().asString());
+    assertEquals("[REDACTED]", comparisons.getFirst().differences().getFirst().actual().asString());
+    assertEquals("problem.code", comparisons.getFirst().differences().get(1).expected().asString());
+    assertEquals("different.code", comparisons.getFirst().differences().get(1).actual().asString());
   }
 
   @Test
@@ -164,4 +245,6 @@ class ToppleCaseTest {
   private record Item(String sku, int quantity) {}
 
   private record Receipt(int discount, int discountedSubtotal) {}
+
+  private record Payload(String value) {}
 }

@@ -14,12 +14,17 @@ import io.github.samzhu.topplecat.core.PropertyResultsJson;
 import io.github.samzhu.topplecat.core.ToppleEvidence;
 import io.github.samzhu.topplecat.core.ToppleEvidenceJson;
 import io.github.samzhu.topplecat.pitest.ToppleCatManagedMutationProfile;
+import io.github.samzhu.topplecat.report.CaseResultStatus;
 import io.github.samzhu.topplecat.report.ReportJson;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 import net.bytebuddy.ByteBuddy;
+import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
 import org.gradle.testkit.runner.TaskOutcome;
 import org.htmlunit.BrowserVersion;
@@ -42,6 +47,281 @@ class ToppleCatPluginFunctionalTest {
     assertEquals(TaskOutcome.SUCCESS, result.task(":test").getOutcome());
     assertFalse(Files.exists(project.resolve("build/topplecat/evidence.json")));
     assertFalse(Files.exists(project.resolve("build/topplecat/runs")));
+  }
+
+  @Test
+  void formalVerificationRunsOnlySelectedAcceptanceMethods() throws Exception {
+    writeProject(
+        """
+        toppleCat {
+            hiddenTests { enabled.set(false) }
+            propertyBasedTesting { enabled.set(false) }
+            mutationTesting { enabled.set(false) }
+        }
+        """);
+    writeTwoAcceptanceConditionsWithPropertyOnlyOnB();
+    Path acceptance = project.resolve("src/test/java/example/ScopedAcceptanceTest.java");
+    Files.writeString(
+        acceptance,
+        Files.readString(acceptance)
+            .replace(
+                "static class CouponStage extends ToppleStage {",
+                "@org.junit.jupiter.api.Test\n"
+                    + "            @org.junit.jupiter.api.Tag(\"topplecat-contract\")\n"
+                    + "            @org.junit.jupiter.api.DisplayName(\"[case:coupon-a] ordinary"
+                    + " impostor\")\n"
+                    + "            void unrelatedCheck() { throw new AssertionError(\"same-class"
+                    + " ordinary failure\"); }\n"
+                    + "            @org.junit.jupiter.api.Test\n"
+                    + "            @org.junit.jupiter.api.Tag(\"topplecat-contract\")\n"
+                    + "            @org.junit.jupiter.api.DisplayName(\"[case:coupon-a-one]"
+                    + " overloaded impostor\")\n"
+                    + "            void appliesA() { throw new AssertionError(\"same-name ordinary"
+                    + " failure\"); }\n"
+                    + "            static class CouponStage extends ToppleStage {"));
+    Path ordinary = project.resolve("src/test/java/example/OrdinaryCheckTest.java");
+    Files.writeString(
+        ordinary,
+        """
+        package example;
+        class OrdinaryCheckTest {
+            @org.junit.jupiter.api.Test
+            @org.junit.jupiter.api.Tag("topplecat-contract")
+            void unrelatedTableCheck() { throw new AssertionError("separate ordinary failure"); }
+        }
+        """);
+    writePublicCasesForAAndB();
+    Path cases = project.resolve("src/test/resources/topplecat/cases/coupon.json");
+    Files.writeString(
+        cases,
+        """
+        [
+          {"caseId":"coupon-a-one","acId":"AC-A","inputs":{},"expected":{"discount":100}},
+          {"caseId":"coupon-a-two","acId":"AC-A","inputs":{},"expected":{"discount":100}},
+          {"caseId":"coupon-b-one","acId":"AC-B","inputs":{},"expected":{"discount":100}}
+        ]
+        """);
+
+    var ordinaryRun = runner("test").buildAndFail();
+    assertEquals(TaskOutcome.FAILED, ordinaryRun.task(":test").getOutcome());
+    assertEquals(3, xmlElementCount(project.resolve("build/test-results/test"), "<failure "));
+
+    runner("toppleCatSeal").build();
+    var full = runner("toppleCatVerify").build();
+    assertEquals(TaskOutcome.SUCCESS, full.task(":toppleCatVerify").getOutcome(), full.getOutput());
+    assertEquals(EvidenceVerdict.PASS, gate("JUNIT"));
+    assertEquals(3, junitCaseCount("JUNIT"));
+    assertXmlContainsCases("JUNIT", "coupon-a-one", "coupon-a-two", "coupon-b-one");
+
+    var selectedClass =
+        runner("toppleCatVerify", "--test-class", "example.ScopedAcceptanceTest").build();
+    assertEquals(
+        TaskOutcome.SUCCESS,
+        selectedClass.task(":toppleCatVerify").getOutcome(),
+        selectedClass.getOutput());
+    assertEquals(EvidenceVerdict.PASS, gate("JUNIT"));
+    assertEquals(3, junitCaseCount("JUNIT"));
+    assertXmlContainsCases("JUNIT", "coupon-a-one", "coupon-a-two", "coupon-b-one");
+
+    var selectedAc = runner("toppleCatVerify", "--ac", "AC-B").build();
+    assertEquals(
+        TaskOutcome.SUCCESS,
+        selectedAc.task(":toppleCatVerify").getOutcome(),
+        selectedAc.getOutput());
+    assertEquals(EvidenceVerdict.PASS, gate("JUNIT"));
+    assertEquals(1, junitCaseCount("JUNIT"));
+    assertXmlContainsCases("JUNIT", "coupon-b-one");
+
+    Files.writeString(
+        ordinary,
+        Files.readString(ordinary)
+            .replace("throw new AssertionError(\"separate ordinary failure\");", "return;"));
+    var fixedOrdinary = runner("test").buildAndFail();
+    assertEquals(TaskOutcome.FAILED, fixedOrdinary.task(":test").getOutcome());
+    assertEquals(2, xmlElementCount(project.resolve("build/test-results/test"), "<failure "));
+    var fullAfterUnrelatedFix = runner("toppleCatVerify").build();
+    assertEquals(
+        TaskOutcome.SUCCESS,
+        fullAfterUnrelatedFix.task(":toppleCatVerify").getOutcome(),
+        fullAfterUnrelatedFix.getOutput());
+    assertEquals(EvidenceVerdict.PASS, gate("JUNIT"));
+    assertEquals(3, junitCaseCount("JUNIT"));
+    assertXmlContainsCases("JUNIT", "coupon-a-one", "coupon-a-two", "coupon-b-one");
+  }
+
+  @Test
+  void selectedAcceptanceSetupFailureRemainsAFailureWithoutCaseAssignment() throws Exception {
+    writeProject(
+        """
+        toppleCat {
+            hiddenTests { enabled.set(false) }
+            propertyBasedTesting { enabled.set(false) }
+            mutationTesting { enabled.set(false) }
+        }
+        """);
+    writeAcceptance("100", false);
+    Path acceptance = project.resolve("src/test/java/example/CouponAcceptanceTest.java");
+    Files.writeString(
+        acceptance,
+        Files.readString(acceptance)
+            .replace(
+                "class CouponAcceptanceTest {",
+                "class CouponAcceptanceTest {\n"
+                    + "    @org.junit.jupiter.api.BeforeAll\n"
+                    + "    static void setup() { throw new AssertionError(\"selected setup"
+                    + " failed\"); }\n"));
+    writePublicCase("coupon-public", "AC-COUPON", 100);
+
+    runner("toppleCatSeal").build();
+    var verify = runner("toppleCatVerify").buildAndFail();
+
+    assertEquals(
+        TaskOutcome.FAILED, verify.task(":toppleCatReport").getOutcome(), verify.getOutput());
+    assertEquals(EvidenceVerdict.FAIL, gate("JUNIT"));
+    assertEquals(EvidenceVerdict.FAIL, evidence().verdict());
+    var report =
+        ReportJson.readVerification(
+            Files.readString(project.resolve("build/topplecat/reports/verification/data.json")));
+    assertEquals(
+        CaseResultStatus.NOT_REPORTED,
+        report.acceptanceConditions().getFirst().cases().getFirst().status());
+    assertEquals(CaseResultStatus.NOT_REPORTED, report.acceptanceConditions().getFirst().status());
+  }
+
+  @Test
+  void skippedSelectedPublicRowMakesJunitEvidenceIncomplete() throws Exception {
+    writeProject(
+        """
+        toppleCat {
+            hiddenTests { enabled.set(false) }
+            propertyBasedTesting { enabled.set(false) }
+            mutationTesting { enabled.set(false) }
+        }
+        """);
+    writeTwoAcceptanceConditionsWithPropertyOnlyOnB();
+    Path acceptance = project.resolve("src/test/java/example/ScopedAcceptanceTest.java");
+    Files.writeString(
+        acceptance,
+        Files.readString(acceptance)
+            .replace(
+                "@ToppleAcceptanceTest(\"AC-A\")",
+                "@org.junit.jupiter.api.Disabled\n            @ToppleAcceptanceTest(\"AC-A\")"));
+    Path cases = project.resolve("src/test/resources/topplecat/cases/coupon.json");
+    Files.createDirectories(cases.getParent());
+    Files.writeString(
+        cases,
+        """
+        [
+          {"caseId":"coupon-a-one","acId":"AC-A","inputs":{},"expected":{"discount":100}},
+          {"caseId":"coupon-a-two","acId":"AC-A","inputs":{},"expected":{"discount":100}},
+          {"caseId":"coupon-b-one","acId":"AC-B","inputs":{},"expected":{"discount":100}}
+        ]
+        """);
+
+    runner("toppleCatSeal").build();
+    var verify = runner("toppleCatVerify").buildAndFail();
+
+    assertEquals(TaskOutcome.FAILED, verify.task(":toppleCatReport").getOutcome());
+    assertEquals(EvidenceVerdict.INCOMPLETE, gate("JUNIT"));
+    assertEquals(EvidenceVerdict.INCOMPLETE, evidence().verdict());
+    var report =
+        ReportJson.readVerification(
+            Files.readString(project.resolve("build/topplecat/reports/verification/data.json")));
+    assertEquals(
+        CaseResultStatus.NOT_REPORTED,
+        report.acceptanceConditions().stream()
+            .filter(ac -> ac.acId().equals("AC-A"))
+            .findFirst()
+            .orElseThrow()
+            .status());
+    assertEquals(
+        CaseResultStatus.PASS,
+        report.acceptanceConditions().stream()
+            .filter(ac -> ac.acId().equals("AC-B"))
+            .findFirst()
+            .orElseThrow()
+            .status());
+  }
+
+  @Test
+  void missingPublicNarrativeRecordCannotBorrowCoverageFromXml() throws Exception {
+    writeProject(
+        """
+        toppleCat {
+            hiddenTests { enabled.set(false) }
+            propertyBasedTesting { enabled.set(false) }
+            mutationTesting { enabled.set(false) }
+        }
+        tasks.named('toppleCatVerificationTest') {
+            doLast {
+                def sidecar = fileTree(layout.buildDirectory.dir('topplecat/runs'))
+                    .matching { include '**/narrative-executions.jsonl' }
+                    .singleFile
+                sidecar.text = sidecar.readLines()
+                    .findAll { !it.contains('coupon-missing-narrative') }
+                    .join('\\n') + '\\n'
+            }
+        }
+        """);
+    writeTwoAcceptanceConditionsWithPropertyOnlyOnB();
+    Path cases = project.resolve("src/test/resources/topplecat/cases/coupon.json");
+    Files.createDirectories(cases.getParent());
+    Files.writeString(
+        cases,
+        """
+        [
+          {"caseId":"coupon-paired","acId":"AC-A","inputs":{},"expected":{"discount":100}},
+          {"caseId":"coupon-missing-narrative","acId":"AC-A","inputs":{},"expected":{"discount":100}},
+          {"caseId":"coupon-unrelated","acId":"AC-B","inputs":{},"expected":{"discount":100}}
+        ]
+        """);
+
+    runner("toppleCatSeal").build();
+    var verify = runner("toppleCatVerify").buildAndFail();
+
+    assertEquals(TaskOutcome.FAILED, verify.task(":toppleCatReport").getOutcome());
+    assertEquals(EvidenceVerdict.INCOMPLETE, gate("JUNIT"));
+    assertEquals(EvidenceVerdict.INCOMPLETE, evidence().verdict());
+    assertEquals(3, junitCaseCount("JUNIT"));
+    var report =
+        ReportJson.readVerification(
+            Files.readString(project.resolve("build/topplecat/reports/verification/data.json")));
+    var affected =
+        report.acceptanceConditions().stream()
+            .filter(condition -> condition.acId().equals("AC-A"))
+            .findFirst()
+            .orElseThrow();
+    assertEquals(CaseResultStatus.NOT_REPORTED, affected.status());
+    assertEquals(
+        List.of(CaseResultStatus.PASS, CaseResultStatus.PASS),
+        affected.cases().stream().map(testCase -> testCase.status()).toList());
+    var publicSafeguard =
+        affected.safeguards().stream()
+            .filter(item -> item.name().equals("PUBLIC_ACCEPTANCE"))
+            .findFirst()
+            .orElseThrow();
+    assertEquals(EvidenceVerdict.INCOMPLETE, publicSafeguard.verdict());
+    assertEquals(
+        io.github.samzhu.topplecat.report.VerificationSafeguardReason.NARRATIVE_RECORD_MISSING,
+        publicSafeguard.reason());
+    assertEquals(
+        "JUnit passed this public acceptance case, but this run's operation steps are missing.",
+        publicSafeguard.explanation());
+    assertEquals(
+        List.of(true, false),
+        affected.cases().stream().map(testCase -> testCase.narrativeRecorded()).toList());
+    assertEquals(
+        CaseResultStatus.PASS,
+        report.acceptanceConditions().stream()
+            .filter(condition -> condition.acId().equals("AC-B"))
+            .findFirst()
+            .orElseThrow()
+            .status());
+    assertEquals(1, report.run().incompleteAcceptanceConditionCount());
+    assertEquals(3, report.run().passedPublicCaseCount());
+    assertTrue(
+        Files.readString(project.resolve("build/topplecat/reports/verification/data.json"))
+            .contains("NARRATIVE_RECORD_MISSING"));
   }
 
   @Test
@@ -231,6 +511,94 @@ class ToppleCatPluginFunctionalTest {
   }
 
   @Test
+  void reviewAndVerificationKeepAuthoredRowsInOrderWhenSecondCaseFails() throws Exception {
+    writeProject(
+        "",
+        """
+        toppleCat {
+            hiddenTests { enabled.set(false) }
+            mutationTesting { enabled.set(false) }
+        }
+        """);
+    writeOidcOrderAcceptance();
+    Path cases = project.resolve("src/test/resources/topplecat/cases/oidc.yaml");
+    Files.createDirectories(cases.getParent());
+    Files.writeString(
+        cases,
+        """
+        - caseId: oidc-browser-login-bob
+          acId: AC-OIDC-002
+          inputs: {username: bob}
+          expected: {status: 200}
+        - caseId: oidc-browser-login
+          acId: AC-OIDC-002
+          inputs: {username: alice}
+          expected: {status: 418}
+        """);
+
+    runner("toppleCatReview").build();
+    var review = ReportJson.readJavaClassReview(onlyReviewData());
+    assertEquals(
+        List.of("oidc-browser-login-bob", "oidc-browser-login"),
+        review.view().acceptanceConditions().getFirst().cases().stream()
+            .map(io.github.samzhu.topplecat.report.ReviewCase::caseId)
+            .toList());
+
+    runner("toppleCatSeal").build();
+    var verify = runner("toppleCatVerify").buildAndFail();
+    assertTrue(
+        verify.getOutput().contains("ToppleCat verification verdict is FAIL"), verify.getOutput());
+    var verification =
+        ReportJson.readVerification(
+            Files.readString(project.resolve("build/topplecat/reports/verification/data.json")));
+    var ac =
+        verification.acceptanceConditions().stream()
+            .filter(item -> item.acId().equals("AC-OIDC-002"))
+            .findFirst()
+            .orElseThrow();
+    assertEquals(
+        List.of("oidc-browser-login-bob", "oidc-browser-login"),
+        ac.cases().stream()
+            .map(io.github.samzhu.topplecat.report.VerificationCase::caseId)
+            .toList());
+    assertEquals(1, ac.scenarioSteps().size());
+    var occurrence = ac.scenarioSteps().getFirst();
+    assertEquals(
+        "example.OidcAcceptanceTest$ProfileStage#has_status(Lio/github/samzhu/topplecat/junit/ToppleCase;)V",
+        occurrence.stepId());
+    assertEquals(
+        "OidcAcceptanceTest.java", Path.of(occurrence.sourceRef().file()).getFileName().toString());
+    assertTrue(occurrence.sourceRef().line() > 0);
+    assertTrue(
+        ac.stepMethodSources()
+            .get(occurrence.stepId())
+            .contains("void has_status(ToppleCase testCase)"));
+    assertEquals(CaseResultStatus.FAIL, ac.cases().get(1).status());
+    assertNotNull(ac.cases().get(1).failure());
+    assertEquals(EvidenceVerdict.PASS, gate("CONTRACT_INTEGRITY"));
+    assertEquals(EvidenceVerdict.FAIL, gate("JUNIT"));
+
+    Files.writeString(
+        cases,
+        """
+        - caseId: oidc-browser-login
+          acId: AC-OIDC-002
+          inputs: {username: alice}
+          expected: {status: 418}
+        - caseId: oidc-browser-login-bob
+          acId: AC-OIDC-002
+          inputs: {username: bob}
+          expected: {status: 200}
+        """);
+    runner("toppleCatContractIntegrity").build();
+    var staleSeal =
+        ContractIntegrityResultJson.read(
+            Files.readString(
+                project.resolve("build/topplecat/runs/current/contract-integrity.json")));
+    assertEquals(EvidenceVerdict.FAIL, staleSeal.verdict());
+  }
+
+  @Test
   void reviewerLanguageIsInvocationScopedForReviewAndVerify() throws Exception {
     writeProject(
         """
@@ -314,6 +682,11 @@ class ToppleCatPluginFunctionalTest {
       assertTrue(text.contains("Illustrative response for a rejected cart."), text);
       assertTrue(text.contains("reviewer-a"), text);
       assertTrue(text.contains("onlyBHasAProperty"), text);
+      assertEquals(1, text.split("onlyBHasAProperty", -1).length - 1);
+      assertFalse(
+          page.getElementById("review-AC-A").asNormalizedText().contains("onlyBHasAProperty"));
+      assertTrue(
+          page.getElementById("review-AC-B").asNormalizedText().contains("onlyBHasAProperty"));
       assertEquals(1, page.querySelectorAll("#review-AC-A").getLength());
       assertEquals(1, page.querySelectorAll("#review-AC-B").getLength());
       assertFalse(text.contains("AC-COUPON"), text);
@@ -739,6 +1112,111 @@ class ToppleCatPluginFunctionalTest {
   }
 
   @Test
+  void hiddenFailureDetailsStayOutOfGradleConsoleAtDefaultAndInfoLevels() throws Exception {
+    writeProject("toppleCat { mutationTesting { enabled.set(false) } }");
+    writeAcceptance("100", false);
+    Path acceptance = project.resolve("src/test/java/example/CouponAcceptanceTest.java");
+    Files.writeString(
+        acceptance,
+        Files.readString(acceptance)
+            .replace(
+                "testCase.verify(\"discount\", 100);",
+                "if (testCase.hidden()) {\n"
+                    + "                        System.out.println(\"PRIVATE_STDOUT_MARKER\");\n"
+                    + "                        System.err.println(\"PRIVATE_STDERR_MARKER\");\n"
+                    + "                    }\n"
+                    + "                    testCase.verify(\"discount\", 100);"));
+    writePublicCase("coupon-public", "AC-COUPON", 100);
+    writeHiddenCaseWithSecretInput("private-case-marker", "AC-COUPON", 99);
+
+    runnerWithStateRoot("toppleCatSeal").build();
+    String defaultRunId =
+        assertHiddenFailureIsPrivate(runnerWithStateRoot("toppleCatVerify").buildAndFail());
+    String infoRunId =
+        assertHiddenFailureIsPrivate(
+            runnerWithStateRoot("toppleCatVerify", "--info").buildAndFail());
+    assertNotEquals(defaultRunId, infoRunId);
+
+    String report =
+        Files.readString(project.resolve("build/topplecat/reports/verification/data.json"));
+    assertTrue(report.contains("private-case-marker"));
+    assertTrue(report.contains("Expected 99 but was 100"));
+    String feedback = Files.readString(project.resolve("build/topplecat/agent-feedback.json"));
+    assertFalse(feedback.contains("private-case-marker"));
+    assertFalse(feedback.contains("reviewer-only-secret"));
+    assertFalse(feedback.contains("Expected 99 but was 100"));
+    assertFalse(feedback.contains("PRIVATE_STDOUT_MARKER"));
+    assertFalse(feedback.contains("PRIVATE_STDERR_MARKER"));
+    String contract = Files.readString(project.resolve("build/topplecat/contract-definition.json"));
+    assertFalse(contract.contains("private-case-marker"));
+    assertFalse(contract.contains("reviewer-only-secret"));
+    assertFalse(contract.contains("PRIVATE_STDOUT_MARKER"));
+    assertFalse(contract.contains("PRIVATE_STDERR_MARKER"));
+    String evidenceJson = Files.readString(project.resolve("build/topplecat/evidence.json"));
+    assertFalse(evidenceJson.contains("private-case-marker"));
+    assertFalse(evidenceJson.contains("reviewer-only-secret"));
+    assertFalse(evidenceJson.contains("Expected 99 but was 100"));
+    assertFalse(evidenceJson.contains("PRIVATE_STDOUT_MARKER"));
+    assertFalse(evidenceJson.contains("PRIVATE_STDERR_MARKER"));
+  }
+
+  @Test
+  void ordinaryPublicFailureShowsItsCaseInConsoleAndComparisonInXml() throws Exception {
+    writeProject("toppleCat { mutationTesting { enabled.set(false) } }");
+    writeAcceptance("99", false);
+    writePublicCase("coupon-public", "AC-COUPON", 100);
+
+    var publicFailure = runner("test").buildAndFail();
+
+    assertEquals(TaskOutcome.FAILED, publicFailure.task(":test").getOutcome());
+    assertTrue(publicFailure.getOutput().contains("coupon-public"), publicFailure.getOutput());
+    assertTrue(publicFailure.getOutput().contains("FAILED"), publicFailure.getOutput());
+    String source =
+        Files.readString(project.resolve("src/test/java/example/CouponAcceptanceTest.java"));
+    assertTrue(source.contains("testCase.verify(\"discount\", 99);"));
+    String junitXml =
+        Files.readString(
+            project.resolve("build/test-results/test/TEST-example.CouponAcceptanceTest.xml"));
+    assertTrue(junitXml.contains("coupon-public"));
+    assertTrue(junitXml.contains("Expected 100 but was 99"));
+  }
+
+  private String assertHiddenFailureIsPrivate(BuildResult verify) throws Exception {
+    String output = verify.getOutput();
+    for (String privateDetail :
+        List.of(
+            "private-case-marker",
+            "Expected 99 but was 100",
+            "reviewer-only-secret",
+            "PRIVATE_STDOUT_MARKER",
+            "PRIVATE_STDERR_MARKER")) {
+      assertFalse(output.contains(privateDetail));
+    }
+    assertEquals(EvidenceVerdict.PASS, gate("CONTRACT_INTEGRITY"));
+    assertEquals(EvidenceVerdict.PASS, gate("JUNIT"));
+    assertEquals(EvidenceVerdict.FAIL, gate("REVIEWER_JUNIT"));
+    assertEquals(EvidenceVerdict.PASS, gate("EXPECTED_CONSUMPTION"));
+    ToppleEvidence currentEvidence = evidence();
+    assertEquals(EvidenceVerdict.FAIL, currentEvidence.verdict());
+    String runId = currentEvidence.runId();
+    String junitXml =
+        Files.readString(
+            project
+                .resolve("build/topplecat/runs")
+                .resolve(runId)
+                .resolve("junit/REVIEWER_JUNIT/TEST-example.CouponAcceptanceTest.xml"));
+    for (String privateDetail :
+        List.of(
+            "private-case-marker",
+            "Expected 99 but was 100",
+            "PRIVATE_STDOUT_MARKER",
+            "PRIVATE_STDERR_MARKER")) {
+      assertTrue(junitXml.contains(privateDetail));
+    }
+    return runId;
+  }
+
+  @Test
   void expectedValueReadsWithoutAnAssertionFailTheirOwnGate() throws Exception {
     writeProject(
         """
@@ -817,6 +1295,60 @@ class ToppleCatPluginFunctionalTest {
   }
 
   @Test
+  void managedPitPreservesGradleTestRuntimeResourcePrecedence() throws Exception {
+    writeProject(
+        """
+        toppleCat {
+            hiddenTests { enabled.set(false) }
+            propertyBasedTesting { enabled.set(false) }
+        }
+        dependencies { testRuntimeOnly files('a-library.jar') }
+        def runtime = sourceSets.test.runtimeClasspath
+        tasks.named('toppleCatVerificationTest') {
+            doFirst {
+                file('build/test-runtime.txt').text = runtime.files*.absolutePath.join(System.lineSeparator())
+            }
+        }
+        """);
+    // The dependency sorts before build/resources/main but must not shadow the application.
+    try (var jar = new JarOutputStream(Files.newOutputStream(project.resolve("a-library.jar")))) {
+      jar.putNextEntry(new JarEntry("coupon.properties"));
+      jar.write("discount=0".getBytes(StandardCharsets.UTF_8));
+    }
+    Path resources = Files.createDirectories(project.resolve("src/main/resources"));
+    Files.writeString(resources.resolve("coupon.properties"), "discount=100");
+    Path source = Files.createDirectories(project.resolve("src/main/java/example"));
+    Files.writeString(
+        source.resolve("Discount.java"),
+        """
+        package example;
+        class Discount {
+            static int value() {
+                return Integer.parseInt(java.util.ResourceBundle.getBundle("coupon").getString("discount"));
+            }
+        }
+        """);
+    writeAcceptance("Discount.value()", false);
+    writePublicCase("application-discount", "AC-COUPON", 100);
+
+    runnerWithStateRoot("toppleCatSeal").build();
+    runnerWithStateRoot("toppleCatVerify").build();
+
+    assertEquals(EvidenceVerdict.PASS, gate("JUNIT"));
+    assertEquals(EvidenceVerdict.PASS, gate("MUTATION"));
+    var runtime = Files.readAllLines(project.resolve("build/test-runtime.txt"));
+    var pit = Files.readAllLines(project.resolve("build/topplecat/managed-pit-classpath"));
+    assertTrue(
+        runtime.stream().noneMatch(path -> path.contains("managed-progress-service")),
+        runtime.toString());
+    assertEquals(runtime.size() + 1, pit.size());
+    assertEquals(runtime, pit.subList(0, runtime.size()));
+    assertEquals(
+        project.toRealPath().resolve("build/topplecat/runs/current/junit-selection-services"),
+        Path.of(pit.getLast()));
+  }
+
+  @Test
   void formalVerifyUsesTheManagedPitProducerAndWritesItsFixedProfileEvidence() throws Exception {
     writeProject(
         """
@@ -834,6 +1366,16 @@ class ToppleCatPluginFunctionalTest {
     var verify = runner("toppleCatVerify").build();
 
     assertEquals(TaskOutcome.SUCCESS, verify.task(":toppleCatManagedPit").getOutcome());
+    assertPitProgressMatchesMutationXml(verify);
+    Path privateService =
+        project.resolve(
+            "build/tmp/toppleCatManagedPit/managed-progress-service/META-INF/services/"
+                + "org.pitest.mutationtest.MutationResultListenerFactory");
+    assertTrue(Files.isRegularFile(privateService));
+    assertFalse(
+        Files.exists(
+            project.resolve(
+                "build/topplecat/runs/" + evidence().runId() + "/pit/managed-progress-service")));
     assertNull(verify.task(":pitest"));
     assertEquals(EvidenceVerdict.PASS, gate("MUTATION"));
     String mutation = Files.readString(project.resolve("build/topplecat/mutation-results.json"));
@@ -847,6 +1389,7 @@ class ToppleCatPluginFunctionalTest {
     String firstRunId = evidence().runId();
     var repeated = runner("toppleCatVerify").build();
     assertEquals(TaskOutcome.SUCCESS, repeated.task(":toppleCatManagedPit").getOutcome());
+    assertPitProgressMatchesMutationXml(repeated);
     assertNotEquals(firstRunId, evidence().runId());
   }
 
@@ -896,13 +1439,32 @@ class ToppleCatPluginFunctionalTest {
     runner("toppleCatSeal").build();
     var verify = runner("toppleCatVerify").buildAndFail();
 
+    ToppleEvidence publishedEvidence = evidence();
+    Path projectRoot = project.toRealPath();
+    Path stableEvidence = projectRoot.resolve("build/topplecat/evidence.json");
+    Path staleEvidence =
+        projectRoot.resolve("build/topplecat/runs").resolve("current").resolve("evidence.json");
     assertTrue(
-        Files.isRegularFile(project.resolve("build/topplecat/evidence.json")), verify.getOutput());
+        verify
+            .getOutput()
+            .contains(
+                "ToppleCat verification verdict is FAIL; see "
+                    + stableEvidence
+                    + " for gate-level detail."),
+        verify.getOutput());
+    assertFalse(verify.getOutput().contains(staleEvidence.toString()), verify.getOutput());
+    assertTrue(Files.isRegularFile(stableEvidence), verify.getOutput());
+    assertEquals(EvidenceVerdict.FAIL, publishedEvidence.verdict());
+    Path archivedEvidence =
+        projectRoot
+            .resolve("build/topplecat/runs")
+            .resolve(publishedEvidence.runId())
+            .resolve("evidence.json");
+    assertEquals(-1, Files.mismatch(stableEvidence, archivedEvidence));
     assertEquals(EvidenceVerdict.FAIL, gate("JUNIT"));
     assertEquals(EvidenceVerdict.PASS, gate("REVIEWER_JUNIT"));
     assertEquals(EvidenceVerdict.PASS, gate("PROPERTY"));
     assertEquals(EvidenceVerdict.DISABLED, gate("MUTATION"));
-    assertEquals(EvidenceVerdict.FAIL, evidence().verdict());
     assertEquals(TaskOutcome.SUCCESS, verify.task(":toppleCatPropertyTest").getOutcome());
     assertCurrentRunCompleted("JUNIT", "REVIEWER_JUNIT", "PROPERTY_PUBLIC");
   }
@@ -972,6 +1534,9 @@ class ToppleCatPluginFunctionalTest {
     var verify = runner("toppleCatVerify").buildAndFail();
 
     assertEquals(TaskOutcome.FAILED, verify.task(":toppleCatManagedPit").getOutcome());
+    assertTrue(
+        verify.getOutput().contains("tests did not pass without mutation"), verify.getOutput());
+    assertFalse(verify.getOutput().contains("ToppleCat PIT | mutation collection ended"));
     assertEquals(EvidenceVerdict.FAIL, gate("JUNIT"));
     assertEquals(EvidenceVerdict.INCOMPLETE, gate("MUTATION"));
     assertEquals(EvidenceVerdict.FAIL, evidence().verdict());
@@ -1334,6 +1899,136 @@ class ToppleCatPluginFunctionalTest {
   }
 
   @Test
+  void processedGraphQlMismatchStopsBeforeJUnitAndKeepsTheExistingSeal() throws Exception {
+    writeProject(
+        "",
+        """
+        toppleCat {
+            hiddenTests { enabled.set(false) }
+            propertyBasedTesting { enabled.set(false) }
+            mutationTesting { enabled.set(false) }
+        }
+        sourceSets.test.output.resourcesDir = file("$buildDir/custom-test-resources")
+        if (project.hasProperty('shadowOther')) {
+            sourceSets.test.runtimeClasspath += files("$buildDir/extra-test-resources")
+        }
+        tasks.named('processTestResources') {
+            destinationDir = sourceSets.test.output.resourcesDir
+            outputs.upToDateWhen { false }
+            doLast {
+                if (project.hasProperty('mutateCreate')) {
+                    file("$destinationDir/graphql-documents/Create.graphql").text =
+                        'query Create { changed }'
+                }
+                if (project.hasProperty('mutateOther')) {
+                    file("$destinationDir/graphql-documents/Other.graphql").text =
+                        'query Other { changed }'
+                }
+            }
+        }
+        """);
+    writeGraphQlAcceptance();
+    writePublicCase("graphql-public", "AC-GRAPHQL", 100);
+    Path query = project.resolve("src/test/resources/graphql-documents/Create.graphql");
+    Files.createDirectories(query.getParent());
+    Files.writeString(query, "query Create { create }\n");
+    Files.writeString(query.resolveSibling("Other.graphql"), "query Other { other }\n");
+
+    var seal = runnerWithStateRoot("toppleCatSeal").build();
+    assertEquals(TaskOutcome.SUCCESS, seal.task(":toppleCatSeal").getOutcome());
+    assertEquals(TaskOutcome.SUCCESS, seal.task(":processTestResources").getOutcome());
+    assertNull(seal.task(":toppleCatVerificationTest"));
+    Path manifest = escrowManifest();
+    String approvedManifest = Files.readString(manifest);
+    Path shadow = project.resolve("build/extra-test-resources/graphql-documents/Other.gql");
+    Files.createDirectories(shadow.getParent());
+    Files.writeString(shadow, "query Other { shadow }\n");
+
+    var verify =
+        runnerWithStateRoot("toppleCatVerify", "-PmutateCreate", "-PmutateOther", "-PshadowOther")
+            .buildAndFail();
+
+    assertEquals(TaskOutcome.SUCCESS, verify.task(":toppleCatContractIntegrity").getOutcome());
+    assertEquals(TaskOutcome.SKIPPED, verify.task(":toppleCatVerificationTest").getOutcome());
+    assertEquals(EvidenceVerdict.FAIL, gate("CONTRACT_INTEGRITY"));
+    assertEquals(EvidenceVerdict.INCOMPLETE, gate("JUNIT"));
+    assertEquals(EvidenceVerdict.FAIL, evidence().verdict());
+    assertTrue(verify.getOutput().contains("changed GraphQL test resource"), verify.getOutput());
+    Path runArchive = project.resolve("build/topplecat/runs").resolve(evidence().runId());
+    var integrity =
+        ContractIntegrityResultJson.read(
+            Files.readString(runArchive.resolve("contract-integrity.json")));
+    assertEquals(
+        List.of("src/test/resources/graphql-documents/Create.graphql"), integrity.changedPaths());
+    assertNull(integrity.currentApprovalDigest());
+    assertEquals(approvedManifest, Files.readString(manifest));
+    assertFalse(Files.exists(project.resolve("build/test-results/test")));
+
+    var uncertain = runnerWithStateRoot("toppleCatVerify", "-PshadowOther").buildAndFail();
+
+    assertEquals(EvidenceVerdict.INCOMPLETE, gate("CONTRACT_INTEGRITY"));
+    assertEquals(TaskOutcome.SKIPPED, uncertain.task(":toppleCatVerificationTest").getOutcome());
+    assertEquals(EvidenceVerdict.INCOMPLETE, gate("JUNIT"));
+    assertEquals(approvedManifest, Files.readString(manifest));
+
+    var restored = runnerWithStateRoot("toppleCatVerify").build();
+
+    assertEquals(TaskOutcome.SUCCESS, restored.task(":toppleCatContractIntegrity").getOutcome());
+    assertEquals(TaskOutcome.SUCCESS, restored.task(":toppleCatVerificationTest").getOutcome());
+    assertEquals(EvidenceVerdict.PASS, gate("CONTRACT_INTEGRITY"));
+    assertEquals(EvidenceVerdict.PASS, gate("JUNIT"));
+    assertEquals(EvidenceVerdict.PASS, evidence().verdict());
+    assertEquals(approvedManifest, Files.readString(manifest));
+    Path formalResults = project.resolve("build/topplecat/runs");
+    try (var results = Files.walk(formalResults)) {
+      assertTrue(
+          results.anyMatch(path ->
+              path.toString().contains("/junit/JUNIT/")
+                  && path.getFileName()
+                      .toString()
+                      .equals("TEST-example.GraphQlAcceptanceTest.xml")));
+    }
+  }
+
+  @Test
+  void uncertainQueryResourceRefusesSealAndResealWithoutPartialUpdates() throws Exception {
+    writeProject(
+        "",
+        """
+        toppleCat {
+            hiddenTests { enabled.set(false) }
+            propertyBasedTesting { enabled.set(false) }
+            mutationTesting { enabled.set(false) }
+        }
+        """);
+    writeGraphQlAcceptance();
+    writePublicCase("graphql-public", "AC-GRAPHQL", 100);
+    Path documents = project.resolve("src/test/resources/graphql-documents");
+    Files.createDirectories(documents);
+    Path graphql = documents.resolve("Create.graphql");
+    Path gql = documents.resolve("Create.gql");
+    Files.writeString(graphql, "query Create { create }\n");
+    Files.writeString(gql, "query Create { create }\n");
+
+    var firstSeal = runnerWithStateRoot("toppleCatSeal").buildAndFail();
+
+    assertTrue(firstSeal.getOutput().contains("cannot verify the checked GraphQL document"));
+    assertFalse(Files.exists(project.resolve("reviewer-state/projects")));
+
+    Files.delete(gql);
+    var seal = runnerWithStateRoot("toppleCatSeal").build();
+    assertEquals(TaskOutcome.SUCCESS, seal.task(":toppleCatSeal").getOutcome());
+    Path manifest = escrowManifest();
+    String approvedManifest = Files.readString(manifest);
+    Files.writeString(gql, "query Create { second }");
+
+    var reseal = runnerWithStateRoot("toppleCatReseal").buildAndFail();
+
+    assertTrue(reseal.getOutput().contains("cannot verify the checked GraphQL document"));
+    assertEquals(approvedManifest, Files.readString(manifest));
+  }
+
+  @Test
   void selectedClassDoesNotRunOtherClassProperty() throws Exception {
     writeProject(
         """
@@ -1435,6 +2130,69 @@ class ToppleCatPluginFunctionalTest {
     assertTrue(
         failure.getOutput().contains("both selected and unselected Acceptance Methods"),
         failure.getOutput());
+  }
+
+  @Test
+  void taggedAndUntaggedSameNameOrdinaryMethodsStayOutOfFormalAndPitRuns() throws Exception {
+    writeProject("toppleCat { propertyBasedTesting { enabled.set(false) } }");
+    writeManagedMutationFixture();
+    Path acceptance = project.resolve("src/test/java/example/CouponAcceptanceTest.java");
+    Files.writeString(
+        acceptance,
+        Files.readString(acceptance)
+            .replace(
+                "static class CouponStage extends ToppleStage {",
+                """
+                            @org.junit.jupiter.api.Test
+                            @org.junit.jupiter.api.Tag("topplecat-contract")
+                            void appliesCoupon() { throw new AssertionError("tagged ordinary impostor"); }
+                            @org.junit.jupiter.api.Test
+                            void ordinaryControl() { throw new AssertionError("untagged ordinary control"); }
+                            static class CouponStage extends ToppleStage {
+                """));
+    writeHiddenCase("coupon-hidden", "AC-COUPON", 100);
+
+    var ordinary = runner("test", "--max-workers=3").buildAndFail();
+    assertEquals(2, xmlElementCount(project.resolve("build/test-results/test"), "<failure "));
+
+    runner("toppleCatSeal", "--max-workers=3").build();
+    var verify =
+        runner("toppleCatVerify", "--ac", "AC-COUPON", "--warning-mode=all", "--max-workers=3")
+            .build();
+
+    assertEquals(TaskOutcome.SUCCESS, verify.task(":toppleCatVerificationTest").getOutcome());
+    assertEquals(TaskOutcome.SUCCESS, verify.task(":toppleCatHiddenTest").getOutcome());
+    assertEquals(TaskOutcome.SUCCESS, verify.task(":toppleCatManagedPit").getOutcome());
+    assertEquals(EvidenceVerdict.PASS, gate("JUNIT"));
+    assertEquals(EvidenceVerdict.PASS, gate("REVIEWER_JUNIT"));
+    assertEquals(EvidenceVerdict.PASS, gate("MUTATION"));
+    assertEquals(1, junitCaseCount("JUNIT"));
+    assertEquals(1, junitCaseCount("REVIEWER_JUNIT"));
+    assertXmlContainsCases("JUNIT", "coupon-public");
+    assertXmlContainsCases("REVIEWER_JUNIT", "coupon-hidden");
+    MutationGateResults mutations =
+        MutationGateResults.read(
+            Files.readString(project.resolve("build/topplecat/mutation-results.json")));
+    assertTrue(
+        mutations.mutations().stream()
+            .anyMatch(item ->
+                item.status().equals("KILLED")
+                    && item.attributedAcceptanceConditionIds().contains("AC-COUPON")));
+    String formalRunId = evidence().runId();
+    Files.createDirectories(project.resolve("build/topplecat/runs/current"));
+    Files.writeString(project.resolve("build/topplecat/runs/current/run-id"), formalRunId);
+    var standalone =
+        runner("toppleCatManagedPit", "--rerun-tasks", "--warning-mode=all", "--max-workers=3")
+            .build();
+    assertEquals(TaskOutcome.SUCCESS, standalone.task(":toppleCatManagedPit").getOutcome());
+    assertEquals(formalRunId, evidence().runId());
+    assertFalse(
+        Files.exists(
+            ManagedPitObservation.pathForReportDirectory(
+                project.resolve("build/topplecat/runs/current/pit"))));
+    assertFalse(
+        standalone.getOutput().contains("Invocation of Task.project at execution time"),
+        standalone.getOutput());
   }
 
   @Test
@@ -1580,6 +2338,72 @@ class ToppleCatPluginFunctionalTest {
     }
   }
 
+  private int junitCaseCount(String gate) throws Exception {
+    return xmlElementCount(junitDirectory(gate), "<testcase ");
+  }
+
+  private void assertXmlContainsCases(String gate, String... caseIds) throws Exception {
+    Path directory = junitDirectory(gate);
+    try (var files = Files.list(directory)) {
+      String xml =
+          files
+              .filter(path -> path.toString().endsWith(".xml"))
+              .map(path -> {
+                try {
+                  return Files.readString(path);
+                } catch (Exception exception) {
+                  throw new IllegalStateException(exception);
+                }
+              })
+              .collect(java.util.stream.Collectors.joining("\n"));
+      for (String caseId : caseIds) {
+        assertTrue(xml.contains("[case:" + caseId + "]"), xml);
+      }
+      assertFalse(xml.contains("impostor"), xml);
+      assertFalse(xml.contains("unrelatedTableCheck"), xml);
+    }
+  }
+
+  private void assertPitProgressMatchesMutationXml(BuildResult result) throws Exception {
+    String output = result.getOutput();
+    assertTrue(output.contains("ToppleCat PIT | mutation collection started"), output);
+    String xml =
+        Files.readString(
+            project.resolve("build/topplecat/runs/" + evidence().runId() + "/pit/mutations.xml"));
+    long mutationCount =
+        java.util.regex.Pattern.compile("<mutation\\b").matcher(xml).results().count();
+    var ending =
+        java.util.regex.Pattern.compile(
+                "ToppleCat PIT \\| mutation collection ended \\| (\\d+) results received \\| (\\d+)"
+                    + " s elapsed")
+            .matcher(output);
+    assertTrue(ending.find(), output);
+    assertEquals(mutationCount, Long.parseLong(ending.group(1)), output);
+  }
+
+  private Path junitDirectory(String gate) throws Exception {
+    return project
+        .resolve("build/topplecat/runs")
+        .resolve(evidence().runId())
+        .resolve("junit")
+        .resolve(gate);
+  }
+
+  private int xmlElementCount(Path directory, String element) throws Exception {
+    try (var files = Files.list(directory)) {
+      return files
+          .filter(path -> path.toString().endsWith(".xml"))
+          .mapToInt(path -> {
+            try {
+              return Files.readString(path).split(element, -1).length - 1;
+            } catch (Exception exception) {
+              throw new IllegalStateException(exception);
+            }
+          })
+          .sum();
+    }
+  }
+
   private void writeProject(String configuration) throws Exception {
     writeProject("", configuration);
   }
@@ -1614,12 +2438,7 @@ class ToppleCatPluginFunctionalTest {
   }
 
   private void writeProject(String prelude, String configuration) throws Exception {
-    Files.writeString(
-        project.resolve("settings.gradle"), "rootProject.name = 'verification-consumer'\n");
-    // Keep each temporary TestKit fixture out of the shared Gradle daemon. A daemon can retain
-    // fixture classpath handles after the managed PIT subprocess tree exits, causing a later
-    // CoverageMinion handshake to fail as an unexplained EOF.
-    Files.writeString(project.resolve("gradle.properties"), "org.gradle.daemon=false\n");
+    TestKitProject.initialize(project, "verification-consumer");
     Path junit = moduleJar("topplecat-junit");
     Path core = moduleJar("topplecat-core");
     Path byteBuddy = libraryJar(ByteBuddy.class);
@@ -1667,6 +2486,72 @@ class ToppleCatPluginFunctionalTest {
                 void reads_discount(int value) { actual = value; }
                 void matches(ToppleCase testCase) { matches(testCase, ""); }
                 void matches(ToppleCase testCase, String expectedJson) { testCase.verify("discount", actual); }
+            }
+        }
+        """);
+  }
+
+  private void writeOidcOrderAcceptance() throws Exception {
+    Path source = project.resolve("src/test/java/example/OidcAcceptanceTest.java");
+    Files.createDirectories(source.getParent());
+    Files.writeString(
+        source,
+        """
+        package example;
+        import io.github.samzhu.topplecat.junit.ToppleAcceptanceTest;
+        import io.github.samzhu.topplecat.junit.ToppleCase;
+        import io.github.samzhu.topplecat.junit.ToppleScenario;
+        import io.github.samzhu.topplecat.junit.ToppleStage;
+        class OidcAcceptanceTest {
+            @ToppleAcceptanceTest("AC-OIDC-002")
+            void readsProfile(ToppleCase testCase, ToppleScenario scenario, ProfileStage profile) {
+                scenario.then(profile).has_status(testCase);
+            }
+            static class ProfileStage extends ToppleStage {
+                void has_status(ToppleCase testCase) { testCase.verify("status", 200); }
+            }
+        }
+        """);
+  }
+
+  private void writeGraphQlAcceptance() throws Exception {
+    Path client =
+        project.resolve("src/test/java/org/springframework/graphql/client/GraphQlClient.java");
+    Files.createDirectories(client.getParent());
+    Files.writeString(
+        client,
+        "package org.springframework.graphql.client; public final class GraphQlClient { public"
+            + " String documentName(String name) { try (var stream ="
+            + " getClass().getClassLoader().getResourceAsStream(\"graphql-documents/\" + name +"
+            + " \".graphql\")) { if (stream == null) throw new"
+            + " AssertionError(\"QUERY_RESOURCE_MISSING\"); return new"
+            + " String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); } catch"
+            + " (java.io.IOException exception) { throw new AssertionError(exception); } } }\n");
+    Path source = project.resolve("src/test/java/example/GraphQlAcceptanceTest.java");
+    Files.createDirectories(source.getParent());
+    Files.writeString(
+        source,
+        """
+        package example;
+        import io.github.samzhu.topplecat.junit.ToppleAcceptanceTest;
+        import io.github.samzhu.topplecat.junit.ToppleCase;
+        import io.github.samzhu.topplecat.junit.ToppleScenario;
+        import io.github.samzhu.topplecat.junit.ToppleStage;
+        import org.springframework.graphql.client.GraphQlClient;
+        class GraphQlAcceptanceTest {
+            @ToppleAcceptanceTest("AC-GRAPHQL")
+            void readsDocument(ToppleCase testCase, ToppleScenario scenario, QueryStage query) {
+                scenario.when(query).loads_document(testCase);
+            }
+            static class QueryStage extends ToppleStage {
+                private final GraphQlClient client = new GraphQlClient();
+                void loads_document(ToppleCase testCase) {
+                    if (!client.documentName("Create").contains("query Create { create }")) {
+                        throw new AssertionError("QUERY_RESOURCE_CHANGED");
+                    }
+                    client.documentName("Other");
+                    testCase.verify("discount", 100);
+                }
             }
         }
         """);
@@ -2326,6 +3211,26 @@ class ToppleCatPluginFunctionalTest {
         .withProjectDir(project.toFile())
         .withPluginClasspath()
         .withArguments(List.of(arguments));
+  }
+
+  private GradleRunner runnerWithStateRoot(String... arguments) {
+    var command = new java.util.ArrayList<String>();
+    command.add("-Dtopplecat.stateRoot=" + project.resolve("reviewer-state"));
+    command.addAll(List.of(arguments));
+    return GradleRunner.create()
+        .withProjectDir(project.toFile())
+        .withPluginClasspath()
+        .withArguments(command);
+  }
+
+  private Path escrowManifest() throws Exception {
+    Path projects = project.resolve("reviewer-state/projects");
+    try (var files = Files.walk(projects)) {
+      return files
+          .filter(path -> path.getFileName().toString().equals("manifest.json"))
+          .findFirst()
+          .orElseThrow();
+    }
   }
 
   private EvidenceVerdict gate(String name) throws Exception {

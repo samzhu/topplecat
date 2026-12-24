@@ -1,8 +1,19 @@
 # Install or upgrade a consumer
 
-Use this reference to add the ToppleCat 0.5.0 plugin and JUnit library to a
+Use this reference to add the ToppleCat 0.6.0 plugin and JUnit library to a
 Gradle project. Add Maven Central to both repository lists below. Run Gradle
 with JDK 25, use a Java 25 toolchain, and compile acceptance tests for Java 25.
+
+Install the skill at the Git root. Locate the Gradle Wrapper and the settings
+file that includes the acceptance module. Run Gradle there, using a module
+prefix such as `:backend:toppleCatReview` only if that module is part of the
+build. Some repositories put a separate build and wrapper inside `backend/`.
+
+Keep the plugin, `topplecat-junit` and the project's skill at the same version.
+The normal setup uses Maven Central or the team's mirror after publication.
+For a pre-publication trial, follow the [source checkout instructions](#try-an-unpublished-topplecat-source-checkout)
+and verify **both** resolved components. A successful trial does not prove
+that Central has the artifacts.
 
 ## Install a new project
 
@@ -32,7 +43,7 @@ rootProject.name = 'acceptance-consumer'
 ```groovy
 plugins {
     id 'java'
-    id 'io.github.samzhu.topplecat' version '0.5.0'
+    id 'io.github.samzhu.topplecat' version '0.6.0'
 }
 
 java {
@@ -46,7 +57,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 dependencies {
-    testImplementation 'io.github.samzhu.topplecat:topplecat-junit:0.5.0'
+    testImplementation 'io.github.samzhu.topplecat:topplecat-junit:0.6.0'
     testImplementation 'org.junit.jupiter:junit-jupiter:6.1.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.1'
 }
@@ -63,14 +74,12 @@ Create `settings.gradle.kts` and `build.gradle.kts` for Kotlin DSL.
 ```kotlin
 pluginManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
 
 dependencyResolutionManagement {
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 }
@@ -83,7 +92,7 @@ rootProject.name = "acceptance-consumer"
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.5.0"
+    id("io.github.samzhu.topplecat") version "0.6.0"
 }
 
 java {
@@ -97,7 +106,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.6.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -118,9 +127,17 @@ The Review index is `build/topplecat/reports/review/index.html`.
 
 ## Upgrade one module in a multi-module project
 
+For a sealed project the Reviewer runs `./gradlew toppleCatRestore` with
+the installed version in the same protected checkout and backs up reviewer
+sources privately. Update the plugin, JUnit library and project skill together.
+Run `./gradlew toppleCatCheck` and `./gradlew toppleCatReview` again. Inspect
+the complete contract, policy and referenced query files before an authorized
+`./gradlew toppleCatReseal`. Use `./gradlew toppleCatSeal` for the first seal.
+Never replace a seal to dismiss a failed verification.
+
 For example, add ToppleCat to `:identity-service` in a Spring Boot build. Keep
 the existing repository mirrors, Spring Boot plugin versions, dependency
-management, source sets, and test tasks. Resolve ToppleCat 0.5.0 from Maven
+management, source sets, and test tasks. Resolve ToppleCat 0.6.0 from Maven
 Central.
 
 In the root `settings.gradle` or `settings.gradle.kts`, add Maven Central to
@@ -135,7 +152,7 @@ if the subproject convention does not already manage plugin versions.
 
 ```groovy
 plugins {
-    id 'io.github.samzhu.topplecat' version '0.5.0' apply false
+    id 'io.github.samzhu.topplecat' version '0.6.0' apply false
 }
 ```
 
@@ -143,7 +160,7 @@ plugins {
 
 ```kotlin
 plugins {
-    id("io.github.samzhu.topplecat") version "0.5.0" apply false
+    id("io.github.samzhu.topplecat") version "0.6.0" apply false
 }
 ```
 
@@ -159,7 +176,7 @@ plugins {
 }
 
 dependencies {
-    testImplementation 'io.github.samzhu.topplecat:topplecat-junit:0.5.0'
+    testImplementation 'io.github.samzhu.topplecat:topplecat-junit:0.6.0'
     testImplementation 'org.junit.jupiter:junit-jupiter:6.1.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.1'
 }
@@ -173,7 +190,7 @@ plugins {
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.6.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -213,8 +230,82 @@ Use the diagnostic that matches the failure:
 | Symptom | Check |
 | --- | --- |
 | Gradle cannot find `io.github.samzhu.topplecat` as a plugin | Check `pluginManagement.repositories` in settings and confirm Maven Central or an approved mirror can reach the plugin marker. |
-| Gradle finds the plugin but cannot resolve `topplecat-junit:0.5.0` | Check `dependencyResolutionManagement.repositories` and inspect the module's `testRuntimeClasspath`. |
+| Gradle finds the plugin but cannot resolve `topplecat-junit:0.6.0` | Check `dependencyResolutionManagement.repositories` and inspect the module's `testRuntimeClasspath`. |
 | Contract compilation reports a missing compiler, wrong release, or unsupported class version | Check `./gradlew --version`, `javaToolchains`, the JDK 25 daemon, and the Java 25 toolchain and release target. |
+
+## Try an unpublished ToppleCat source checkout
+
+Use a local composite build only when you need to try a ToppleCat source
+checkout. Put the adopting project beside the checkout:
+
+```text
+workspace/
+  topplecat/
+  acceptance-consumer/
+```
+
+In `acceptance-consumer/settings.gradle.kts`, keep the existing repositories,
+repository mode, project name, and module includes. Add the included build to
+`pluginManagement` before its repositories, then add the JUnit substitution:
+
+```kotlin
+pluginManagement {
+    includeBuild("../topplecat")
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+    }
+}
+
+includeBuild("../topplecat") {
+    dependencySubstitution {
+        substitute(module("io.github.samzhu.topplecat:topplecat-junit"))
+            .using(project(":topplecat-junit"))
+    }
+}
+
+rootProject.name = "acceptance-consumer"
+```
+
+Keep the existing plugin declaration and `testImplementation` coordinate for
+`topplecat-junit:0.6.0`. The composite substitutes both with the included
+source projects. Do not add API-description settings or dependencies. The
+same settings pattern appears in the repository's API description example.
+
+Run `help` from the adopting project root with its wrapper and `--info`:
+
+```bash
+./gradlew help --info
+```
+
+Successful plugin resolution includes lines like these:
+
+```text
+> Configure project :topplecat:topplecat-gradle-plugin
+Registering project ':topplecat:topplecat-gradle-plugin' in composite build. Will substitute for module 'io.github.samzhu.topplecat:topplecat-gradle-plugin'.
+Resolved plugin [id: 'io.github.samzhu.topplecat']
+```
+
+Check JUnit separately with `dependencyInsight`:
+
+```bash
+./gradlew dependencyInsight \
+    --configuration testRuntimeClasspath \
+    --dependency io.github.samzhu.topplecat:topplecat-junit
+```
+
+The selected component must be `project :topplecat:topplecat-junit (by composite build)`.
+With Maven resolution, the report instead selects the published module
+coordinate. A version string alone does not identify the source. This local
+trial does not establish what Maven Central or another repository publishes.
+Ordinary adopters should use the Maven Central setup above and do not need a
+composite build.
 
 ## Install or update the project skill safely
 
@@ -240,7 +331,7 @@ npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agen
 
 Review the installer output and the project diff. Compare the new skill with
 the saved copy before merging local instructions. Check that `SKILL.md`
-declares ToppleCat 0.5.0, then commit the skill and `skills-lock.json`
+declares ToppleCat 0.6.0, then commit the skill and `skills-lock.json`
 together. Start a new Codex session if the skill list does not refresh.
 
 ## Set up a framework contributor checkout

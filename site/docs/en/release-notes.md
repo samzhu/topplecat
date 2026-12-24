@@ -1,6 +1,6 @@
 ---
-title: ToppleCat 0.5.0 release notes
-description: Share reviewed Java table definitions and refresh them with an explicit schema task.
+title: ToppleCat 0.6.0 release notes
+description: Follow API operations and checks in BDD order, reuse existing descriptions and protect reviewed GraphQL queries.
 page_id: release-notes
 language_code: en
 language_name: English
@@ -15,49 +15,70 @@ copy_label: Copy Markdown
 copied_label: Copied
 ---
 
-# ToppleCat 0.5.0 {#current-release}
+# ToppleCat 0.6.0 {#current-release}
 
-After a Liquibase migration grows `email` from `VARCHAR(120)` to `VARCHAR(254)`, run `./gradlew toppleCatSchema` once.
+Follow a sign-in from the first 401 to the account readback in one offline report, and reuse the project's API descriptions without copying them into each test.
 
-Before committing, review the generated diff and related Specs. For example, check sign-in and account settings when they share the account table. The acceptance checks still compare the response and independently read back the stored email.
+## Upgrade a sealed contract safely {#upgrade-a-sealed-contract-safely}
 
-## Share table definitions
+The seal includes the ToppleCat version. Older seals and generated report data cannot be reused as evidence for this version.
 
-Put `@SpecTable` on a Java class under `src/test/java`, then reference it from acceptance classes with `@SpecTables`. Spec Review links each Spec to its tables and links each table back only to Specs in the selected Review bundle. Inline `@SpecTable` remains supported.
+1. Before upgrading, the Reviewer runs `./gradlew toppleCatRestore` with the **installed version** in a protected checkout. Back up reviewer sources privately. If the old state is unreadable, recover the approved source with its original tools first.
+2. Update the Gradle plugin and `topplecat-junit` together to `0.6.0`. Update the project copy of `topplecat-acceptance` and review local changes.
+3. Run `./gradlew toppleCatCheck` and `./gradlew toppleCatReview`. Inspect the full contract, its policy and referenced query files. Only after an authorized review, run `./gradlew toppleCatReseal`. For a first seal, use `./gradlew toppleCatSeal`.
+4. Run `./gradlew toppleCatVerify`. Read the new Verification Report and `build/topplecat/evidence.json`. Verify never updates the seal.
 
-Referenced Java sources enter the complete Mechanical Seal, even when Review selects one class. Changing sealed table content requires Review and Reseal. A table describes structure; it does not add assertions or prove database behavior.
+The retired Markdown `--spec` option remains unsupported. Use `--test-class` for a class in Review or Verify. Only Verify accepts `--ac` for a single acceptance condition.
 
-## Refresh the table catalog
+## See which request supplied each value
 
-Run `./gradlew toppleCatSchema`, or qualify the task path for a subproject. No schema block is needed. The task checks main resources and declared PostgreSQL driver evidence without resolving project dependencies, starting Spring, or running tests.
+In the [sign-in example](https://github.com/samzhu/topplecat/tree/0.6.0/docs/examples/operation-checks), `username=bob` belongs to the form POST. A later `GET /api/v1/me` uses the session cookie. The 401, redirects and 200 appear beside the operations that produce them. A check for a field in the returned form belongs to the response.
 
-Migration-based capture needs one unambiguous Liquibase entry under main resources and PostgreSQL JDBC declared on the main runtime. When those are present, a Docker-compatible runtime is required.
+Use `@Operation` and `@OperationInput` to group a case in BDD order. Keep literal expectations in the case row and verify each complete expected key with `c.verify(...)`. For a comparison, record just the relevant fields with `step().observe(...)`. A failing `@OperationCheck` identifies both sides of a comparison such as response `userId` versus `user_account.user_id`. Checks also distinguish nonblank text, whole-string regex matches, searches and prefix matches. Missing operands cannot pass by negation.
 
-ToppleCat applies migrations in its own disposable PostgreSQL instance with separate pinned capture dependencies. It does not use the project's `DataSource`, credentials, or test runtime. Liquibase-owned tables are excluded from the generated catalog. See the [authoring guide](https://github.com/samzhu/topplecat/blob/0.5.0/docs/guide/authoring.md#share-table-definitions-and-refresh-them) for setup and troubleshooting.
+Review shows declarations. Verify adds recorded results and differences for that run. The test still has to observe the actual request. Use synthetic examples and keep reports private. Masking covers recognized credentials only.
 
-An empty `namespaces` setting discovers application namespaces and excludes internal, extension-owned, and Liquibase tables. The task generates all returned tables unless `shareableTables` narrows the output. Without migrations or a snapshot it succeeds as unmanaged.
+## Reuse local API descriptions
 
-For offline JSON snapshot import, set `snapshotFile`, `namespaces`, and `shareableTables`. Check, test, Review, and Verify do not start capture. Private inventory and reports stay under `build/topplecat/schema/`. Failed capture preserves handwritten files and the previous generated set. Review generated Java changes before committing; do not edit generated files by hand. Schema differences do not change a Gate verdict.
+The [REST and GraphQL examples](https://github.com/samzhu/topplecat/tree/0.6.0/docs/examples/api-descriptions) reuse OpenAPI annotations on supported Spring MVC routes and DTOs, including a record inside `ResponseEntity<T>`. Before a controller exists, Review can name a unique matching compiled interface in the same module. Confirm that it belongs to the intended service. A matching controller takes precedence.
 
-## Keep the full contract sealed
+For GraphQL, the local schema can explain selected fields. The case still decides that `role` must equal `MANAGER`. If the response says `VIEWER`, Verify shows that difference. Ambiguous descriptions are omitted. Keep the project's code generator, HTTP client and logging configuration. Review reads compiled output without starting Spring or sending a request.
 
-The retired Markdown `--spec` option remains unsupported. Review and Verify can select a Java test class with `--test-class`; Verify can select ACs with `--ac`. `toppleCatSeal` always seals the complete contract.
+## Protect the query that was reviewed
 
-## Upgrade
+In a public Step, select a test document directly with `ToppleGraphQl.document("Create")` or the supported Spring `GraphQlClient.documentName(...)` call. Keep one matching `.graphql` or `.gql` file under `src/test/resources/graphql-documents/`.
 
-Use `0.5.0` for both the Gradle plugin and JUnit library coordinates. Existing inline `@SpecTable` declarations remain supported. Migrate retired `--spec` selections to `--test-class` or, for Verify, `--ac`.
+The seal covers confirmed query bytes across the full contract, even for a scoped Verify. A byte mismatch fails integrity before JUnit. If the effective resource cannot be confirmed, integrity is incomplete and execution stops. Inspect the source, processed copy and runtime resource. Changing only API description text in the service does not require a new seal.
+
+## Understand which mutation checks completed
+
+When public cases pass but PIT cannot finish checking the original program, the cases retain their results and the Mutation Gate is incomplete. Managed PIT preserves Gradle's test classpath order so a dependency's `graphql/` directory cannot jump ahead of the application's schema through path sorting.
+
+Progress shows elapsed time and results received. The report counts distinct changes separately from the acceptance conditions that missed them. PIT's `RUN_ERROR` records an execution error for a change. Inspect the current technical evidence before attributing a cause or crediting a test.
+
+## Share table definitions across Specs
+
+Upgrading from 0.4.0 also brings `@SpecTables`. When `email` grows from `VARCHAR(120)` to `VARCHAR(254)`, review a shared definition once. Inline `@SpecTable` remains supported.
+
+Run `./gradlew toppleCatSchema` explicitly to refresh generated definitions. Automatic rebuild needs an unambiguous Liquibase root, a PostgreSQL driver declared for the main runtime and a Docker-compatible runtime. It uses a disposable database. For an offline JSON snapshot, set `snapshotFile`, `namespaces` and `shareableTables`. Review the generated diff. Tests still need to check stored values independently.
 
 ## Requirements {#jdk-25}
 
-Run Gradle with JDK 25. Consumer acceptance source must target Java 25. A schema rebuild requires a Docker-compatible runtime when migrations need to be applied.
+Run Gradle on JDK 25 and target Java 25 for acceptance source. The project retains its four-module layout. No extra task or dependency is required to reuse API descriptions.
+
+Tools reading generated JSON should check the schema identifiers `topplecat.compiler-scenario.v3`, `topplecat.contract-definition.v4`, `topplecat.verification-run.v2`, `topplecat.review-view.v10` and `topplecat.verification-view.v13`. Formal evidence retains `topplecat.evidence.v2`.
 
 ## Remove previous reports manually {#manual-output-cleanup}
 
-Before upgrading, remove stale Spec Review HTML and `evidence.json` under `build/topplecat/`. Keep Reviewer Custody and project source files. Run Check and Review after upgrading, then Verify to create current-run evidence.
+Remove stale report output and `evidence.json` under `build/topplecat/` by hand. Preserve Reviewer Custody and project sources. Regenerate Review and Verify for the current contract.
 
 ## Full changelog
 
-[Compare 0.4.0 and 0.5.0](https://github.com/samzhu/topplecat/compare/0.4.0...0.5.0)
+[Compare 0.4.0 and 0.6.0](https://github.com/samzhu/topplecat/compare/0.4.0...0.6.0) · [Changes since the 0.5.0 tag](https://github.com/samzhu/topplecat/compare/0.5.0...0.6.0)
+
+## 0.5.0 release notes {#release-050}
+
+[0.5.0 release notes](https://github.com/samzhu/topplecat/blob/0.5.0/docs/releases/0.5.0.md)
 
 ## 0.4.0 release history {#release-040}
 

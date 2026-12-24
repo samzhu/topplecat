@@ -1,40 +1,30 @@
 ---
 name: topplecat-product-design
-description: Frame ToppleCat product behavior. Use when reviewing a change proposal, designing a feature or optimization, or preparing an implementation handoff; also use when another skill needs a Product Frame.
+description: Frame ToppleCat product behavior. Use when reviewing a change proposal, designing a feature or optimization, preparing an implementation handoff, or supplying a Product Frame to another skill.
 ---
 
 # ToppleCat product design
 
-Build a **Product Frame** before discussing solutions. Treat the repository's
-current-product documents, code, and tests as the source of truth; this skill
-defines the design process, not product facts.
+Build a **Product Frame** before discussing solutions. Ground product facts
+in the current documents, code and tests.
 
 ## 1. Reconstruct the current product
 
-Read `DEVELOPMENT.md`, `GLOSSARY.md`, and
-`docs/product.md` completely, then follow the relevant task-map rows. The
-Product definition is canonical for product fit, audience, use moments, and
-responsibility boundaries.
+Read `DEVELOPMENT.md`, `GLOSSARY.md` and `docs/product.md` completely. Follow
+the task map. The Product definition governs fit, audience and ownership.
 
 For a supported-behavior change, also read `README.md`, `docs/architecture.md`,
 `docs/guide/authoring.md`, and `docs/guide/verification-and-evidence.md`
 completely.
 
-Read `docs/design/README.md`, every relevant design record, and the affected
-implementation seams and tests. Treat architecture and guides as implemented
-behavior. Every retained design record is `Accepted` and describes intended
-behavior only. Surface any conflict among documents, code, and tests before
-continuing.
-
-Complete this step only when the current behavior, authoritative input, human
-responsibility, ToppleCat boundary, affected artifact or safeguard, information
-audience, and existing implementation seam are all identified from evidence.
+Read `docs/design/README.md`, relevant records, implementation and tests.
+Architecture and guides describe implemented behavior. `Accepted` records
+describe planned work. Stop and identify conflicts before proceeding.
 
 ## 2. Present the Product Frame
 
-Present this frame before proposing a solution or asking the user to repeat a
-product decision. Keep each field to one or two sentences unless a source
-conflict needs more detail:
+Present the frame before solutions. Use one or two sentences per field.
+Reuse decisions the human has already made.
 
 - **Human problem and visible outcome**
 - **Primary user and use moment**
@@ -42,14 +32,13 @@ conflict needs more detail:
 - **Authoritative inputs and their human or external owner**
 - **What ToppleCat owns**
 - **What remains outside ToppleCat**
-- **Project and infrastructure boundary:** For every proposal, apply the
+- **Project and infrastructure boundary** — Apply the
   [responsibility boundary](../../../docs/product.md#responsibility-boundary).
-  Identify its project tests, infrastructure, external workflow, and product
-  behavior. Ask what remains if a named dependency or service is replaced or
-  removed. For example, if a sign-in sample replaces PostgreSQL or Testcontainers
-  with another database, a readback API, or an in-memory store, classify its
-  setup, observations, and assertions by owner. Do not prescribe a technology
-  or add a compatibility claim.
+  Identify who owns setup, observations, assertions and workflow. Which claims
+  still hold if the project replaces a database query with a readback API?
+  Do not prescribe a technology or add a compatibility claim.
+- **Adoption cost and readability** — What must the author maintain twice?
+  What can the Reviewer understand from one case without opening source?
 - **Affected safeguard, Gate, evidence, report, and audience**
 - **Existing implementation seam**
 - **Sources read**
@@ -66,36 +55,49 @@ Catalog, and Executable Contract. Structural comparisons cannot establish
 behavior or change a Gate. The default refresh needs one main-resource
 Liquibase root and declared supported PostgreSQL driver evidence. The plugin
 owns an isolated rebuild and never uses project databases or tests. Explicit
-snapshots are manual inputs; the Adopting Project chooses definitions to commit.
+snapshots are manual inputs. The Adopting Project chooses definitions to commit.
 
-Complete this step only when every field has an evidence-backed statement or
-is explicitly marked not applicable, and no question is already answered by
-the repository.
+Support each field with evidence or mark it inapplicable.
+
+### Check the author's work and the reader's experience
+
+For authoring or report changes, read one HTML case in authored BDD order
+(Given/When/Then/And). Can a reader locate each input, its value, the expected
+response and the comparison? In Verify, show where observed results differ.
+Keep Java and technical evidence available for inspection.
+
+Keep original field names. Show direction, location and format so readers
+can tell a login POST's `username` form field from a JSON member. A session GET
+does not inherit the input. Separate checks computed from returned HTML
+from API fields. Show both sources and the relationship for cross-step
+checks. Respect redaction and leave unobserved details unknown.
+
+The Adopting Project owns API generation, tests, clients, authentication,
+data access and logging. Reuse unambiguous OpenAPI and GraphQL descriptions.
+Distinguish interface declarations in Review from registered routes.
+Avoid application startup, live documentation generation and HTTP interception.
+Only project checks establish behavior. Justify extra annotations, dependencies
+and settings. Compare edit counts for one API change with identical assertions.
+ToppleCat renders reports. Never require handwritten HTML or CSS.
 
 ## 3. Resolve the design branch
 
 For an explanation or review, answer from the Product Frame without changing
 the repository.
 
-For a proposal, apply the canonical record's Product-fit gate first. State
-which core use moment improves, why mechanical verification needs ToppleCat to
-own the behavior instead of a human, project test, or external workflow, and
-which authority or information boundary it affects. When the proposal belongs
-elsewhere, name the correct owner and close the ToppleCat design branch.
+Apply the Product-fit gate first. Identify the use moment, why verification
+requires ToppleCat ownership and which authority or information boundaries
+change. If another party owns the work, name it and close this branch.
 
-For a product-fit proposal, compare the smallest viable designs with the same
-concrete example. Preserve independent product dimensions and information
-audiences. Use official primary sources only when an external tool's semantics
-or another current fact is necessary, and preserve that source's official
-terms.
+Compare minimal designs using one example. Preserve independent safeguards
+and audiences. For external semantics and current facts, consult
+official primary sources and retain their terms.
 
 Ask one to three concrete questions at a time only when the answer changes a
 valid design. Continue until no unresolved choice would change visible
 behavior, evidence meaning, policy ownership, or information exposure.
 
-Complete this step only when the product-fit verdict is explicit and the
-selected direction and rejected alternatives have explicit boundary and
-evidence consequences.
+State the verdict and each option's effect on ownership and evidence.
 
 ## 4. Record and hand off the decision
 

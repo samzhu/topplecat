@@ -30,9 +30,6 @@ import publicAcceptance640 from "./assets/demonstrations/public-acceptance-640.j
 import publicAcceptance1280 from "./assets/demonstrations/public-acceptance-1280.jpg";
 
 const repositoryUrl = "https://github.com/samzhu/topplecat";
-const docsUrl = `${import.meta.env.BASE_URL}docs/`;
-const verificationGuideUrl =
-  `${import.meta.env.BASE_URL}docs/verification-and-evidence/`;
 const acceptanceSkillUrl =
   `${repositoryUrl}/tree/main/.agents/skills/topplecat-acceptance`;
 const consumerSetupUrl =
@@ -40,16 +37,14 @@ const consumerSetupUrl =
 const specKitUrl = "https://github.com/github/spec-kit";
 const superpowersUrl = "https://github.com/obra/superpowers";
 const engineeringSkillsUrl = "https://github.com/mattpocock/skills/tree/main";
-const gettingStartedUrl =
-  `${import.meta.env.BASE_URL}docs/getting-started/`;
-const pluginLine = 'id("io.github.samzhu.topplecat") version "0.5.0"';
+const pluginLine = 'id("io.github.samzhu.topplecat") version "0.6.0"';
 const gradleSetup = `plugins {
     java
     ${pluginLine}
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.6.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -167,6 +162,7 @@ const copyByLocale = {
       heading: "Problems ToppleCat can catch",
       summary:
         "Each example starts with a feature that looks done, then shows the issue a check finds.",
+      sample: "Run these five JUnit examples",
       sectionLabel: "Other demonstrations",
       syntheticLabel: "Simulated example",
       open: "Open demonstration",
@@ -190,71 +186,66 @@ const copyByLocale = {
           id: "hidden-tests",
           label: "Hidden Tests",
           detailLabel: "Reviewer-chosen cases",
-          title: "The public answer passed. A different legal checkout did not.",
-          summary:
-            "One public checkout example received its discount. Another legal example exposed an implementation that only handled the answer it had seen.",
+          title: "A 20% discount passes the first example.",
+          summary: "A $500 order gets the right discount by coincidence. A second order exposes the mistake.",
           gate: "REVIEWER_JUNIT",
           verdict: "FAIL",
-          changed:
-            "The clean baseline was changed so it handled the visible checkout example but did not apply the same discount rule to another legal checkout.",
-          observed:
-            "The public example passed, but another legal example produced a different result. Hidden Tests attributed the mismatch to the same public Acceptance Method.",
-          supports:
-            "This supports that the implementation does not satisfy the public rule as a general rule.",
-          cannotProve:
-            "One extra example cannot find every shortcut. It does not reveal whether the Implementation Agent was lazy, deceptive, or acting with any other intent, and it does not prove every rule is complete.",
+          changed: "The service takes 20% off each cart with SAVE100. The agreed discount is a fixed $100.",
+          observed: "The public $500 order gets $100 off. For $800, the service takes off $160 and charges $640. The expected total is $700.",
+          supports: "A second valid example shows the implementation violates the same fixed-discount rule.",
+          cannotProve: "Other amounts and rules still need their own checks.",
         },
         {
           id: "public-acceptance",
           label: "Public Acceptance",
           detailLabel: "The public rule",
-          title: "The written public rule fails immediately.",
-          summary: "The basic public example does not meet the rule written into the Executable Contract.",
+          title: "The coupon gives no discount.",
+          summary: "A $500 cart with SAVE100 should cost $400. The receipt still says $500.",
           gate: "JUNIT",
           verdict: "FAIL",
-          changed: "The delivery was evaluated against the public checkout rule.",
-          observed: "The public Acceptance Method returned a result that did not meet its authored rule.",
-          supports: "This supports that the delivery does not meet the public rule in the contract.",
-          cannotProve: "It does not reveal intent or prove behavior for every other input.",
+          changed: "The example service returns a zero discount even when the cart uses SAVE100.",
+          observed: "The public check expected $100 off and a total of $400. The receipt shows $0 off and a total of $500.",
+          supports: "The service failed this public checkout example.",
+          cannotProve: "This example alone cannot explain why the code changed.",
         },
         {
           id: "property-based-testing",
           label: "Property-Based Testing",
           detailLabel: "The approved invariant",
-          title: "A generated legal input finds a counterexample.",
-          summary: "Examples missed a legal range that violated the approved invariant.",
+          title: "A generated cart exposes a shortcut.",
+          summary: "The service handles the familiar totals but misses another valid cart.",
           gate: "PROPERTY",
           verdict: "FAIL",
-          changed: "The delivery was checked against a human-approved invariant across bounded generated inputs.",
-          observed: "Property-Based Testing encountered a legal generated input that violated the invariant.",
-          supports: "This supports that the visible examples missed a legal range of behavior.",
-          cannotProve: "One counterexample is evidence, not proof of every unstated business rule.",
+          changed: "The test generates subtotals from $100 to $2,000. The service gives the discount only for three familiar subtotals.",
+          observed: "A cart worth $100 gets no discount. That one counterexample breaks the fixed-discount rule.",
+          supports: "Passing the listed examples still leaves a gap in the range.",
+          cannotProve: "Generated cases cover only the declared rule and input range.",
         },
         {
           id: "mutation-testing",
           label: "Mutation Testing",
           detailLabel: "A changed implementation",
-          title: "A temporary code change survives its acceptance method.",
-          summary: "The attributed public Acceptance Method still passed after a temporary production-behavior change.",
+          title: "The test misses a change from subtraction to addition.",
+          summary: "The test calculates its own receipt, so it misses a change to the service total.",
           gate: "MUTATION",
           verdict: "FAIL",
-          changed: "ToppleCat temporarily changed production behavior using the managed mutation profile for the selected public Acceptance Method.",
-          observed: "That unchanged public Acceptance Method still passed the attributed temporary change.",
-          supports: "This supports that the Acceptance Method did not distinguish that temporary production change.",
-          cannotProve: "It does not mean the unchanged production program already contains that bug, and it does not provide a project-wide score.",
+          changed: "PIT temporarily changes the service calculation from subtotal minus discount to subtotal plus discount.",
+          observed: "PIT reports SURVIVED. The covering tests did not detect this change.",
+          supports: "Check the receipt returned by the service. Computing a replacement receipt hid the mistake.",
+          cannotProve: "This identifies a weakness in the check. The original service may still be correct.",
         },
         {
           id: "contract-integrity",
           label: "Contract Integrity",
           detailLabel: "The sealed question",
-          title: "The sealed contract changed before Verify.",
-          summary: "The approved question no longer matched the Mechanical Seal, so downstream judgment stopped.",
+          title: "An expected value changed after sealing.",
+          summary: "Verify stops before running JUnit when the agreed discount changes.",
           gate: "CONTRACT_INTEGRITY",
           verdict: "FAIL",
-          changed: "The content checked at Verify no longer matched the previously sealed Executable Contract or verification policy.",
-          observed: "Contract Integrity refused to treat the changed content as the approved question, and downstream safeguards were recorded as INCOMPLETE.",
-          supports: "This supports that ToppleCat refused to make downstream evidence count from a changed contract.",
-          cannotProve: "It does not identify a production defect or Implementation Agent intent, and the unexecuted safeguards are not functional failures.",
+          changed: "After Seal, the demo changes the expected discount from $100 to $99 in a public case.",
+          observed: "Contract Integrity finds the difference. JUnit does not run and the later checks have no result to assess.",
+          supports: "The contract differs from the version handed to the implementation agent.",
+          cannotProve: "This run cannot tell whether the implementation satisfies the original rule.",
         },
       ],
     },
@@ -275,13 +266,13 @@ const copyByLocale = {
         {
           title: "Spec Review",
           detail:
-            "Before handoff, the reviewer reads one page per Java acceptance class with Javadoc, Scenario Steps, public and reviewer rows, Properties, and the source of the checks.",
+            "Read each case in Given, When, Then order. See where a form field is sent, which response is expected and how the test checks it. Matching OpenAPI and GraphQL descriptions explain the fields.",
           className: "contract",
         },
         {
           title: "Verification Report",
           detail:
-            "After Verify, the reviewer sees plain outcomes first. Failed cases put input, expected, and actual differences before execution details, while canonical Gate and PIT evidence stays available for audit.",
+            "If a case expects MANAGER and receives VIEWER, follow the difference to the operation and its Java check. Inspect the Gate verdict and PIT evidence for the same run.",
           className: "evidence",
         },
       ],
@@ -338,7 +329,7 @@ const copyByLocale = {
         "ToppleCat works alongside any SDD workflow: keep using Spec Kit, Superpowers, Matt Pocock skills, or your own project skills. Your workflow owns the Spec and delivery decision; the ToppleCat acceptance skill turns chosen conditions into Java/JUnit checks that can run.",
       workflowLinksLabel: "Workflow and skill references",
       setupKicker: "1. Install ToppleCat and the acceptance skill",
-      setupBody: "Use version 0.5.0 for the plugin and JUnit library. Add Maven Central to both repositories, run Gradle with JDK 25, and target Java 25 for acceptance source.",
+      setupBody: "Use version 0.6.0 for the plugin and JUnit library. Add Maven Central to both repositories, run Gradle with JDK 25, and target Java 25 for acceptance source.",
       setupReference: "Groovy, Kotlin, and multi-module setup",
       copy: "Copy build.gradle.kts",
       copied: "Copied",
@@ -446,6 +437,7 @@ const copyByLocale = {
       heading: "ToppleCat 抓得到哪些問題",
       summary:
         "每個案例都從一個看起來做完的功能開始，再看看檢查怎麼找出問題。",
+      sample: "執行這五個 JUnit 範例",
       sectionLabel: "其他示範",
       syntheticLabel: "模擬案例",
       open: "開啟示範",
@@ -469,66 +461,66 @@ const copyByLocale = {
           id: "hidden-tests",
           label: "Hidden Tests／隱藏測試",
           detailLabel: "換一個合法情境",
-          title: "公開案例過了，換個合法金額就失敗。",
-          summary: "公開案例有折扣，但另一筆合法訂單沒有。程式只記住了它看過的例子。",
+          title: "打八折，竟然通過了第一個案例。",
+          summary: "500 元的訂單剛好折了 100 元，換個金額就露出問題。",
           gate: "REVIEWER_JUNIT",
           verdict: "FAIL",
-          changed: "程式只對公開範例給折扣；另一筆同樣符合條件的訂單沒有。",
-          observed: "公開範例通過，但 1,300 元的訂單沒有折扣。",
-          supports: "折扣規則只在公開範例成立。",
-          cannotProve: "這不代表所有漏網情況都已經找到了。",
+          changed: "SAVE100 約定固定折 100 元，程式卻對每筆訂單打八折。",
+          observed: "公開案例 500 元折了 100 元。換成 800 元，程式折了 160 元，實收 640 元，預期應收 700 元。",
+          supports: "同一條固定折扣規則，換一筆合法金額就能抓到錯誤。",
+          cannotProve: "其他金額與規則仍要分別檢查。",
         },
         {
           id: "public-acceptance",
           label: "Public Acceptance／公開驗收",
           detailLabel: "規格裡寫的驗收條件",
-          title: "規格裡的條件，馬上就抓到錯。",
-          summary: "滿 1,000 元該有折扣，實際上卻沒有。",
+          title: "用了折價券，金額卻沒變。",
+          summary: "500 元的購物車使用 SAVE100，應付 400 元，收據卻寫 500 元。",
           gate: "JUNIT",
           verdict: "FAIL",
-          changed: "用一筆滿 1,000 元的訂單跑公開驗收。",
-          observed: "應折 100 元，實際折 0 元。",
-          supports: "規格裡的驗收條件沒有被滿足。",
-          cannotProve: "這不代表每一筆訂單都會出錯。",
+          changed: "讓範例服務在使用 SAVE100 時仍回傳零折扣。",
+          observed: "預期折 100 元、應付 400 元。實際折 0 元、應付 500 元。",
+          supports: "這筆訂單的收據違反了公開案例的約定。",
+          cannotProve: "單靠這個案例無法判定程式為何改動。",
         },
         {
           id: "property-based-testing",
           label: "Property-Based Testing／性質導向測試",
           detailLabel: "自動找邊界",
-          title: "自動產生的測試，找到一筆出錯訂單。",
-          summary: "一般案例沒碰到這個範圍，付款金額卻在這裡變成負數。",
+          title: "自動產生的訂單，找出漏掉的金額。",
+          summary: "程式只處理三個熟悉的金額，換一筆合法訂單就失敗。",
           gate: "PROPERTY",
           verdict: "FAIL",
-          changed: "讓測試自動產生 0 到 99 的訂單金額。",
-          observed: "金額為 0 時，付款金額變成負數。",
-          supports: "一般案例漏掉了這個邊界。",
-          cannotProve: "這不代表所有業務規則都已經測完。",
+          changed: "在 100 到 2,000 元之間產生訂單，逐筆檢查 SAVE100 是否固定折 100 元。",
+          observed: "金額為 100 元時沒有折扣。光是這個反例就違反了固定折扣規則。",
+          supports: "列出的案例雖然都通過，其他合法金額仍有漏洞。",
+          cannotProve: "測試只涵蓋已宣告的規則與輸入範圍。",
         },
         {
           id: "mutation-testing",
           label: "Mutation Testing／突變測試",
           detailLabel: "改壞程式再重跑",
-          title: "程式被改壞了，測試還是過。",
-          summary: "折扣門檻被悄悄改掉，原本的驗收測試沒有發現。",
+          title: "減法變加法，測試沒發現。",
+          summary: "測試自己算出一張收據，漏掉了服務回傳的金額變化。",
           gate: "MUTATION",
           verdict: "FAIL",
-          changed: "暫時改掉折扣門檻，再重跑同一個驗收測試。",
-          observed: "門檻改壞了，測試還是通過。",
-          supports: "這個測試沒有抓到門檻的變化。",
-          cannotProve: "這不代表原本的程式就有這個錯。",
+          changed: "PIT 暫時把服務中的「小計減折扣」改成「小計加折扣」。",
+          observed: "PIT 回報 SURVIVED，執行到這行的測試都沒抓到變更。",
+          supports: "應該核對服務真正回傳的收據。測試自己重算，反而掩蓋了錯誤。",
+          cannotProve: "這次找到的是驗收測試的弱點，原來的服務仍可能正確。",
         },
         {
           id: "contract-integrity",
           label: "Contract Integrity／契約完整性",
           detailLabel: "封存後被改動",
-          title: "封存後被改過，這次驗證不算。",
-          summary: "契約和封存版本不同，後面的檢查不再可信。",
+          title: "封存後，預期折扣被改了。",
+          summary: "驗收約定有變動，Verify 在 JUnit 執行前就停下。",
           gate: "CONTRACT_INTEGRITY",
           verdict: "FAIL",
-          changed: "封存後，驗收契約被改過。",
-          observed: "版本對不上，後面的檢查停止。",
-          supports: "改過的契約不能拿來做這次判定。",
-          cannotProve: "這不代表產品程式有錯。",
+          changed: "在封存後，將公開案例的預期折扣從 100 元改成 99 元。",
+          observed: "契約完整性檢查發現差異，JUnit 沒有執行，後續檢查也無從判定。",
+          supports: "目前契約與交付給實作 Agent 的版本不同。",
+          cannotProve: "這一輪無法判定實作是否符合原本的規則。",
         },
       ],
     },
@@ -549,13 +541,13 @@ const copyByLocale = {
         {
           title: "Spec Review",
           detail:
-            "交付前，審閱者可按 Java 驗收類別閱讀 Javadoc、情境步驟、公開與隱藏案例、Properties 及斷言程式碼。",
+            "按 Given、When、Then 逐案閱讀。看清楚表單欄位送到哪裡、預期收到什麼，以及測試怎麼核對。能明確配對時，頁面會沿用 OpenAPI 和 GraphQL 的欄位說明。",
           className: "contract",
         },
         {
           title: "Verification Report",
           detail:
-            "Verify 後會先顯示白話結果。案例失敗時，先列出輸入、預期與實際差異，再提供執行細節；Canonical Gate 與 PIT 證據仍可展開稽核。",
+            "預期 MANAGER 卻收到 VIEWER 時，可從差異追到對應的操作和 Java 斷言，再檢視同一輪的 Gate 判定與 PIT 證據。",
           className: "evidence",
         },
       ],
@@ -565,7 +557,7 @@ const copyByLocale = {
       heading: "開發維持快速，驗證維持嚴格。",
       body:
         "人選擇 Spec 並完成規則。ToppleCat 把這些 AC 連結到可執行 Java，維持已接受的契約不變，並檢驗 agent 的完成宣稱。",
-      guide: "閱讀驗證指南（英文）",
+      guide: "閱讀驗證指南",
       steps: [
         {
           command: "toppleCatCheck",
@@ -611,7 +603,7 @@ const copyByLocale = {
         "ToppleCat 可以和任何 SDD 工作流一起用。Spec Kit、Superpowers、Matt Pocock skills，或你自己專案裡的 skills 都照常用；工作流負責 Spec 和交付決定，ToppleCat acceptance skill 則把選定的條件寫成可執行的 Java/JUnit 檢查。",
       workflowLinksLabel: "工作流與 skill 參考",
       setupKicker: "1. 安裝 ToppleCat 與 acceptance skill",
-      setupBody: "Gradle plugin 和 JUnit library 都使用 0.5.0。兩處 repository 請加入 Maven Central，使用 JDK 25 執行 Gradle，並以 Java 25 編譯 acceptance source。",
+      setupBody: "Gradle 外掛與 JUnit 套件都用 0.6.0。外掛和相依套件的儲存庫都要加入 Maven Central。請用 JDK 25 執行 Gradle，並以 Java 25 編譯驗收測試。",
       setupReference: "Groovy、Kotlin 與多模組設定",
       copy: "複製 build.gradle.kts",
       copied: "已複製",
@@ -796,6 +788,7 @@ function DemonstrationModal({ demonstration, copy, dialogRef, onClose, onOpenIma
           <section className="dialog-verdict-layer">
             <h3>{copy.layers.verdict}</h3>
             <p><strong>{copy.problemFound}</strong></p>
+            <p><code>{demonstration.gate}={demonstration.verdict}</code></p>
           </section>
           <section>
             <h3>{copy.layers.supports}</h3>
@@ -857,6 +850,9 @@ function App() {
   const evidenceImageDialogRef = useRef(null);
   const evidenceImageOpenerRef = useRef(null);
   const copy = copyByLocale[locale];
+  const docsUrl = `${import.meta.env.BASE_URL}docs/${locale === "zh-TW" ? "zh-TW/" : ""}`;
+  const verificationGuideUrl = `${docsUrl}verification-and-evidence/`;
+  const gettingStartedUrl = `${docsUrl}getting-started/`;
   const primaryDemonstration = copy.demonstrations.stories.find(
     (demonstration) => demonstration.id === "public-acceptance",
   );
@@ -1219,6 +1215,9 @@ function App() {
           <p className="kicker">{copy.demonstrations.kicker}</p>
           <h2 id="demonstrations-heading">{copy.demonstrations.heading}</h2>
           <p className="section-summary">{copy.demonstrations.summary}</p>
+          <a className="text-link" href={`${repositoryUrl}/blob/main/samples/junit-cart-orders/${locale === "zh-TW" ? "README.zh-TW.md" : "README.md"}`}>
+            {copy.demonstrations.sample} <Arrow />
+          </a>
         </div>
 
         <div className="demonstration-feature">

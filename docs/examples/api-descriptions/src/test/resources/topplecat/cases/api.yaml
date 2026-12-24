@@ -1,0 +1,19 @@
+- acId: AC-SESSION-001
+  caseId: login-alice
+  inputs: { username: alice }
+  expected:
+    beforeLogin: { status: 401, hasSessionCookie: false }
+    signIn: { status: 204, usernameLocation: FORM }
+    afterLogin: { status: 200, hasSessionCookie: true }
+- acId: AC-SESSION-001
+  caseId: login-bob
+  inputs: { username: bob }
+  expected:
+    beforeLogin: { status: 401, hasSessionCookie: false }
+    signIn: { status: 204, usernameLocation: FORM }
+    afterLogin: { status: 200, hasSessionCookie: true }
+- acId: AC-REST-001
+  caseId: workspace-new
+  inputs: { locale: "zh-TW", name: "專案花園" }
+  expected:
+    create: { status: 200, name: "專案花園", role: MANAGER }

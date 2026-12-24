@@ -1,0 +1,18 @@
+type Query {
+  "查詢目前的工作區"
+  workspace: Workspace
+}
+
+type Mutation {
+  "建立工作區"
+  createWorkspace(name: String!): Workspace
+}
+
+type Workspace {
+  "工作區識別碼"
+  id: ID!
+  "工作區名稱"
+  name: String!
+  "目前使用者的角色"
+  role: String!
+}

@@ -23,6 +23,10 @@ Use the [consumer setup reference](https://github.com/samzhu/topplecat/blob/main
 for runnable Groovy and Kotlin files, targeted multi-module upgrades, and
 separate contributor instructions.
 
+**Upgrading a sealed project?** Before changing versions, have the Reviewer
+restore and back up the reviewer sources privately with the installed version.
+Follow the [upgrade steps](release-notes.md#upgrade-a-sealed-contract-safely).
+
 By the end of this page, you will have installed ToppleCat, given your AI a
 clear way to turn approved rules into runnable checks, and know which command
 verifies a finished delivery.
@@ -57,6 +61,11 @@ To use ToppleCat with an implementation agent, install two things:
 - The `topplecat-acceptance` skill teaches an AI how to turn rules you have
   chosen into Java/JUnit acceptance code and case data.
 
+Install the skill at the Git root. Run Gradle from the directory containing
+the wrapper for your module. If `backend/gradlew` owns a standalone build,
+first run `cd backend`. In a multi-project build, use the root wrapper and
+the appropriate task path, such as `:backend:toppleCatReview`.
+
 Add Maven Central to both repository lists in `settings.gradle.kts`:
 
 ```kotlin
@@ -73,7 +82,7 @@ dependencyResolutionManagement {
 }
 ```
 
-For a pre-publication preview before `0.5.0` is available from Maven Central,
+For a pre-publication preview before `0.6.0` is available from Maven Central,
 run `./gradlew publishToMavenLocal` in the ToppleCat checkout and put
 `mavenLocal()` before `mavenCentral()` in both repository lists. Remove the
 local repository entry when you use the published artifact.
@@ -83,11 +92,11 @@ Then add the plugin and JUnit dependencies in `build.gradle.kts`:
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.5.0"
+    id("io.github.samzhu.topplecat") version "0.6.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.6.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -103,7 +112,7 @@ npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agen
 ```
 
 Review and commit `.agents/skills/topplecat-acceptance/` and `skills-lock.json`
-together. Check that the skill targets ToppleCat 0.5.0. If needed, open a new
+together. Check that the skill targets ToppleCat 0.6.0. If needed, open a new
 Codex session in this project. Try this before asking for code:
 
 ```text
@@ -121,46 +130,23 @@ That workflow owns the product decision and delivery history. ToppleCat starts
 after you have chosen the Acceptance Conditions: it turns them into Java/JUnit
 checks, then independently verifies the AI's finished-work claim.
 
-This page uses [Matt Pocock's skills](https://github.com/mattpocock/skills/tree/main/skills)
-as one concrete workflow. You can use another SDD workflow and follow the same
-ToppleCat steps.
+If you already use a workflow such as [Matt Pocock's skills](https://github.com/mattpocock/skills),
+keep using it. The following example needs only the project skill above.
 
-### First, install the skills
-
-For Codex or another coding agent, install Matt Pocock's skills in the project:
+### Turn an agreed rule into a test
 
 ```text
-npx skills@latest add mattpocock/skills
+$topplecat-acceptance
+The approved rule for AC-CART-COUPON is a fixed discount of 100 on an
+eligible cart using SAVE100. Write the public Java/JUnit test and a typed
+case for a subtotal of 500, a discount of 100 and a payable total of 400.
+Use the existing client. Leave the implementation unchanged.
+Run Check and Review. Give me the HTML path and any unanswered questions.
+Stop before sealing.
 ```
 
-Choose `setup-matt-pocock-skills`, `to-spec`, `to-tickets`, and `implement` in
-the installer. `implement` finishes its work with `code-review`, so you do not
-need to make code review a separate ToppleCat step.
-
-Then run this once in each repository:
-
-```text
-$setup-matt-pocock-skills
-```
-
-It asks where the project tracks work and keeps its domain notes. Install the
-ToppleCat authoring skill from the preceding section as well. With both sets of
-skills installed, you are ready to prepare a delivery.
-
-### Write the rule and executable check in one conversation
-
-For example, say a payable cart using `SAVE100` gets 100 off. Use these two
-skills in the same conversation:
-
-```text
-$to-spec + $topplecat-acceptance
-```
-
-`$to-spec` writes the rules already agreed in the conversation into a Spec.
-`$topplecat-acceptance` turns each selected Acceptance Condition (AC) into a
-Java/JUnit acceptance method and examples that ToppleCat can run. It prepares
-public material for the implementation agent and separate material for the
-Reviewer.
+The test and case row should agree on what the customer pays. Ask the
+Reviewer to prepare independent examples in a protected workspace.
 
 If the rule could mean two different things, stop there and answer the
 question. For example, say whether a coupon applies to a cart containing an
@@ -183,6 +169,12 @@ source of the checks before execution. Use `--test-class` with a complete
 Java class name to review one class. If you only want feedback on bindings
 and case data, run `./gradlew toppleCatCheck`.
 
+For a service, [check one API case](authoring-contracts.md#api-case-reading).
+Does `username` appear only on the form POST? Does the profile GET show
+the right expected status? Review can reuse OpenAPI and GraphQL text from
+local project files without starting the service. Verify later checks the
+recorded response. Keep your existing client and logging configuration.
+
 For the checkout sample, review just its coupon acceptance class:
 
 ```bash
@@ -191,10 +183,9 @@ For the checkout sample, review just its coupon acceptance class:
 
 ### In the agent conversation: split work only when needed
 
-Use `$to-tickets` when the approved Spec is large enough to need several
-independent pieces of work. It creates small, end-to-end tickets and records
-which ones must finish first. For a small change, skip this step and work from
-the Spec directly.
+If the Spec requires several independent changes, record each in the team's
+tracker and note which must happen first. A small change can proceed directly
+from the Spec.
 
 ### In the terminal: protect the checks before implementation
 
@@ -214,10 +205,9 @@ human decision to accept the finished delivery.
 
 ### In the agent conversation: implement the approved work
 
-Use `$implement` with the Spec or its tickets. It uses the project's ordinary
-tests during development and ends with `code-review`. The implementation agent
-works only against public acceptance code; do not give it the private Spec
-Review, reviewer examples, or reviewer-owned source.
+Give the agent the public Spec, public acceptance code and public case rows.
+Use the project's ordinary tests during development. Keep the private Spec
+Review, reviewer examples and reviewer-owned source with the Reviewer.
 
 When the agent says the work is done, move back to the terminal for formal
 verification.

@@ -8,6 +8,7 @@ import io.github.samzhu.topplecat.gradle.schema.SchemaRebuildRuntime;
 import io.github.samzhu.topplecat.junit.ToppleJunit;
 import io.github.samzhu.topplecat.pitest.ToppleCatManagedMutationProfile;
 import io.github.samzhu.topplecat.report.ReportLanguage;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,8 +20,12 @@ import java.util.regex.Pattern;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.Task;
 import org.gradle.api.artifacts.Configuration;
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier;
+import org.gradle.api.artifacts.result.ResolvedArtifactResult;
 import org.gradle.api.file.Directory;
+import org.gradle.api.file.FileCollection;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.SourceSet;
@@ -30,6 +35,7 @@ import org.gradle.api.tasks.testing.Test;
 import org.gradle.api.tasks.testing.TestDescriptor;
 import org.gradle.api.tasks.testing.TestListener;
 import org.gradle.api.tasks.testing.TestResult;
+import org.gradle.language.jvm.tasks.ProcessResources;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -103,6 +109,10 @@ public final class ToppleCatPlugin implements Plugin<Project> {
         project.getExtensions().getByType(JavaPluginExtension.class).getSourceSets();
     SourceSet main = sourceSets.getByName(SourceSet.MAIN_SOURCE_SET_NAME);
     SourceSet test = sourceSets.getByName(SourceSet.TEST_SOURCE_SET_NAME);
+    TaskProvider<ProcessResources> testResourceProducer =
+        project.getTasks().named(test.getProcessResourcesTaskName(), ProcessResources.class);
+    TaskProvider<ProcessResources> mainResourceProducer =
+        project.getTasks().named(main.getProcessResourcesTaskName(), ProcessResources.class);
     project
         .getTasks()
         .register(
@@ -322,7 +332,14 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                   task.dependsOn(check);
                   task.getProjectRoot().set(project.getLayout().getProjectDirectory());
                   task.getHiddenSourceRoot().set(extension.getHiddenSourceRoot());
-                  configureApprovalInputs(task, project, test, extension);
+                  configureApprovalInputs(
+                      task,
+                      project,
+                      main,
+                      test,
+                      mainResourceProducer,
+                      testResourceProducer,
+                      extension);
                 });
     Provider<ToppleCatCustodyBuildService> custodyService =
         project
@@ -387,7 +404,14 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                   task.dependsOn(check);
                   task.getProjectRoot().set(project.getLayout().getProjectDirectory());
                   task.getHiddenSourceRoot().set(extension.getHiddenSourceRoot());
-                  configureApprovalInputs(task, project, test, extension);
+                  configureApprovalInputs(
+                      task,
+                      project,
+                      main,
+                      test,
+                      mainResourceProducer,
+                      testResourceProducer,
+                      extension);
                 });
     updateEscrow.configure(task -> {
       task.mustRunAfter(acquireCustody, restore);
@@ -437,7 +461,14 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                           + " approval.");
                   task.getProjectRoot().set(project.getLayout().getProjectDirectory());
                   task.getResultFile().set(runDirectory.file("contract-integrity.json"));
-                  configureApprovalInputs(task, project, test, extension);
+                  configureApprovalInputs(
+                      task,
+                      project,
+                      main,
+                      test,
+                      mainResourceProducer,
+                      testResourceProducer,
+                      extension);
                   // Verify reuses an existing Mechanical Seal. It must never schedule the public
                   // Seal workflow, because that would make an implementation run look like a new
                   // reviewer approval.
@@ -470,6 +501,7 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                   configureVerificationArtifacts(
                       task, runDirectory, VerificationRunArtifacts.JUNIT);
                   configureNarrativeEvents(task, runDirectory, true);
+                  configureSpringMvcObservation(task, project, main, runDirectory);
                   requireFreshVerificationExecution(task);
                   task.systemProperty(
                       ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY,
@@ -481,13 +513,18 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                           .getAsFile()
                           .getAbsolutePath());
                 });
+    review.configure(task ->
+        configureApprovalInputs(
+            task, project, main, test, mainResourceProducer, testResourceProducer, extension));
     verificationTest.configure(task -> {
       task.dependsOn(contractIntegrity);
       task.onlyIf(ignored -> ToppleCatContractIntegrityTask.passed(contractIntegrityResult));
       task.mustRunAfter(acquireCustody);
       task.usesService(custodyService);
       configureSelectedAcceptanceScope(task, extension, project, false);
-      task.useJUnitPlatform(options -> options.excludeTags(ToppleJunit.PROPERTY_TAG));
+      configureAcceptanceMethodFilter(task, project, runDirectory);
+      task.useJUnitPlatform(options ->
+          options.includeTags(ToppleJunit.CONTRACT_TAG).excludeTags(ToppleJunit.PROPERTY_TAG));
     });
     reviewerDefinition.configure(task -> {
       task.dependsOn(contractIntegrity);
@@ -508,7 +545,16 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                   task.setTestClassesDirs(test.getOutput().getClassesDirs());
                   task.setClasspath(test.getRuntimeClasspath());
                   task.useJUnitPlatform(options -> options.includeTags(ToppleJunit.CONTRACT_TAG));
+                  for (var level : org.gradle.api.logging.LogLevel.values()) {
+                    var testLogging = task.getTestLogging().get(level);
+                    testLogging.setEvents(Set.of());
+                    testLogging.setShowExceptions(false);
+                    testLogging.setShowCauses(false);
+                    testLogging.setShowStackTraces(false);
+                    testLogging.setShowStandardStreams(false);
+                  }
                   configureCaseProperties(task, extension, "HIDDEN_ONLY", true);
+                  configureAcceptanceMethodFilter(task, project, runDirectory);
                   configureVerificationArtifacts(
                       task, runDirectory, VerificationRunArtifacts.REVIEWER_JUNIT);
                   configureNarrativeEvents(task, runDirectory, false);
@@ -637,6 +683,10 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                               .getBuildDirectory()
                               .file("topplecat/selected-spec-scope.json"));
                   task.getRunDirectory().set(runDirectory);
+                  task.getCompilerReviewOutputDirectory()
+                      .set(
+                          compileContracts.flatMap(
+                              ToppleCatCompileContractsTask::getDescriptorClassesDirectory));
                   task.getContractIntegrityResultFile()
                       .set(
                           contractIntegrity.flatMap(ToppleCatContractIntegrityTask::getResultFile));
@@ -650,6 +700,9 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                   task.dependsOn(acquireCustody, contractIntegrity);
                   task.usesService(custodyService);
                 });
+    report.configure(task ->
+        configureApprovalInputs(
+            task, project, main, test, mainResourceProducer, testResourceProducer, extension));
     verificationTest.configure(task -> task.finalizedBy(report));
     hiddenTest.configure(task -> task.finalizedBy(report));
     propertyTest.configure(task -> task.finalizedBy(report));
@@ -687,6 +740,7 @@ public final class ToppleCatPlugin implements Plugin<Project> {
           }
           if (graph.hasTask(verify.get())) {
             rejectRetiredSpec(verify.get(), "Use --test-class, --ac, or omit selection.");
+            compileContracts.get().getReviewSources().set(true);
           }
           if (graph.hasTask(check.get())) {
             rejectRetiredSpec(check.get(), "Run toppleCatCheck without a selector.");
@@ -695,6 +749,7 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     project.afterEvaluate(ignored ->
         configureVerificationGates(
             project,
+            runDirectory,
             extension,
             restore,
             reviewerDefinition,
@@ -801,6 +856,33 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     });
   }
 
+  private static void configureAcceptanceMethodFilter(
+      Test task, Project project, Directory runDirectory) {
+    Path serviceRoot = acceptanceMethodFilterDirectory(runDirectory);
+    FileCollection filterClasspath = project.files(serviceRoot.toFile());
+    task.doFirst(ignored -> {
+      try {
+        writeAcceptanceMethodFilterService(serviceRoot);
+        task.setClasspath(task.getClasspath().plus(filterClasspath));
+      } catch (IOException exception) {
+        throw new GradleException(
+            "Cannot activate exact ToppleCat Acceptance Method selection for Verify.", exception);
+      }
+    });
+  }
+
+  private static Path acceptanceMethodFilterDirectory(Directory runDirectory) {
+    return runDirectory.file("junit-selection-services").getAsFile().toPath();
+  }
+
+  private static void writeAcceptanceMethodFilterService(Path serviceRoot) throws IOException {
+    Path serviceDescriptor =
+        serviceRoot.resolve("META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter");
+    Files.createDirectories(serviceDescriptor.getParent());
+    Files.writeString(
+        serviceDescriptor, "io.github.samzhu.topplecat.junit.ToppleAcceptanceMethodFilter\n");
+  }
+
   private static void configureVerificationArtifacts(
       Test task, Directory runDirectory, String gate) {
     task.getReports().getJunitXml().getOutputLocation().set(runDirectory.dir("junit/" + gate));
@@ -828,6 +910,36 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     task.getOutputs().upToDateWhen(ignored -> false);
     task.getOutputs()
         .doNotCacheIf("ToppleCat verification evidence is run-scoped.", ignored -> true);
+  }
+
+  private static void configureSpringMvcObservation(
+      Test task, Project project, SourceSet main, Directory runDirectory) {
+    String name = "topplecat-spring-mvc.jar";
+    Path adapter = runDirectory.file(name).getAsFile().toPath();
+    FileCollection adapterClasspath = project.files(adapter);
+    FileCollection mainClasses = main.getOutput().getClassesDirs();
+    task.doFirst(ignored -> {
+      Set<File> classpath = task.getClasspath().getFiles();
+      if (classpath.stream().noneMatch(file -> file.getName().matches("spring-test-[0-9].*\\.jar"))
+          || classpath.stream()
+              .noneMatch(file -> file.getName().matches("spring-webmvc-[0-9].*\\.jar"))) {
+        return;
+      }
+      try (var input = ToppleCatPlugin.class.getResourceAsStream(name)) {
+        if (input == null) return;
+        var properties = task.getSystemProperties();
+        var definition =
+            Path.of(properties.get(ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY).toString());
+        String scope =
+            properties.getOrDefault(ToppleJunit.SELECTED_SCOPE_FILE_PROPERTY, "").toString();
+        if (!SpringMvcRegistrations.prepare(adapter.getParent(), definition, scope)) return;
+        Files.copy(input, adapter);
+        task.setClasspath(task.getClasspath().plus(adapterClasspath));
+        task.systemProperty(MvcObservation.MAIN_CLASSES_PROPERTY, mainClasses.getAsPath());
+      } catch (IOException | RuntimeException unavailable) {
+        task.getLogger().debug("ToppleCat could not attach the optional Spring MVC reader.");
+      }
+    });
   }
 
   private static void configureNarrativeEvents(
@@ -890,6 +1002,7 @@ public final class ToppleCatPlugin implements Plugin<Project> {
 
   private static void configureVerificationGates(
       Project project,
+      Directory runDirectory,
       ToppleCatExtension extension,
       TaskProvider<ToppleCatRestoreTask> restore,
       TaskProvider<ToppleCatReviewerDefinitionTask> reviewerDefinition,
@@ -955,6 +1068,10 @@ public final class ToppleCatPlugin implements Plugin<Project> {
       task.getPropertyDisabledReason().set(configuration.propertyDisabledReason());
       boolean reviewerDefinitionRequired = configuration.hiddenTestsEnabled();
       task.getReviewerDefinitionRequired().set(reviewerDefinitionRequired);
+      task.getApprovalHiddenTestsEnabled().set(configuration.hiddenTestsEnabled());
+      task.getApprovalExpectedConsumptionEnabled().set(configuration.expectedConsumptionEnabled());
+      task.getApprovalPropertyEnabled().set(configuration.propertyBasedTestingEnabled());
+      task.getApprovalMutationEnabled().set(configuration.mutationEnabled());
       if (reviewerDefinitionRequired) {
         task.getReviewerDefinitionFile()
             .set(
@@ -985,6 +1102,7 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     report.configure(task -> task.finalizedBy(rehide));
     configureMutationGate(
         project,
+        runDirectory,
         extension,
         configuration,
         contractIntegrity,
@@ -1009,11 +1127,41 @@ public final class ToppleCatPlugin implements Plugin<Project> {
             task.setIgnoreFailures(project.getGradle().getTaskGraph().hasTask(verify.get()))));
   }
 
-  private static void configureApprovalInputs(
-      ToppleCatApprovalInputs task, Project project, SourceSet test, ToppleCatExtension extension) {
+  private static <T extends Task & ToppleCatApprovalInputs> void configureApprovalInputs(
+      T task,
+      Project project,
+      SourceSet main,
+      SourceSet test,
+      TaskProvider<ProcessResources> mainResourceProducer,
+      TaskProvider<ProcessResources> testResourceProducer,
+      ToppleCatExtension extension) {
+    Provider<FileCollection> verificationClasspath =
+        project.provider(() ->
+            project.getTasks().named("toppleCatVerificationTest", Test.class).get().getClasspath());
+    Configuration testRuntime =
+        project.getConfigurations().getByName(test.getRuntimeClasspathConfigurationName());
     task.getApprovalBuildRoot().set(project.getRootProject().getLayout().getProjectDirectory());
-    task.getApprovalPublicSourceRoots().from(test.getAllSource().getSourceDirectories());
+    task.getApprovalPublicSourceRoots().from(test.getAllJava().getSourceDirectories());
     task.getApprovalCompileClasspath().from(test.getCompileClasspath());
+    task.getApprovalModuleDirectory().set(project.getLayout().getProjectDirectory());
+    task.getApprovalTestResourceRoots().from(test.getResources().getSourceDirectories());
+    task.getApprovalTestResourceOutputDirectory()
+        .set(
+            project.getLayout().dir(testResourceProducer.map(ProcessResources::getDestinationDir)));
+    task.getApprovalTestRuntimeClasspath().from(verificationClasspath);
+    task.getApprovalMainClassDirectories().from(main.getOutput().getClassesDirs());
+    task.getApprovalSchemaFiles()
+        .from(
+            project
+                .fileTree(main.getOutput().getResourcesDir())
+                .matching(
+                    pattern -> pattern.include("graphql/**/*.graphqls", "graphql/**/*.gqls")));
+    task.getApprovalSchemaRoot().set(main.getOutput().getResourcesDir());
+    task.getApprovalGraphQlParserClasspath()
+        .from(
+            project.provider(
+                () -> graphQlParserClasspath(testRuntime, verificationClasspath.get())));
+    task.dependsOn(mainResourceProducer, testResourceProducer);
     task.getApprovalPublicCaseRoot().set(extension.getPublicCaseRoot());
     task.getApprovalDefinitionFile()
         .set(project.getLayout().getBuildDirectory().file("topplecat/contract-definition.json"));
@@ -1021,6 +1169,39 @@ public final class ToppleCatPlugin implements Plugin<Project> {
     task.getApprovalExpectedConsumptionEnabled().convention(true);
     task.getApprovalPropertyEnabled().convention(true);
     task.getApprovalMutationEnabled().convention(true);
+  }
+
+  private static List<File> graphQlParserClasspath(
+      Configuration runtime, FileCollection actualClasspath) {
+    try {
+      Set<Path> actual =
+          actualClasspath.getFiles().stream()
+              .map(file -> file.toPath().toAbsolutePath().normalize())
+              .collect(java.util.stream.Collectors.toSet());
+      return runtime.getIncoming().getArtifacts().getArtifacts().stream()
+          .filter(artifact -> allowedGraphQlArtifact(artifact, actual))
+          .map(ResolvedArtifactResult::getFile)
+          .toList();
+    } catch (RuntimeException ignored) {
+      return List.of();
+    }
+  }
+
+  private static boolean allowedGraphQlArtifact(
+      ResolvedArtifactResult artifact, Set<Path> actualClasspath) {
+    if (!(artifact.getId().getComponentIdentifier() instanceof ModuleComponentIdentifier module)) {
+      return false;
+    }
+    boolean allowed =
+        switch (module.getModule()) {
+          case "graphql-java", "java-dataloader" -> module.getGroup().equals("com.graphql-java");
+          case "reactive-streams" -> module.getGroup().equals("org.reactivestreams");
+          case "jspecify" -> module.getGroup().equals("org.jspecify");
+          case "slf4j-api" -> module.getGroup().equals("org.slf4j");
+          default -> false;
+        };
+    return allowed
+        && actualClasspath.contains(artifact.getFile().toPath().toAbsolutePath().normalize());
   }
 
   private static void rejectRetiredSpec(ToppleCatScopedTask task, String migration) {
@@ -1051,6 +1232,7 @@ public final class ToppleCatPlugin implements Plugin<Project> {
 
   private static void configureMutationGate(
       Project project,
+      Directory runDirectory,
       ToppleCatExtension extension,
       VerificationConfiguration configuration,
       TaskProvider<ToppleCatContractIntegrityTask> contractIntegrity,
@@ -1133,7 +1315,23 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                   task.getWorkingDirectory().set(project.getLayout().getProjectDirectory());
                   task.getSourceDirectories().from(main.getAllJava().getSourceDirectories());
                   task.getMutableCodePaths().from(main.getOutput().getClassesDirs());
+                  Path filterDirectory = acceptanceMethodFilterDirectory(runDirectory);
                   task.getAdditionalClasspath().from(test.getRuntimeClasspath());
+                  task.getAdditionalClasspath().from(project.files(filterDirectory.toFile()));
+                  task.getRunIdFile().set(runDirectory.file("run-id"));
+                  task.getFormalVerifyRun()
+                      .set(
+                          project.provider(
+                              () -> project.getGradle().getTaskGraph().hasTask(verify.get())));
+                  task.doFirst(ignored -> {
+                    try {
+                      writeAcceptanceMethodFilterService(filterDirectory);
+                    } catch (IOException exception) {
+                      throw new GradleException(
+                          "Cannot activate exact ToppleCat Acceptance Method selection for PIT.",
+                          exception);
+                    }
+                  });
                   task.getAdditionalClasspathFile()
                       .set(
                           project
@@ -1141,6 +1339,8 @@ public final class ToppleCatPlugin implements Plugin<Project> {
                               .getBuildDirectory()
                               .file("topplecat/managed-pit-classpath"));
                   task.getLaunchClasspath().from(managedRuntime);
+                  task.getLaunchClasspath()
+                      .from(project.files(codeLocation(ManagedPitLauncher.class)));
                   task.dependsOn(
                       main.getClassesTaskName(), test.getClassesTaskName(), compileContracts);
                   task.mustRunAfter(contractIntegrity, verificationTest, hiddenTest, propertyTest);

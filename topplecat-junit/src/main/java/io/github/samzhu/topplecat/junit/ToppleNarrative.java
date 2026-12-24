@@ -3,12 +3,14 @@ package io.github.samzhu.topplecat.junit;
 import io.github.samzhu.topplecat.core.AttachmentRef;
 import io.github.samzhu.topplecat.core.CaseVisibility;
 import io.github.samzhu.topplecat.core.ContractDefinitionJson;
+import io.github.samzhu.topplecat.core.EvidenceSafety;
 import io.github.samzhu.topplecat.core.ExpectedActualComparison;
 import io.github.samzhu.topplecat.core.ExpectedConsumptionExecution;
 import io.github.samzhu.topplecat.core.Hashing;
 import io.github.samzhu.topplecat.core.NarrativeExecution;
 import io.github.samzhu.topplecat.core.NarrativeStep;
 import io.github.samzhu.topplecat.core.NarrativeStepStatus;
+import io.github.samzhu.topplecat.core.OperationResult;
 import io.github.samzhu.topplecat.core.ScenarioTemplate;
 import io.github.samzhu.topplecat.core.ScenarioTemplateRenderer;
 import io.github.samzhu.topplecat.core.StepTemplate;
@@ -22,8 +24,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import org.opentest4j.TestAbortedException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Internal per-invocation evidence writer for compiler-described Scenario sessions. */
@@ -31,10 +33,6 @@ final class ToppleNarrative {
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final Object FILE_LOCK = new Object();
   private static final long MAX_ATTACHMENT_REPORT_BYTES = 100L * 1024 * 1024;
-  private static final Pattern SENSITIVE_VALUE =
-      Pattern.compile(
-          "(?i)(authorization|cookie|set-cookie|token|password|secret)"
-              + "(\\s*[:=]\\s*)([^,\\s\\\"}]+|\\\"[^\\\"]*\\\")");
 
   private ToppleNarrative() {}
 
@@ -58,12 +56,16 @@ final class ToppleNarrative {
       execution.active.attach(writeAttachment(attachment, execution.visibility));
     }
 
-    void beginScenarioStep(String runtimeStepId, Object[] arguments) {
-      execution.beginScenarioStep(runtimeStepId, arguments);
+    void beginScenarioStep(String runtimeStepId, List<JsonNode> arguments, StepTemplate template) {
+      execution.beginScenarioStep(runtimeStepId, arguments, template);
     }
 
     void recordComparison(ExpectedActualComparison comparison) {
       execution.recordComparison(comparison);
+    }
+
+    void recordOperationResult(OperationResult result) {
+      execution.recordOperationResult(result);
     }
 
     void finishScenarioStep(Throwable failure) {
@@ -134,7 +136,9 @@ final class ToppleNarrative {
     byte[] bytes = attachment.content();
     if (attachment.mediaType().startsWith("text/")
         || attachment.mediaType().equals("application/json")) {
-      bytes = redact(new String(bytes, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
+      bytes =
+          EvidenceSafety.safeText(new String(bytes, StandardCharsets.UTF_8))
+              .getBytes(StandardCharsets.UTF_8);
     }
     String digest = Hashing.sha256(bytes);
     String filename = digest + "." + attachment.extension();
@@ -162,7 +166,7 @@ final class ToppleNarrative {
     }
     return new AttachmentRef(
         digest,
-        attachment.title(),
+        EvidenceSafety.safeText(attachment.title()),
         attachment.mediaType(),
         bytes.length,
         visibility,
@@ -192,10 +196,6 @@ final class ToppleNarrative {
     }
   }
 
-  private static String redact(String value) {
-    return SENSITIVE_VALUE.matcher(value).replaceAll("$1$2***REDACTED***");
-  }
-
   private static final class Execution {
     private final String caseId;
     private final CaseVisibility visibility;
@@ -210,7 +210,8 @@ final class ToppleNarrative {
       this.scenario = scenario;
     }
 
-    private void beginScenarioStep(String runtimeStepId, Object[] arguments) {
+    private void beginScenarioStep(
+        String runtimeStepId, List<JsonNode> arguments, StepTemplate template) {
       StepTemplate expected = expected(runtimeStepId);
       active =
           new MutableStep(
@@ -234,7 +235,7 @@ final class ToppleNarrative {
               new MutableStep(
                   skipped.stepId(),
                   ScenarioTemplateRenderer.template(skipped),
-                  new Object[0],
+                  List.of(),
                   NarrativeStepStatus.SKIPPED));
         }
       }
@@ -253,6 +254,14 @@ final class ToppleNarrative {
             "ToppleCase.verify(...) mismatch must occur inside an active compiler-described Step.");
       }
       active.comparisons.add(comparison);
+    }
+
+    private void recordOperationResult(OperationResult result) {
+      if (active == null || active.status != null) {
+        throw new ToppleCatException(
+            "Operation evidence requires a currently active compiler-described Step.");
+      }
+      active.operationResults.add(result);
     }
 
     private StepTemplate expected(String runtimeStepId) {
@@ -303,18 +312,19 @@ final class ToppleNarrative {
     private final List<tools.jackson.databind.JsonNode> arguments;
     private final List<AttachmentRef> attachments = new ArrayList<>();
     private final List<ExpectedActualComparison> comparisons = new ArrayList<>();
+    private final List<OperationResult> operationResults = new ArrayList<>();
     private final long startedAt = System.nanoTime();
     private long durationNanos;
     private NarrativeStepStatus status;
 
     private MutableStep(
-        String stepId, String sentence, Object[] arguments, NarrativeStepStatus status) {
+        String stepId,
+        String sentence,
+        List<tools.jackson.databind.JsonNode> arguments,
+        NarrativeStepStatus status) {
       this.stepId = stepId;
       this.sentence = sentence;
-      this.arguments =
-          java.util.Arrays.stream(arguments)
-              .map(value -> (tools.jackson.databind.JsonNode) JSON.valueToTree(value))
-              .toList();
+      this.arguments = arguments.stream().map(tools.jackson.databind.JsonNode::deepCopy).toList();
       this.status = status;
       if (status != null) {
         finish();
@@ -340,7 +350,8 @@ final class ToppleNarrative {
           arguments,
           attachments,
           "",
-          comparisons);
+          comparisons,
+          operationResults);
     }
   }
 

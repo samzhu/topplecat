@@ -39,6 +39,12 @@ ToppleCat is most useful when:
 - people can state observable rules and examples before implementation; and
 - the team wants current evidence before accepting or merging the result.
 
+For an [API case](authoring-contracts.md#api-case-reading), the test declares
+where each input goes and what it checks. Review can reuse descriptions
+from a compiled Spring MVC interface or DTO with OpenAPI annotations and
+from a local GraphQL schema. The project owns code generation and HTTP
+calls. Only execution can show what the test actually observed.
+
 When several acceptance classes describe the same table, the team can
 reference one shared Java definition and review it from each offline Spec
 page. Running `toppleCatSchema` needs no schema block. With one main-resource

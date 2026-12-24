@@ -20,10 +20,7 @@ public record AcceptanceContract(
     requireText(acId, "acId");
     requireText(title, "title");
     scenario = Objects.requireNonNull(scenario, "scenario");
-    cases =
-        cases == null
-            ? List.of()
-            : cases.stream().sorted(Comparator.comparing(CaseDefinition::caseId)).toList();
+    cases = cases == null ? List.of() : List.copyOf(cases);
     if (cases.stream().anyMatch(testCase -> !acId.equals(testCase.acId()))) {
       throw new ToppleCatException("Every case in " + acId + " must bind to that AC.");
     }

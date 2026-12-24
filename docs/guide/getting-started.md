@@ -9,10 +9,11 @@ and [Traditional Chinese documentation](https://topplecat.samzhu.dev/docs/zh-TW/
 
 ## Install ToppleCat
 
-Run the Gradle daemon on JDK 25 and target Java 25 in the adopting project.
-ToppleCat 0.5.0 uses JDK 25 for Gradle and Java 25 for consumer acceptance
-source. Add Maven Central to both repositories in `settings.gradle.kts`. See
-the [0.5.0 release notes](../releases/0.5.0.md).
+ToppleCat 0.6.0 uses JDK 25 for Gradle and Java 25 for acceptance tests.
+If the project has a sealed contract, [restore and protect the reviewer sources](../releases/0.6.0.md#upgrade-a-sealed-contract-safely)
+with the installed version before changing either coordinate.
+For a new project, add Maven Central to both repositories in `settings.gradle.kts`.
+
 For runnable Groovy and Kotlin setup files, multi-module Spring Boot upgrades,
 and separate contributor instructions, use the [consumer setup reference](../../.agents/skills/topplecat-acceptance/references/setup.md).
 
@@ -30,7 +31,7 @@ dependencyResolutionManagement {
 }
 ```
 
-For a pre-publication preview before `0.5.0` is available from Maven Central,
+For a pre-publication preview before `0.6.0` is available from Maven Central,
 run `./gradlew publishToMavenLocal` in the ToppleCat checkout and put
 `mavenLocal()` before `mavenCentral()` in both repository lists. Remove the
 local repository entry when you use the published artifact.
@@ -40,11 +41,11 @@ Then configure `build.gradle.kts`:
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.5.0"
+    id("io.github.samzhu.topplecat") version "0.6.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.6.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -52,7 +53,7 @@ dependencies {
 tasks.test { useJUnitPlatform() }
 ```
 
-ToppleCat 0.5.0 runs on JDK 25 and uses Java 25 bytecode.
+ToppleCat 0.6.0 runs on JDK 25 and uses Java 25 bytecode.
 Consumer acceptance source also targets Java 25. `toppleCatInit` can add a
 non-destructive starter to an empty consumer project.
 
@@ -79,7 +80,7 @@ npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agen
 ```
 
 Review and commit `.agents/skills/topplecat-acceptance/` and `skills-lock.json`
-together. Check that the skill targets ToppleCat 0.5.0. If needed, open a new
+together. Check that the skill targets ToppleCat 0.6.0. If needed, open a new
 Codex session in this project. Try this before asking for code:
 
 ```text
@@ -91,14 +92,19 @@ my confirmation before writing Java tests or changing the implementation.
 
 ### Optional external workflow
 
-If you also use [Matt Pocock’s skills](https://github.com/mattpocock/skills/tree/main/skills),
-install them separately. ToppleCat does not require them.
+Keep an existing workflow such as [Matt Pocock’s skills](https://github.com/mattpocock/skills)
+if it helps you record decisions. ToppleCat has no dependency on a workflow
+tool. Ask `$topplecat-acceptance` to bind only the selected rules. Return
+ambiguous rules to the person who owns the Spec before writing a test.
 
-In one Codex conversation, use `$to-spec + $topplecat-acceptance` after the
-rules have been discussed. `$to-spec` records the agreed rules in a Spec;
-`$topplecat-acceptance` binds each selected AC to Java/JUnit acceptance work.
-If a rule is ambiguous, return it to the human or the Spec owner before
-creating the acceptance binding.
+### Check one API case
+
+Install the skill at the Git root, then run Gradle from the build that owns
+the acceptance module. The [sign-in example](../examples/operation-checks/README.md)
+puts `username=bob` on the POST and expects 200 on the later profile GET.
+Read one complete case and check those locations before sealing. For services
+with OpenAPI or GraphQL, [reuse existing descriptions](authoring.md#reuse-api-descriptions-in-bdd-reports).
+No extra ToppleCat task, generator or application startup is needed for Review.
 
 ## Create the public acceptance contract
 
@@ -133,8 +139,7 @@ ToppleCat evidence.
 
 ## Read, plan, and seal before implementation
 
-Use `$to-tickets` only when a prepared Spec needs several independent work
-items; small work can proceed directly from the Spec.
+Use the team's tracker only when the Spec needs several independent work items.
 
 After the Java Acceptance Methods and Typed Case Rows are ready, create the
 private Spec Review:
@@ -161,10 +166,9 @@ content and verification policy. Later Verify detects an unintended contract or
 policy change. Seal is not encryption, process isolation, human approval, or a
 delivery verdict.
 
-The implementation agent receives only public material. Use `$implement` with
-the Spec or its tickets; it uses ordinary `./gradlew test` during development
-and closes with `code-review`. Do not give it the private Spec Review or
-reviewer-owned source.
+Give the implementation agent the approved public Spec, public tests and
+public case rows. Use `./gradlew test` during development. Keep the private
+Spec Review, reviewer inputs and reviewer sources with the Reviewer.
 
 Reviewer HTML defaults to English. Add `--language zh-TW` to Review or Verify
 when the Reviewer wants Traditional Chinese ToppleCat-owned presentation. This

@@ -16,6 +16,7 @@ import io.github.samzhu.topplecat.core.NarrativeStep;
 import io.github.samzhu.topplecat.core.NarrativeStepStatus;
 import io.github.samzhu.topplecat.core.ReviewDocument;
 import io.github.samzhu.topplecat.core.SelectedSpecScope;
+import io.github.samzhu.topplecat.core.StepPhase;
 import io.github.samzhu.topplecat.core.ToppleCaseData;
 import io.github.samzhu.topplecat.pitest.PitMutationAssessment;
 import io.github.samzhu.topplecat.pitest.PitMutationAttribution;
@@ -237,7 +238,7 @@ class ReportBundleDomTest {
                     {"result":{"code":""},"large":900719925474099312345678901234567890}
                     """),
                 List.of(
-                    new ReviewScenarioStep(
+                    scenarioStep(
                         io.github.samzhu.topplecat.core.StepPhase.GIVEN, "Given hidden user"))),
             new ReviewCase(
                 CaseVisibility.PUBLIC,
@@ -251,7 +252,7 @@ class ReportBundleDomTest {
                     {"result":{"code":null}}
                     """),
                 List.of(
-                    new ReviewScenarioStep(
+                    scenarioStep(
                         io.github.samzhu.topplecat.core.StepPhase.GIVEN, "Given public user"))));
     ReviewView view =
         new ReviewView(
@@ -398,15 +399,42 @@ class ReportBundleDomTest {
                         .get(1))
                 .querySelector("th[scope='row']")
                 .getTextContent());
+        var reviewHiddenCase =
+            page.querySelectorAll(".case-card").stream()
+                .filter(card -> card.getTextContent().contains("hidden-z"))
+                .findFirst()
+                .orElseThrow();
+        var reviewPublicCase =
+            page.querySelectorAll(".case-card").stream()
+                .filter(card -> card.getTextContent().contains("public-a"))
+                .findFirst()
+                .orElseThrow();
         assertTrue(
-            page.querySelector(".review-common-scenario")
-                .getTextContent()
-                .contains("Given an actor is ready"));
-        assertTrue(
-            page.querySelector(".review-common-scenario")
-                .getNextElementSibling()
+            ((HtmlElement) reviewHiddenCase.querySelector(".bdd-keyword"))
                 .getAttribute("class")
-                .contains("review-examples"));
+                .contains("bdd-given"));
+        assertTrue(
+            reviewHiddenCase
+                .querySelector(".bdd-sentence")
+                .getTextContent()
+                .contains("hidden user"));
+        assertTrue(
+            reviewPublicCase
+                .querySelector(".bdd-sentence")
+                .getTextContent()
+                .contains("public user"));
+        assertFalse(
+            reviewHiddenCase.querySelector(".case-bdd").getTextContent().contains("public user"));
+        assertFalse(
+            reviewPublicCase.querySelector(".case-bdd").getTextContent().contains("hidden user"));
+        HtmlDetails hiddenSource =
+            (HtmlDetails) reviewHiddenCase.querySelector(".bdd-source-details");
+        HtmlDetails publicSource =
+            (HtmlDetails) reviewPublicCase.querySelector(".bdd-source-details");
+        assertFalse(hiddenSource.isOpen());
+        assertFalse(publicSource.isOpen());
+        assertTrue(hiddenSource.getTextContent().contains("src/test/java/Example.java"));
+        assertTrue(publicSource.getTextContent().contains("src/test/java/Example.java"));
         assertEquals(
             "hidden-z",
             ((HtmlElement) page.querySelectorAll(".review-examples-scroll tbody tr").get(0))
@@ -428,10 +456,24 @@ class ReportBundleDomTest {
             page.querySelector(".review-examples-scroll")
                 .getTextContent()
                 .contains("inputs.basket"));
+        String inputGroup = language == ReportLanguage.EN ? "Case inputs" : "案例輸入";
+        String expectedGroup = language == ReportLanguage.EN ? "Expected result" : "預期結果";
+        assertTrue(
+            page.querySelector(".review-examples-scroll").getTextContent().contains(inputGroup));
+        assertTrue(
+            page.querySelector(".review-examples-scroll").getTextContent().contains(expectedGroup));
         assertFalse(
             page.querySelector(".review-examples-scroll")
                 .getTextContent()
                 .contains("inputs.basket[0]"));
+        HtmlDetails caseValues = (HtmlDetails) page.querySelector(".case-values");
+        assertTrue(caseValues.isOpen(), "ordinary case values stay readable in the case narrative");
+        assertTrue(caseValues.querySelector("summary").getTextContent().contains(inputGroup));
+        assertTrue(caseValues.querySelector("summary").getTextContent().contains(expectedGroup));
+        ((HtmlElement) page.querySelector(".review-examples-scroll tbody a")).click();
+        assertTrue(caseValues.isOpen());
+        assertTrue(caseValues.getTextContent().contains(inputGroup));
+        assertTrue(caseValues.getTextContent().contains(expectedGroup));
         assertEquals(
             "null",
             ((HtmlElement) page.querySelectorAll(".review-examples-scroll tbody tr").get(0))
@@ -472,14 +514,24 @@ class ReportBundleDomTest {
             page.querySelectorAll("a[href^='https://example.invalid'], a[href^='javascript:']")
                 .size());
         assertTrue(page.querySelector(".javadoc").getTextContent().contains("Nested image"));
-        assertTrue(
-            page.querySelector(".review-step-sources")
-                .getTextContent()
-                .contains("void given() {}"));
+        var caseHeadings = page.querySelectorAll(".review-case-heading h4");
+        assertEquals(2, caseHeadings.size());
         assertEquals(
-            2,
-            page.querySelectorAll(".case-step-source a[href='#review-step-sources-AC-DATA']")
-                .size());
+            language == ReportLanguage.EN ? "Case 01" : "案例 01",
+            caseHeadings.get(0).getTextContent());
+        assertTrue(
+            page.querySelectorAll(".review-case-heading small")
+                .get(0)
+                .getTextContent()
+                .contains("hidden-z"));
+        assertEquals(0, page.querySelectorAll(".review-material > h2").size());
+        HtmlDetails caseData = (HtmlDetails) page.querySelector(".review-case-data");
+        HtmlDetails sourceInventory = (HtmlDetails) page.querySelector(".review-step-sources");
+        assertFalse(caseData.isOpen());
+        assertTrue(sourceInventory.getTextContent().contains("void given() {}"));
+        assertFalse(sourceInventory.isOpen());
+        assertTrue(caseData.querySelector("summary").getTextContent().contains("Java"));
+        assertTrue(sourceInventory.querySelector("summary") != null);
         assertNotNull(page.querySelector(".javadoc pre code.language-html"));
         assertTrue(
             page.querySelector(".javadoc pre code.language-html")
@@ -517,7 +569,7 @@ class ReportBundleDomTest {
                             JSON.readTree("{\"amount\":800}"),
                             JSON.readTree("{\"total\":700}"),
                             List.of(
-                                new ReviewScenarioStep(
+                                scenarioStep(
                                     io.github.samzhu.topplecat.core.StepPhase.GIVEN,
                                     "準備可結帳的購物車")))),
                     new ReviewMethod(List.of(), javaSource))),
@@ -600,7 +652,7 @@ class ReportBundleDomTest {
                             JSON.readTree("{}"),
                             JSON.readTree("{}"),
                             List.of(
-                                new ReviewScenarioStep(
+                                scenarioStep(
                                     io.github.samzhu.topplecat.core.StepPhase.THEN,
                                     "the account is created")))),
                     new ReviewMethod(List.of(), "")),
@@ -688,10 +740,10 @@ class ReportBundleDomTest {
               .map(node -> ((HtmlElement) node).getAttribute("id"))
               .toList();
       assertEquals((long) renderedIds.size(), renderedIds.stream().distinct().count());
-      assertEquals(
-          "#review-step-sources-AC-LOGIN-1",
-          ((HtmlElement) page.querySelector(".case-step-source a")).getAttribute("href"));
-      assertNotNull(page.querySelector("#review-step-sources-AC-LOGIN-1 .review-step-source code"));
+      HtmlDetails javaSources = (HtmlDetails) page.querySelector("#review-step-sources-AC-LOGIN-1");
+      assertNotNull(javaSources.querySelector(".review-step-source code"));
+      assertFalse(javaSources.isOpen());
+      assertNotNull(javaSources.querySelector("summary"));
       assertEquals(
           2,
           page.querySelectorAll(".tok-json-key").stream()
@@ -759,7 +811,37 @@ class ReportBundleDomTest {
                             "expected.receipt.total",
                             ExpectedActualDifference.Kind.CHANGED,
                             JSON.readTree("20"),
-                            JSON.readTree("21"))))));
+                            JSON.readTree("21"))))),
+            List.of());
+    NarrativeStep secondStep =
+        new NarrativeStep(
+            "CheckoutStage#thenProfile()V",
+            "the profile keeps its recorded name",
+            NarrativeStepStatus.PASS,
+            2,
+            List.of(),
+            List.of(),
+            "",
+            List.of(
+                new ExpectedActualComparison(
+                    "profile",
+                    List.of(
+                        new ExpectedActualDifference(
+                            "expected.profile.name",
+                            ExpectedActualDifference.Kind.MISSING_EXPECTED,
+                            JSON.readTree("\"member\""),
+                            JSON.readTree("null")),
+                        new ExpectedActualDifference(
+                            "expected.profile.nickname",
+                            ExpectedActualDifference.Kind.UNEXPECTED_ACTUAL,
+                            JSON.readTree("null"),
+                            JSON.readTree("\"\"")),
+                        new ExpectedActualDifference(
+                            "expected.profile.nullable",
+                            ExpectedActualDifference.Kind.CHANGED,
+                            JSON.readTree("null"),
+                            JSON.readTree("\"\""))))),
+            List.of());
     VerificationCase failed =
         new VerificationCase(
             "case-fail",
@@ -767,18 +849,23 @@ class ReportBundleDomTest {
             JSON.readTree("{\"amount\":21}"),
             JSON.readTree("{\"receipt\":{\"total\":20}}"),
             CaseResultStatus.FAIL,
+            true,
             Map.of("receipt", "ASSERTED"),
-            List.of(step),
-            "expected receipt did not match");
+            List.of(step, secondStep),
+            "expected receipt did not match",
+            List.of(),
+            List.of());
     VerificationAcceptanceCondition ac =
         new VerificationAcceptanceCondition(
             "AC-CHECKOUT",
             "Checkout total",
-            List.of("Then the receipt has the approved amount"),
             CaseResultStatus.FAIL,
             List.of(failed),
+            List.of(),
             Map.of(),
-            Map.of());
+            List.of(),
+            List.of(),
+            List.of());
     VerificationView view =
         new VerificationView(
             VerificationView.SCHEMA_VERSION,
@@ -794,6 +881,7 @@ class ReportBundleDomTest {
                 new EvidenceGate(
                     "MUTATION", EvidenceVerdict.DISABLED, "Sealed policy disabled mutation.")),
             List.of(ac),
+            null,
             null,
             null,
             new VerificationRunSummary("run-1", NOW.minusSeconds(3), NOW, 1, 1, 1, 1));
@@ -815,6 +903,10 @@ class ReportBundleDomTest {
                   "Contract Integrity passed: the complete executable contract matches its"
                       + " Mechanical Seal."));
       assertNotNull(page.querySelector("#problems"));
+      assertTrue(
+          page.querySelector("#problems")
+              .getTextContent()
+              .contains("Verification found a problem for this AC."));
       assertNotNull(page.querySelector("#contract-integrity"));
       assertNotNull(page.querySelector("#public-acceptance"));
       assertNotNull(page.querySelector("#hidden-tests"));
@@ -829,12 +921,52 @@ class ReportBundleDomTest {
       client.waitForBackgroundJavaScript(50);
       assertEquals("true", localControl.getAttribute("aria-expanded"));
       assertNotNull(page.querySelector("#ac-reader-AC-CHECKOUT:not([hidden])"));
-      assertTrue(page.asNormalizedText().contains("Expected compared with actual"));
+      assertTrue(page.asNormalizedText().contains("Recorded comparisons"));
+      assertEquals(2, page.querySelectorAll(".comparison-step").getLength());
+      assertTrue(
+          page.querySelector(".comparison").getTextContent().contains("CheckoutStage#then()V"));
+      assertTrue(
+          page.querySelector(".comparison")
+              .getTextContent()
+              .contains("CheckoutStage#thenProfile()V"));
+      assertTrue(page.querySelector(".comparison").getTextContent().contains("member"));
+      assertTrue(page.querySelector(".comparison").getTextContent().contains("Missing"));
+      assertTrue(page.querySelector(".comparison").getTextContent().contains("\"\""));
+      HtmlElement profileComparison =
+          (HtmlElement) page.querySelectorAll(".comparison-step").get(1);
+      assertEquals(
+          "Missing",
+          ((HtmlElement) profileComparison.querySelectorAll("tbody tr").get(0))
+              .querySelectorAll("td")
+              .get(2)
+              .getTextContent());
+      assertEquals(
+          "null",
+          ((HtmlElement) profileComparison.querySelectorAll("tbody tr").get(2))
+              .querySelectorAll("td")
+              .get(1)
+              .getTextContent());
+      assertEquals(
+          "\"\"",
+          ((HtmlElement) profileComparison.querySelectorAll("tbody tr").get(2))
+              .querySelectorAll("td")
+              .get(2)
+              .getTextContent());
+      assertEquals(
+          "Complete expected result",
+          page.querySelector(".complete-expected summary").getTextContent());
+      assertFalse(((HtmlDetails) page.querySelector(".complete-expected")).isOpen());
       HtmlDetails stepData = (HtmlDetails) page.querySelector(".step-data details");
       assertTrue(stepData.getParentNode().getTextContent().contains("Values passed to Steps"));
       assertFalse(stepData.isOpen(), "Step data stays collapsed by default");
       assertTrue(stepData.getTextContent().contains("visible-value"));
-      HtmlDetails failedCase = (HtmlDetails) page.querySelector("#case-case-fail");
+      HtmlDetails failedCase =
+          (HtmlDetails)
+              page.querySelectorAll("details[data-lazy-case]").stream()
+                  .filter(details ->
+                      "case-fail".equals(((HtmlElement) details).getAttribute("data-case-id")))
+                  .findFirst()
+                  .orElseThrow();
       assertTrue(failedCase.isOpen(), "expanding an AC opens every case reader layer");
       assertFalse(((HtmlDetails) page.querySelector("#ac-technical-AC-CHECKOUT")).isOpen());
     }
@@ -858,6 +990,7 @@ class ReportBundleDomTest {
           ((HtmlElement) page.querySelector("#summary"))
               .getTextContent()
               .contains("契約完整性已通過：完整可執行契約符合機械封印。"));
+      assertTrue(page.querySelector("#problems").getTextContent().contains("這個 AC 發現問題。"));
       ((HtmlElement) page.querySelector("#verification-AC-CHECKOUT [data-ac-toggle]")).click();
       client.waitForBackgroundJavaScript(50);
       assertEquals(
@@ -865,6 +998,7 @@ class ReportBundleDomTest {
           ((HtmlElement) page.querySelector(".filter-controls")).getAttribute("aria-label"));
       assertTrue(page.asNormalizedText().contains("公開驗收"));
       assertTrue(page.asNormalizedText().contains("未出現在比對中的規則"));
+      assertTrue(page.asNormalizedText().contains("已記錄的比對結果"));
       assertTrue(page.asNormalizedText().contains("FAIL"));
       assertFalse(page.asNormalizedText().contains("交付遭拒"));
     }
@@ -900,6 +1034,11 @@ class ReportBundleDomTest {
           ((HtmlElement) english.querySelector("#summary"))
               .getTextContent()
               .contains("Selected by explicit AC IDs: AC-CHECKOUT."));
+      assertEquals(
+          "No issues to review for this run.",
+          english.querySelector("#problems p").getTextContent().trim());
+      assertNotNull(english.querySelector("#outline a[href='#problems']"));
+      assertEquals(0, english.querySelectorAll("#problems li").size());
 
       HtmlPage traditionalChinese =
           client.getPage(scopedTraditionalChinese.resolve("index.html").toUri().toURL());
@@ -912,21 +1051,76 @@ class ReportBundleDomTest {
           ((HtmlElement) traditionalChinese.querySelector("#summary"))
               .getTextContent()
               .contains("由明確 AC ID 選取：AC-CHECKOUT。"));
+      assertEquals(
+          "本次驗證沒有需要處理的問題。",
+          traditionalChinese.querySelector("#problems p").getTextContent().trim());
+      assertNotNull(traditionalChinese.querySelector("#outline a[href='#problems']"));
+      assertEquals(0, traditionalChinese.querySelectorAll("#problems li").size());
     }
 
     VerificationView fullContract =
         verificationPassView(
             DeliveryScope.from(SelectedSpecScope.empty(), "ALL", "ALL", "FULL_CONTRACT", 1, 0));
     Path fullContractBundle = tempDir.resolve("full-contract-verification");
+    Path fullContractTraditionalChinese = tempDir.resolve("full-contract-verification-zh-TW");
     HtmlBundleWriter.verification(fullContractBundle, fullContract);
+    HtmlBundleWriter.verification(
+        fullContractTraditionalChinese, fullContract, ReportLanguage.ZH_TW);
     try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
       client.getOptions().setThrowExceptionOnScriptError(true);
       HtmlPage page = client.getPage(fullContractBundle.resolve("index.html").toUri().toURL());
       client.waitForBackgroundJavaScript(250);
-      assertFalse(
-          ((HtmlElement) page.querySelector("#summary"))
-              .getTextContent()
-              .contains("This PASS covers only the selected ACs"));
+      String fullScope = page.querySelector("#summary").getTextContent();
+      assertFalse(fullScope.contains("This PASS covers only the selected ACs"));
+      assertTrue(fullScope.contains("Full executable contract. Hidden rows: 1. Properties: 0."));
+      assertFalse(fullScope.contains("Full executable contract: Full executable contract"));
+
+      HtmlPage traditionalChinese =
+          client.getPage(fullContractTraditionalChinese.resolve("index.html").toUri().toURL());
+      client.waitForBackgroundJavaScript(250);
+      String chineseFullScope = traditionalChinese.querySelector("#summary").getTextContent();
+      assertTrue(chineseFullScope.contains("完整可執行契約。隱藏資料列：1。Property：0。"));
+      assertFalse(chineseFullScope.contains("完整可執行契約：完整可執行契約"));
+    }
+  }
+
+  @Test
+  void emptyNeedsAttentionUsesTheRecordedVerdictInBothLanguages() throws Exception {
+    VerificationView failed =
+        emptyVerificationView(
+            CaseResultStatus.FAIL, EvidenceVerdict.FAIL, "run-fail-without-details");
+    VerificationView incomplete =
+        emptyVerificationView(
+            CaseResultStatus.NOT_REPORTED,
+            EvidenceVerdict.INCOMPLETE,
+            "run-incomplete-without-details");
+    Path failedEnglish = tempDir.resolve("failed-without-details-en");
+    Path failedChinese = tempDir.resolve("failed-without-details-zh-TW");
+    Path incompleteEnglish = tempDir.resolve("incomplete-without-details-en");
+    Path incompleteChinese = tempDir.resolve("incomplete-without-details-zh-TW");
+    HtmlBundleWriter.verification(failedEnglish, failed);
+    HtmlBundleWriter.verification(failedChinese, failed, ReportLanguage.ZH_TW);
+    HtmlBundleWriter.verification(incompleteEnglish, incomplete);
+    HtmlBundleWriter.verification(incompleteChinese, incomplete, ReportLanguage.ZH_TW);
+
+    for (var entry :
+        List.of(
+            Map.entry(
+                incompleteEnglish,
+                "This run did not provide enough information to complete verification."),
+            Map.entry(incompleteChinese, "本次執行沒有足夠資料完成驗證。"),
+            Map.entry(
+                failedEnglish,
+                "Verification found a problem, but no individual details were recorded."),
+            Map.entry(failedChinese, "本次驗證發現問題，但沒有記錄個別詳細資訊。"))) {
+      try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
+        client.getOptions().setThrowExceptionOnScriptError(true);
+        HtmlPage page = client.getPage(entry.getKey().resolve("index.html").toUri().toURL());
+        client.waitForBackgroundJavaScript(250);
+        assertEquals(entry.getValue(), page.querySelector("#problems p").getTextContent().trim());
+        assertNotNull(page.querySelector("#outline a[href='#problems']"));
+        assertEquals(0, page.querySelectorAll("#problems li, #problems a").size());
+      }
     }
   }
 
@@ -1061,18 +1255,29 @@ class ReportBundleDomTest {
 
     try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
       client.getOptions().setThrowExceptionOnScriptError(true);
+      HtmlPage setup = client.getPage(bundle.resolve("index.html").toUri().toURL());
+      ((HtmlElement) setup.querySelector("#verification-AC-READ-FAIL [data-ac-toggle]")).click();
+      client.waitForBackgroundJavaScript(100);
+      HtmlDetails setupCase =
+          (HtmlDetails) setup.querySelector("details[data-case-id='AC-READ-FAIL-public']");
+      assertNotNull(setupCase);
+      String rawFailureId =
+          ((HtmlElement) setupCase.querySelector(".raw-failure")).getAttribute("id");
+      String executionId =
+          ((HtmlElement) setupCase.querySelector(".execution-details")).getAttribute("id");
+      String completeExpectedId =
+          ((HtmlElement) setupCase.querySelector(".complete-expected")).getAttribute("id");
       HtmlPage page =
-          client.getPage(
-              (bundle.resolve("index.html").toUri().toURL().toString()
-                  + "#raw-failure-AC-READ-FAIL-public"));
+          client.getPage(bundle.resolve("index.html").toUri().toURL() + "#" + rawFailureId);
       client.waitForBackgroundJavaScript(100);
 
       assertNotNull(page.querySelector("#ac-reader-AC-READ-FAIL:not([hidden])"));
-      assertTrue(((HtmlDetails) page.querySelector("#raw-failure-AC-READ-FAIL-public")).isOpen());
-      assertTrue(((HtmlDetails) page.querySelector("#case-AC-READ-FAIL-public")).isOpen());
-      assertFalse(
-          ((HtmlDetails) page.querySelector("#complete-expected-AC-READ-FAIL-public")).isOpen());
-      assertFalse(((HtmlDetails) page.querySelector("#execution-AC-READ-FAIL-public")).isOpen());
+      assertTrue(((HtmlDetails) page.querySelector("#" + rawFailureId)).isOpen());
+      HtmlDetails failedCase =
+          (HtmlDetails) page.querySelector("[data-case-id='AC-READ-FAIL-public']");
+      assertTrue(failedCase.isOpen());
+      assertFalse(((HtmlDetails) page.querySelector("#" + completeExpectedId)).isOpen());
+      assertFalse(((HtmlDetails) page.querySelector("#" + executionId)).isOpen());
       assertEquals(0, page.querySelectorAll(".ac-technical[open]").getLength());
       HtmlElement safeguardLink =
           (HtmlElement) page.querySelector("#verification-AC-READ-INCOMPLETE .safeguard-chip");
@@ -1081,18 +1286,24 @@ class ReportBundleDomTest {
       assertNotNull(page.querySelector("#ac-reader-AC-READ-INCOMPLETE:not([hidden])"));
       assertEquals(0, page.querySelectorAll(".ac-technical[open]").getLength());
 
-      page.executeJavaScript("window.location.hash = '#execution-AC-READ-FAIL-hidden';");
+      HtmlDetails hiddenCase =
+          (HtmlDetails) page.querySelector("[data-case-id='AC-READ-FAIL-hidden']");
+      String hiddenExecutionId =
+          ((HtmlElement) hiddenCase.querySelector(".execution-details")).getAttribute("id");
+      String hiddenExpectedId =
+          ((HtmlElement) hiddenCase.querySelector(".complete-expected")).getAttribute("id");
+      String hiddenRawFailureId =
+          ((HtmlElement) hiddenCase.querySelector(".raw-failure")).getAttribute("id");
+      page.executeJavaScript("window.location.hash = '#" + hiddenExecutionId + "';");
       client.waitForBackgroundJavaScript(100);
-      assertTrue(((HtmlDetails) page.querySelector("#execution-AC-READ-FAIL-hidden")).isOpen());
-      assertFalse(
-          ((HtmlDetails) page.querySelector("#complete-expected-AC-READ-FAIL-hidden")).isOpen());
-      assertFalse(((HtmlDetails) page.querySelector("#raw-failure-AC-READ-FAIL-hidden")).isOpen());
+      assertTrue(((HtmlDetails) page.querySelector("#" + hiddenExecutionId)).isOpen());
+      assertFalse(((HtmlDetails) page.querySelector("#" + hiddenExpectedId)).isOpen());
+      assertFalse(((HtmlDetails) page.querySelector("#" + hiddenRawFailureId)).isOpen());
       assertEquals(0, page.querySelectorAll(".ac-technical[open]").getLength());
 
-      page.executeJavaScript("window.location.hash = '#complete-expected-AC-READ-FAIL-hidden';");
+      page.executeJavaScript("window.location.hash = '#" + hiddenExpectedId + "';");
       client.waitForBackgroundJavaScript(100);
-      assertTrue(
-          ((HtmlDetails) page.querySelector("#complete-expected-AC-READ-FAIL-hidden")).isOpen());
+      assertTrue(((HtmlDetails) page.querySelector("#" + hiddenExpectedId)).isOpen());
       assertEquals(0, page.querySelectorAll(".ac-technical[open]").getLength());
     }
   }
@@ -1100,6 +1311,7 @@ class ReportBundleDomTest {
   @Test
   void verificationSummaryExplainsSealMismatchWithoutPresentingAcExecutionAsFailure()
       throws Exception {
+    var acceptanceCondition = mutationAcceptanceCondition("AC-CHECKOUT", "Checkout total");
     VerificationView view =
         new VerificationView(
             VerificationView.SCHEMA_VERSION,
@@ -1114,7 +1326,8 @@ class ReportBundleDomTest {
                 new EvidenceGate("EXPECTED_CONSUMPTION", EvidenceVerdict.INCOMPLETE, null),
                 new EvidenceGate("PROPERTY", EvidenceVerdict.INCOMPLETE, null),
                 new EvidenceGate("MUTATION", EvidenceVerdict.INCOMPLETE, null)),
-            List.of(mutationAcceptanceCondition("AC-CHECKOUT", "Checkout total")),
+            List.of(acceptanceCondition),
+            null,
             null,
             null,
             new VerificationRunSummary("run-integrity", NOW, NOW, 1, 0, 0, 0));
@@ -1124,6 +1337,33 @@ class ReportBundleDomTest {
     HtmlBundleWriter.verification(englishBundle, view);
     Path traditionalChineseBundle = tempDir.resolve("integrity-failure-zh-TW");
     HtmlBundleWriter.verification(traditionalChineseBundle, view, ReportLanguage.ZH_TW);
+    VerificationView unverified =
+        new VerificationView(
+            VerificationView.SCHEMA_VERSION,
+            NOW,
+            CaseResultStatus.NOT_REPORTED,
+            false,
+            List.of(
+                new EvidenceGate(
+                    "CONTRACT_INTEGRITY",
+                    EvidenceVerdict.INCOMPLETE,
+                    "Approval resources were unavailable."),
+                new EvidenceGate("JUNIT", EvidenceVerdict.INCOMPLETE, null),
+                new EvidenceGate("REVIEWER_JUNIT", EvidenceVerdict.INCOMPLETE, null),
+                new EvidenceGate("EXPECTED_CONSUMPTION", EvidenceVerdict.INCOMPLETE, null),
+                new EvidenceGate("PROPERTY", EvidenceVerdict.INCOMPLETE, null),
+                new EvidenceGate("MUTATION", EvidenceVerdict.INCOMPLETE, null)),
+            List.of(acceptanceCondition),
+            null,
+            null,
+            null,
+            new VerificationRunSummary("run-unverified", NOW, NOW, 1, 0, 0, 0));
+    unverified = ReportViews.withMutationAttribution(unverified, null);
+    Path unverifiedEnglishBundle = tempDir.resolve("integrity-unverified-en");
+    HtmlBundleWriter.verification(unverifiedEnglishBundle, unverified);
+    Path unverifiedTraditionalChineseBundle = tempDir.resolve("integrity-unverified-zh-TW");
+    HtmlBundleWriter.verification(
+        unverifiedTraditionalChineseBundle, unverified, ReportLanguage.ZH_TW);
 
     try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
       client.getOptions().setThrowExceptionOnScriptError(true);
@@ -1134,12 +1374,18 @@ class ReportBundleDomTest {
           ((HtmlElement) page.querySelector("#summary"))
               .getTextContent()
               .contains(
-                  "Contract Integrity failed: the complete executable contract no longer matches"
-                      + " its Mechanical Seal, so downstream AC work did not run."));
+                  "The current contract does not match its Mechanical Seal, so JUnit did not"
+                      + " run."));
+      assertEquals(
+          "The current contract does not match its Mechanical Seal, so JUnit did not run. Review"
+              + " the approved contract and verification policy. Check protected query files if"
+              + " relevant.",
+          page.querySelector(".contract-integrity-summary strong").getTextContent());
       assertTrue(
-          page.querySelector("#all-acs")
+          page.querySelector("#summary")
               .getTextContent()
-              .contains("downstream AC work did not run"));
+              .contains("Check protected query files if relevant."));
+      assertTrue(page.querySelector("#all-acs").getTextContent().contains("JUnit did not run"));
       assertEquals(0, page.querySelectorAll(".ac-card").getLength());
     }
 
@@ -1152,9 +1398,46 @@ class ReportBundleDomTest {
       assertTrue(
           ((HtmlElement) page.querySelector("#summary"))
               .getTextContent()
-              .contains("契約完整性失敗：完整可執行契約已不符合機械封印，因此未執行下游 AC 工作。"));
-      assertTrue(page.querySelector("#all-acs").getTextContent().contains("未執行下游 AC 工作"));
+              .contains("目前契約與機械封印不符，因此 JUnit 未執行。"));
+      assertEquals(
+          "目前契約與機械封印不符，因此 JUnit 未執行。請檢查已核准的契約與驗證政策。如涉及查詢檔，請檢查受保護的查詢檔。",
+          page.querySelector(".contract-integrity-summary strong").getTextContent());
+      assertTrue(page.querySelector("#summary").getTextContent().contains("如涉及查詢檔"));
+      assertTrue(page.querySelector("#all-acs").getTextContent().contains("JUnit 未執行"));
       assertEquals(0, page.querySelectorAll(".ac-card").getLength());
+    }
+
+    for (var entry :
+        List.of(
+            new Object[] {
+              unverifiedEnglishBundle,
+              "This run could not verify the contract against its Mechanical Seal, so JUnit did not"
+                  + " run."
+            },
+            new Object[] {unverifiedTraditionalChineseBundle, "本次無法核對契約與機械封印，因此 JUnit 未執行。"})) {
+      try (WebClient client = new WebClient(BrowserVersion.CHROME)) {
+        client.getOptions().setThrowExceptionOnScriptError(true);
+        HtmlPage page = client.getPage(((Path) entry[0]).resolve("index.html").toUri().toURL());
+        client.waitForBackgroundJavaScript(250);
+        assertTrue(page.querySelector("#summary").getTextContent().contains((String) entry[1]));
+        assertEquals(
+            ((Path) entry[0]).equals(unverifiedEnglishBundle)
+                ? "This run could not verify the contract against its Mechanical Seal, so JUnit did"
+                    + " not run. Check the seal and required resources, then review the contract"
+                    + " and verification policy. If test query files are used, check that each"
+                    + " file has only one readable source at test runtime."
+                : "本次無法核對契約與機械封印，因此 JUnit"
+                    + " 未執行。請檢查封印與必要資源，再確認契約和驗證政策。若有測試查詢檔，請確認每份檔案在測試執行時都只有一個可讀來源。",
+            page.querySelector(".contract-integrity-summary strong").getTextContent());
+        assertTrue(
+            page.querySelector("#all-acs")
+                .getTextContent()
+                .contains(
+                    ((Path) entry[0]).equals(unverifiedEnglishBundle)
+                        ? "JUnit did not run"
+                        : "JUnit 未執行"));
+        assertEquals(0, page.querySelectorAll(".ac-card").getLength());
+      }
     }
   }
 
@@ -1193,7 +1476,7 @@ class ReportBundleDomTest {
             0,
             1,
             mutator,
-            "changed another production behavior",
+            "change/" + "very-long-technical-identifier/".repeat(18),
             List.of("example.MeetsAcceptance#matches()V"),
             List.of(),
             List.of("example.MeetsAcceptance#matches()V"),
@@ -1273,6 +1556,7 @@ class ReportBundleDomTest {
                 mutationAcceptanceCondition("AC-NO-DATA", "Has no Mutation result")),
             null,
             attribution,
+            null,
             new VerificationRunSummary("run-mutation", NOW, NOW, 1, 0, 0, 0));
     view = ReportViews.withMutationAttribution(view, attribution);
     Path bundle = tempDir.resolve("mutation-verification");
@@ -1282,6 +1566,27 @@ class ReportBundleDomTest {
       client.getOptions().setThrowExceptionOnScriptError(true);
       HtmlPage page = client.getPage(bundle.resolve("index.html").toUri().toURL());
       client.waitForBackgroundJavaScript(250);
+
+      assertTrue(
+          page.querySelector(".mutation-reader-summary [role=region][tabindex=\"0\"]") != null);
+      assertEquals(4, page.querySelectorAll(".mutation-reader-summary tbody tr").getLength());
+      assertTrue(
+          page.querySelector(".mutation-reader-summary")
+              .getTextContent()
+              .contains("PIT recorded 10 changes."));
+      assertTrue(
+          page.querySelector(".mutation-reader-summary")
+              .getTextContent()
+              .contains("The same change can appear under several rules."));
+      assertTrue(
+          page.querySelector(".mutation-reader-summary thead")
+              .getTextContent()
+              .contains("Missed by at least one rule"));
+      assertEquals(
+          "Missed",
+          page.querySelector(
+                  ".mutation-reader-summary th:last-child .short-label[aria-hidden=true]")
+              .getTextContent());
 
       HtmlElement meetsControl =
           (HtmlElement) page.querySelector("#verification-AC-MEETS [data-ac-toggle]");
@@ -1299,8 +1604,7 @@ class ReportBundleDomTest {
               "mutationTesting",
                   "A missed change does not prove the original production code is wrong.",
               "attributedChanges", "Only simulated changes exactly associated",
-              "undetectedMutation",
-                  "This simulated change still passed this AC's unchanged public acceptance.",
+              "undetectedMutation", "This record has no exact detection by this AC.",
               "originalSourceLine", "not necessarily the changed program text",
               "descriptor", "A JVM method signature used for exact technical location.")
           .forEach((key, description) -> {
@@ -1389,8 +1693,14 @@ class ReportBundleDomTest {
       assertTrue(meets.getTextContent().contains("Production.java"));
       assertTrue(meets.getTextContent().contains("Line: 12"));
       assertTrue(
-          meets.getTextContent().contains("This AC's unchanged public acceptance still passed."));
-      assertFalse(meets.getTextContent().contains("PIT"));
+          meets
+              .getTextContent()
+              .contains(
+                  "PIT reported KILLED. Another rule detected the change. This rule missed it."));
+      assertTrue(meets.getTextContent().contains("PIT reported SURVIVED"));
+      assertTrue(meets.getTextContent().contains("very-long-technical-identifier/".repeat(18)));
+      assertFalse(meets.getTextContent().contains("still passed"));
+      assertTrue(meets.getTextContent().contains("PIT status"));
       HtmlElement below = (HtmlElement) page.querySelector("#verification-AC-BELOW");
       assertTrue(below.getTextContent().contains("This AC was assessed against 1"));
       assertTrue(below.getTextContent().contains("1 detected, 0 undetected."));
@@ -1455,6 +1765,17 @@ class ReportBundleDomTest {
       ((HtmlElement) page.querySelector("#verification-AC-MEETS [data-ac-toggle]")).click();
       client.waitForBackgroundJavaScript(50);
       String text = page.asNormalizedText();
+      assertTrue(text.contains("PIT 共記錄 10 項變更"));
+      assertEquals(4, page.querySelectorAll(".mutation-reader-summary tbody tr").getLength());
+      assertTrue(
+          page.querySelector(".mutation-reader-summary thead")
+              .getTextContent()
+              .contains("至少一條規則未偵測"));
+      assertEquals(
+          "未偵測",
+          page.querySelector(
+                  ".mutation-reader-summary th:last-child .short-label[aria-hidden=true]")
+              .getTextContent());
       assertTrue(text.contains("突變測試用於評估公開驗收能否辨識正式程式中的模擬錯誤。"));
       assertTrue(text.contains("這個 AC 共評估 10 個"));
       assertTrue(text.contains("偵測到 8 個，未偵測到 2 個。"));
@@ -1475,7 +1796,7 @@ class ReportBundleDomTest {
       assertTrue(page.asNormalizedText().contains("描述子"));
       Map.of(
               "attributedChanges", "這裡只計入精確關聯到這個 AC 公開驗收方法的模擬改動。",
-              "undetectedMutation", "這個模擬改動仍然通過了這個 AC 未改變的公開驗收。",
+              "undetectedMutation", "這筆紀錄沒有被這個 AC 精確偵測；",
               "originalSourceLine", "不一定是改動後的程式文字。",
               "descriptor", "用於精確技術定位的 JVM 方法簽名。")
           .forEach((key, description) ->
@@ -1586,6 +1907,7 @@ class ReportBundleDomTest {
                 "enabled",
                 6,
                 1),
+            null,
             null,
             null);
     view =
@@ -1753,6 +2075,7 @@ class ReportBundleDomTest {
             List.of(mutationAcceptanceCondition("AC-BASELINE", "Calculate the checkout total")),
             null,
             attribution,
+            null,
             null);
     view = ReportViews.withMutationAttribution(view, attribution);
 
@@ -1775,14 +2098,8 @@ class ReportBundleDomTest {
       assertTrue(card.getTextContent().contains("Unable to assess"));
       assertTrue(
           card.getTextContent()
-              .contains(
-                  "Public Acceptance already found a problem in the original program. Without a"
-                      + " passing baseline"));
-      assertTrue(
-          card.getTextContent()
-              .contains(
-                  "Mutation Testing could not establish a reliable baseline because public"
-                      + " acceptance found a problem in this run."));
+              .contains("Public Acceptance did not provide a passing run baseline"));
+      assertTrue(card.getTextContent().contains("Mutation Testing could not assess this AC"));
       assertFalse(
           card.getTextContent().contains("This AC was assessed against 1 attributed changes"));
       HtmlDetails technical = (HtmlDetails) page.querySelector("#mutation-technical-details");
@@ -1790,6 +2107,23 @@ class ReportBundleDomTest {
       assertTrue(technical.getTextContent().contains("SURVIVED"));
       assertTrue(technical.getTextContent().contains("Replaced integer addition with subtraction"));
     }
+  }
+
+  private VerificationView emptyVerificationView(
+      CaseResultStatus verdict, EvidenceVerdict junitVerdict, String runId) {
+    return new VerificationView(
+        VerificationView.SCHEMA_VERSION,
+        NOW,
+        verdict,
+        true,
+        List.of(
+            new EvidenceGate("CONTRACT_INTEGRITY", EvidenceVerdict.PASS, null),
+            new EvidenceGate("JUNIT", junitVerdict, null)),
+        List.of(),
+        null,
+        null,
+        null,
+        new VerificationRunSummary(runId, NOW, NOW, 0, 0, 0, 0));
   }
 
   private VerificationView verificationPassView(DeliveryScope deliveryScope) throws Exception {
@@ -1808,6 +2142,7 @@ class ReportBundleDomTest {
                 new EvidenceGate("MUTATION", EvidenceVerdict.NOT_APPLICABLE, null)),
             List.of(mutationAcceptanceCondition("AC-CHECKOUT", "Checkout total")),
             deliveryScope,
+            null,
             null,
             new VerificationRunSummary("run-scoped", NOW, NOW, 1, 0, 0, 0));
     return ReportViews.withMutationAttribution(view, null);
@@ -1841,6 +2176,7 @@ class ReportBundleDomTest {
                 status,
                 status == CaseResultStatus.FAIL ? "The public example found a problem." : null,
                 List.of(),
+                status != CaseResultStatus.NOT_REPORTED,
                 status == CaseResultStatus.NOT_REPORTED ? Map.of() : Map.of("result", "ASSERTED")));
       }
     }
@@ -1877,19 +2213,25 @@ class ReportBundleDomTest {
                 JSON.readTree("{\"cart\":\"public\"}"),
                 JSON.readTree("{\"receipt\":{\"accepted\":true}}"),
                 publicFails ? CaseResultStatus.FAIL : publicStatus,
+                true,
                 Map.of("receipt", expectedConsumption),
                 List.of(),
-                publicFails ? "The public example found a problem." : null),
+                publicFails ? "The public example found a problem." : null,
+                List.of(),
+                List.of()),
             new VerificationCase(
                 acId + "-hidden",
                 CaseVisibility.HIDDEN,
                 JSON.readTree("{\"cart\":\"reviewer-example\"}"),
                 JSON.readTree("{\"receipt\":{\"accepted\":true}}"),
                 hiddenFails ? CaseResultStatus.FAIL : CaseResultStatus.PASS,
+                true,
                 Map.of("receipt", "ASSERTED"),
                 List.of(),
-                hiddenFails ? "The reviewer example found a problem." : null));
-    return new VerificationAcceptanceCondition(acId, title, CaseResultStatus.PASS, cases);
+                hiddenFails ? "The reviewer example found a problem." : null,
+                List.of(),
+                List.of()));
+    return verificationAc(acId, title, CaseResultStatus.PASS, cases);
   }
 
   private static void assertOrder(String text, String... fragments) {
@@ -1903,7 +2245,7 @@ class ReportBundleDomTest {
 
   private VerificationAcceptanceCondition mutationAcceptanceCondition(String acId, String title)
       throws Exception {
-    return new VerificationAcceptanceCondition(
+    return verificationAc(
         acId,
         title,
         CaseResultStatus.PASS,
@@ -1914,17 +2256,40 @@ class ReportBundleDomTest {
                 JSON.readTree("{}"),
                 JSON.readTree("{}"),
                 CaseResultStatus.PASS,
+                true,
                 Map.of(),
                 List.of(),
-                null),
+                null,
+                List.of(),
+                List.of()),
             new VerificationCase(
                 acId + "-hidden",
                 CaseVisibility.HIDDEN,
                 JSON.readTree("{}"),
                 JSON.readTree("{}"),
                 CaseResultStatus.PASS,
+                true,
                 Map.of(),
                 List.of(),
-                null)));
+                null,
+                List.of(),
+                List.of())));
+  }
+
+  private static VerificationAcceptanceCondition verificationAc(
+      String acId, String title, CaseResultStatus status, List<VerificationCase> cases) {
+    return new VerificationAcceptanceCondition(
+        acId, title, status, cases, List.of(), Map.of(), List.of(), List.of(), List.of());
+  }
+
+  private static ScenarioStepProjection scenarioStep(StepPhase phase, String sentence) {
+    return new ScenarioStepProjection(
+        phase,
+        sentence,
+        "example.Stage#step()",
+        List.of(),
+        new io.github.samzhu.topplecat.core.SourceRef("src/test/java/Example.java", 1, 1),
+        List.of(),
+        List.of());
   }
 }

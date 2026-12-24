@@ -1,0 +1,24 @@
+- acId: AC-WORKSPACE-001
+  caseId: unique-name
+  inputs: { title: "專案花園" }
+  expected:
+    current:
+      status: 200
+      data: { current: { name: "既有空間", role: VIEWER } }
+      errorCodes: []
+    create:
+      status: 200
+      data: { created: { identifier: w-2, role: MANAGER } }
+      errorCodes: []
+- acId: AC-WORKSPACE-001
+  caseId: duplicate-name
+  inputs: { title: "既有空間" }
+  expected:
+    current:
+      status: 200
+      data: { current: { name: "既有空間", role: VIEWER } }
+      errorCodes: []
+    create:
+      status: 200
+      data: { created: null }
+      errorCodes: [NAME_TAKEN]

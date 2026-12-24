@@ -8,8 +8,9 @@ ToppleCat tag. It supplies the mechanical checks for the sequence in
 
 Fetch `main` and tags. Consider only remote tags matching exactly `X.Y.Z`, sort
 them as semantic versions, and increment the highest patch number. Do not infer
-the next tag from a local tag or a GitHub Release. Stop when the resulting value
-does not equal the version sealed into the candidate commit.
+the next tag from a local tag or a GitHub Release. For a different semantic
+step, verify the exact version the user authorized. Stop if the selection
+differs from the version in the candidate commit.
 
 Before tagging, confirm the branch is `main`, the worktree is clean, the
 candidate commit has the expected version, and neither the local nor remote

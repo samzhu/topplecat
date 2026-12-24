@@ -12,7 +12,10 @@ public record VerificationRunSummary(
     int failedAcceptanceConditionCount,
     int failedCaseCount,
     int passedAcceptanceConditionCount,
-    int incompleteAcceptanceConditionCount) {
+    int incompleteAcceptanceConditionCount,
+    int selectedPublicCaseCount,
+    int passedPublicCaseCount,
+    boolean publicFailureWithoutFailedCase) {
   public VerificationRunSummary(
       String runId,
       Instant startedAt,
@@ -30,7 +33,10 @@ public record VerificationRunSummary(
         failedAcceptanceConditionCount,
         failedCaseCount,
         0,
-        0);
+        0,
+        0,
+        0,
+        false);
   }
 
   public VerificationRunSummary {
@@ -41,10 +47,15 @@ public record VerificationRunSummary(
     failedCaseCount = nonNegative(failedCaseCount);
     passedAcceptanceConditionCount = nonNegative(passedAcceptanceConditionCount);
     incompleteAcceptanceConditionCount = nonNegative(incompleteAcceptanceConditionCount);
+    selectedPublicCaseCount = nonNegative(selectedPublicCaseCount);
+    passedPublicCaseCount = nonNegative(passedPublicCaseCount);
+    if (passedPublicCaseCount > selectedPublicCaseCount) {
+      throw new IllegalArgumentException("Passed public case count exceeds selected public cases.");
+    }
   }
 
   public static VerificationRunSummary unavailable() {
-    return new VerificationRunSummary("", null, null, 0, 0, 0, 0, 0, 0);
+    return new VerificationRunSummary("", null, null, 0, 0, 0, 0, 0, 0, 0, 0, false);
   }
 
   private static int nonNegative(int value) {

@@ -81,6 +81,10 @@ unchanged public Acceptance Method notices. **Mutation Attribution** connects a
 PIT observation to the exact public method and Acceptance Condition responsible
 for detecting it.
 
+A missing detection means that the method covered a change without a
+matching detection. A [single change](verification-and-evidence.md#mutation-counts)
+can appear in several ACs.
+
 ## Mechanical Seal {#mechanical-seal}
 
 A content-based integrity record over the complete executable contract and

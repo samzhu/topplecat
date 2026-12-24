@@ -1,23 +1,31 @@
 package io.github.samzhu.topplecat.report;
 
+import io.github.samzhu.topplecat.core.EvidenceSafety;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.cfg.JsonNodeFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Current JSON codecs for the reviewer-only Review and Verification projections. */
 public final class ReportJson {
-  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final JsonMapper JSON =
+      JsonMapper.builder().enable(JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
+  private static final BigInteger MAX_SAFE_INTEGER = BigInteger.valueOf(9_007_199_254_740_991L);
 
   private ReportJson() {}
 
   public static String writeVerification(VerificationView view) {
-    return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(view) + "\n";
+    ObjectNode page = (ObjectNode) EvidenceSafety.safeProjection(JSON.valueToTree(view));
+    writeExactJsonValues(page);
+    return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(page) + "\n";
   }
 
   public static VerificationView readVerification(String source) {
@@ -28,7 +36,8 @@ public final class ReportJson {
     return JSON.readValue(source, JavaClassReview.class);
   }
 
-  public static String writeJavaClassReview(JavaClassReview review) {
+  public static String writeJavaClassReview(JavaClassReview original) {
+    JavaClassReview review = safeReview(original);
     ObjectNode page = JSON.valueToTree(review);
     Set<String> acIds =
         review.view().acceptanceConditions().stream()
@@ -52,45 +61,59 @@ public final class ReportJson {
     }
     page.set("acceptanceJavadocsHtml", renderedJavadocs);
     page.set("acceptanceExamples", writeAcceptanceExamples(review));
-    writeExactCaseValues(review, page);
-    return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(page) + "\n";
+    writeExactJsonValues(page);
+    return JSON.writerWithDefaultPrettyPrinter()
+            .writeValueAsString(EvidenceSafety.safeProjection(page))
+        + "\n";
   }
 
-  private static void writeExactCaseValues(JavaClassReview review, ObjectNode page) {
-    ArrayNode projectedAcs =
-        (ArrayNode) ((ObjectNode) page.get("view")).get("acceptanceConditions");
-    for (int acIndex = 0; acIndex < review.view().acceptanceConditions().size(); acIndex++) {
-      ReviewAcceptanceCondition ac = review.view().acceptanceConditions().get(acIndex);
-      ArrayNode projectedCases = (ArrayNode) ((ObjectNode) projectedAcs.get(acIndex)).get("cases");
-      for (int caseIndex = 0; caseIndex < ac.cases().size(); caseIndex++) {
-        ReviewCase row = ac.cases().get(caseIndex);
-        ObjectNode projectedCase = (ObjectNode) projectedCases.get(caseIndex);
-        projectedCase.put("inputsHtml", exactValuesHtml("inputs", row.inputs()));
-        projectedCase.put("expectedHtml", exactValuesHtml("expected", row.expected()));
-      }
+  private static JavaClassReview safeReview(JavaClassReview review) {
+    JsonNode safe = EvidenceSafety.safeProjection(JSON.valueToTree(review));
+    try {
+      return JSON.treeToValue(safe, JavaClassReview.class);
+    } catch (tools.jackson.core.JacksonException exception) {
+      throw new IllegalStateException("Cannot create a safe Java Spec Review projection.");
     }
   }
 
-  private static String exactValuesHtml(String prefix, JsonNode value) {
-    Map<String, String> values = new LinkedHashMap<>();
-    flatten(prefix, value, values);
-    StringBuilder html = new StringBuilder("<dl class=\"key-values\">");
-    values.forEach((path, raw) ->
-        html.append("<div><dt>")
-            .append(htmlEscape(path))
-            .append("</dt><dd>")
-            .append(htmlEscape(raw))
-            .append("</dd></div>"));
-    return html.append("</dl>").toString();
+  private static void writeExactJsonValues(ObjectNode page) {
+    ObjectNode numbers = JSON.createObjectNode();
+    collectExactJsonNumbers(page, "", numbers);
+    page.set("exactJsonValues", numbers);
   }
 
-  private static String htmlEscape(String value) {
-    return value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&#39;");
+  private static void collectExactJsonNumbers(JsonNode value, String pointer, ObjectNode numbers) {
+    if (value.isNumber()) {
+      if (value.isIntegralNumber()) {
+        BigInteger integer = value.bigIntegerValue();
+        if (integer.abs().compareTo(MAX_SAFE_INTEGER) > 0) numbers.put(pointer, value.toString());
+      } else {
+        BigDecimal decimal = value.decimalValue();
+        double javascriptNumber = value.doubleValue();
+        if (!Double.isFinite(javascriptNumber)
+            || BigDecimal.valueOf(javascriptNumber).compareTo(decimal) != 0) {
+          numbers.put(pointer, value.toString());
+        }
+      }
+      return;
+    }
+    if (value.isArray()) {
+      for (int index = 0; index < value.size(); index++) {
+        collectExactJsonNumbers(value.get(index), pointer + "/" + index, numbers);
+      }
+      return;
+    }
+    if (value.isObject()) {
+      value
+          .properties()
+          .forEach(entry ->
+              collectExactJsonNumbers(
+                  entry.getValue(), pointer + "/" + pointerSegment(entry.getKey()), numbers));
+    }
+  }
+
+  private static String pointerSegment(String value) {
+    return value.replace("~", "~0").replace("/", "~1");
   }
 
   private static ObjectNode writeAcceptanceExamples(JavaClassReview review) {
@@ -164,7 +187,13 @@ public final class ReportJson {
   static String writeJavaClassReviewIndex(List<HtmlBundleWriter.ReviewIndexEntry> classes) {
     return JSON.writerWithDefaultPrettyPrinter()
             .writeValueAsString(
-                Map.of("schemaVersion", "topplecat.class-review-index.v1", "classes", classes))
+                EvidenceSafety.safeProjection(
+                    JSON.valueToTree(
+                        Map.of(
+                            "schemaVersion",
+                            "topplecat.class-review-index.v1",
+                            "classes",
+                            classes))))
         + "\n";
   }
 }

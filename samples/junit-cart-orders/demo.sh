@@ -71,7 +71,7 @@ run_lesson() {
       echo "Supports: generated trials found an invariant violation. It is not proof of every input."
       ;;
     mutation-testing)
-      echo "Synthetic delivery: the public acceptance method observes only that a receipt exists."
+      echo "Synthetic delivery: the public acceptance method compares a receipt it calculates itself instead of the service response."
       echo "Managed PIT now changes production behavior and finds an attributed survivor."
       set_fixed_discount "$service"
       run_gradle "$work" -q -Dtopplecat.stateRoot="$state" toppleCatSeal toppleCatVerify

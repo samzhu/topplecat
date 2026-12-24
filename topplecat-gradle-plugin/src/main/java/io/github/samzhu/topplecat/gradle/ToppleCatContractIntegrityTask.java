@@ -6,7 +6,6 @@ import io.github.samzhu.topplecat.core.EscrowManifest;
 import io.github.samzhu.topplecat.core.EscrowService;
 import io.github.samzhu.topplecat.core.EscrowState;
 import io.github.samzhu.topplecat.core.EvidenceVerdict;
-import io.github.samzhu.topplecat.core.ReviewerContractApproval;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,12 +38,25 @@ public abstract class ToppleCatContractIntegrityTask extends DefaultTask
         throw new IllegalStateException(
             "Reviewer source is not hidden in its existing Mechanical Seal custody state.");
       }
-      ReviewerContractApproval current = currentApproval();
-      result = ContractApprovalFactory.compare(manifest.approval(), current);
-      getLogger()
-          .lifecycle(
-              "ToppleCat Verify custody check reused the existing Mechanical Seal; reviewer "
-                  + "source is hidden and approval was not updated.");
+      ContractApprovalFactory.Candidate candidate = approvalCandidate();
+      result = ContractApprovalFactory.compare(manifest.approval(), candidate);
+      if (candidate instanceof ContractApprovalFactory.Mismatch) {
+        getLogger()
+            .warn(
+                "ToppleCat contract integrity found a changed GraphQL test resource. "
+                    + "JUnit did not run and the existing Mechanical Seal was not updated.");
+      } else if (candidate instanceof ContractApprovalFactory.Uncertain uncertain) {
+        getLogger()
+            .warn(
+                "ToppleCat contract integrity could not verify GraphQL test resources. "
+                    + uncertain.safeReason()
+                    + " JUnit did not run and the existing Mechanical Seal was not updated.");
+      } else {
+        getLogger()
+            .lifecycle(
+                "ToppleCat Verify custody check reused the existing Mechanical Seal; reviewer "
+                    + "source is hidden and approval was not updated.");
+      }
     } catch (RuntimeException exception) {
       getLogger()
           .warn(

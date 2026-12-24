@@ -15,12 +15,19 @@ import com.sun.source.util.Trees;
 import io.github.samzhu.topplecat.core.ArgumentBinding;
 import io.github.samzhu.topplecat.core.CompilerPropertyDescriptor;
 import io.github.samzhu.topplecat.core.CompilerScenarioDescriptor;
+import io.github.samzhu.topplecat.core.EvidenceSafetyNames;
+import io.github.samzhu.topplecat.core.OperationCheckOperator;
+import io.github.samzhu.topplecat.core.OperationCheckTemplate;
+import io.github.samzhu.topplecat.core.OperationInputBinding;
+import io.github.samzhu.topplecat.core.OperationInputLocation;
+import io.github.samzhu.topplecat.core.OperationTemplate;
 import io.github.samzhu.topplecat.core.ScenarioStage;
 import io.github.samzhu.topplecat.core.SourceRef;
 import io.github.samzhu.topplecat.core.StepPhase;
 import io.github.samzhu.topplecat.core.StepTemplate;
 import io.github.samzhu.topplecat.core.StepToken;
 import io.github.samzhu.topplecat.core.StepTokenKind;
+import io.github.samzhu.topplecat.core.ToppleCatException;
 import io.github.samzhu.topplecat.junit.property.PropertyTrials;
 import io.github.samzhu.topplecat.junit.property.ToppleProperty;
 import java.io.IOException;
@@ -32,6 +39,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import javax.annotation.processing.AbstractProcessor;
@@ -433,6 +441,18 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
         steps.add(step);
       }
     }
+    if (valid) {
+      valid = validateOperationReferences(acId, methodPath, methodTree, steps, newScenarioState);
+    }
+    if (valid && newScenarioState.invalidCallSelection() != null) {
+      valid = false;
+      error(
+          acId,
+          methodPath,
+          methodTree,
+          "operation declaration selects missing call " + newScenarioState.invalidCallSelection(),
+          "Use an onCall value between 1 and the number of matching Scenario Steps.");
+    }
     if (steps.isEmpty() && valid) {
       error(
           acId,
@@ -782,13 +802,20 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
     if (reviewSources != null) {
       reviewSources.addMethod(stepId, stepMethod);
     }
+    OperationDeclarations declarations =
+        operationDeclarations(acId, statementPath, stepMethod, state, stepId, arguments);
+    if (declarations == null) {
+      return null;
+    }
     return new StepTemplate(
         stepId,
         phase,
         tokens,
         arguments.bindings(),
         sourceRef(statementPath, invocation),
-        stage.binaryName());
+        stage.binaryName(),
+        declarations.operations(),
+        declarations.checks());
   }
 
   private boolean validateNewStepDefinition(
@@ -807,6 +834,598 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
       return false;
     }
     return true;
+  }
+
+  private OperationDeclarations operationDeclarations(
+      String acId,
+      TreePath statementPath,
+      ExecutableElement stepMethod,
+      NewScenarioState state,
+      String stepId,
+      NewArguments arguments) {
+    int call = state.nextCall(stepId);
+    state.registerSource(stepId, trees.getPath(stepMethod));
+    List<Operation> declarations = List.of(stepMethod.getAnnotationsByType(Operation.class));
+    List<Operation> selected =
+        declarations.stream().filter(operation -> selectsCall(operation.onCall(), call)).toList();
+    if (!validateOperationSelection(
+        acId, statementPath, stepMethod, stepId, state, call, declarations, selected)) {
+      return null;
+    }
+    List<OperationTemplate> operations =
+        operationTemplates(acId, statementPath, stepMethod, call, selected, arguments);
+    if (operations == null) {
+      return null;
+    }
+    List<OperationCheckTemplate> checks =
+        checkTemplates(acId, statementPath, stepMethod, stepId, state, call);
+    if (checks == null
+        || !validateInputOperationReferences(acId, statementPath, stepMethod, declarations)) {
+      return null;
+    }
+    return new OperationDeclarations(operations, checks);
+  }
+
+  private boolean validateOperationSelection(
+      String acId,
+      TreePath statementPath,
+      ExecutableElement stepMethod,
+      String stepId,
+      NewScenarioState state,
+      int call,
+      List<Operation> declarations,
+      List<Operation> selected) {
+    for (Operation operation : declarations) {
+      state.trackCallSelection(stepId, operation.onCall());
+      if (operation.onCall() < 0) {
+        error(
+            acId,
+            statementPath,
+            statementPath.getLeaf(),
+            "operation onCall must not be negative",
+            "Use 0 or a 1-based call number.");
+        return false;
+      }
+      if (call > 1 && operation.onCall() == 0) {
+        error(
+            acId,
+            statementPath,
+            statementPath.getLeaf(),
+            "repeated Step calls require explicit operation onCall values",
+            "Select each call with its 1-based onCall value.");
+        return false;
+      }
+    }
+    for (VariableElement parameter : stepMethod.getParameters()) {
+      for (OperationInput binding : parameter.getAnnotationsByType(OperationInput.class)) {
+        state.trackCallSelection(stepId, binding.onCall());
+        if (binding.onCall() < 0) {
+          error(
+              acId,
+              statementPath,
+              statementPath.getLeaf(),
+              "operation input " + binding.name() + " has negative onCall",
+              "Use 0 or a 1-based call number.");
+          return false;
+        }
+        if (!selectsCall(binding.onCall(), call)) {
+          continue;
+        }
+        boolean selectedTarget =
+            binding.operation().isEmpty()
+                ? selected.size() == 1
+                : selected.stream()
+                    .anyMatch(operation -> operation.id().equals(binding.operation()));
+        if (!selectedTarget) {
+          error(
+              acId,
+              statementPath,
+              statementPath.getLeaf(),
+              "operation input "
+                  + binding.name()
+                  + " has a missing or ambiguous operation reference",
+              "Name the operation selected for this Step call.");
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  private List<OperationTemplate> operationTemplates(
+      String acId,
+      TreePath statementPath,
+      ExecutableElement stepMethod,
+      int call,
+      List<Operation> selected,
+      NewArguments arguments) {
+    List<OperationTemplate> operations = new ArrayList<>();
+    for (Operation operation : selected) {
+      if (operation.id().isBlank()
+          || operation.target().isBlank()
+          || operation.method().isBlank()) {
+        error(
+            acId,
+            statementPath,
+            statementPath.getLeaf(),
+            "operation id, target, and method must not be blank",
+            "Declare the operation receiver and action explicitly.");
+        return null;
+      }
+      if (!operation.uri().isEmpty() && !operation.uriFrom().isEmpty()) {
+        error(
+            acId,
+            statementPath,
+            statementPath.getLeaf(),
+            "operation " + operation.id() + " cannot declare both uri and uriFrom",
+            "Choose a literal URI or a prior Location source.");
+        return null;
+      }
+      if (EvidenceSafetyNames.hasSensitiveUriCredential(operation.uri())) {
+        error(
+            acId,
+            statementPath,
+            statementPath.getLeaf(),
+            "operation " + operation.id() + " URI contains credential values",
+            "Use a URI without credential values and declare whether the credential is present.");
+        return null;
+      }
+      List<OperationInputBinding> inputs =
+          operationInputs(acId, statementPath, stepMethod, call, operation, arguments);
+      if (inputs == null) {
+        return null;
+      }
+      List<String> expected = List.of(operation.expected());
+      Set<String> expectedKeys = new LinkedHashSet<>();
+      for (String key : expected) {
+        if (!expectedKeys.add(key)) {
+          error(
+              acId,
+              statementPath,
+              statementPath.getLeaf(),
+              "operation " + operation.id() + " repeats expected key " + key,
+              "Declare each expected key once.");
+          return null;
+        }
+      }
+      try {
+        operations.add(
+            new OperationTemplate(
+                operation.id(),
+                operation.target(),
+                operation.method(),
+                operation.uri(),
+                operation.uriFrom(),
+                operation.contentType(),
+                expected,
+                inputs));
+      } catch (ToppleCatException exception) {
+        error(
+            acId,
+            statementPath,
+            statementPath.getLeaf(),
+            "operation " + operation.id() + " has invalid metadata",
+            "Correct the operation declaration.");
+        return null;
+      }
+    }
+    return List.copyOf(operations);
+  }
+
+  private List<OperationInputBinding> operationInputs(
+      String acId,
+      TreePath statementPath,
+      ExecutableElement stepMethod,
+      int call,
+      Operation operation,
+      NewArguments arguments) {
+    List<OperationInputBinding> inputs = new ArrayList<>();
+    Set<String> names = new LinkedHashSet<>();
+    for (int parameterIndex = 0;
+        parameterIndex < stepMethod.getParameters().size();
+        parameterIndex++) {
+      VariableElement parameter = stepMethod.getParameters().get(parameterIndex);
+      for (OperationInput binding : parameter.getAnnotationsByType(OperationInput.class)) {
+        if (!selectsCall(binding.onCall(), call)
+            || (!binding.operation().isEmpty() && !binding.operation().equals(operation.id()))) {
+          continue;
+        }
+        if (binding.name().isBlank()) {
+          error(
+              acId,
+              statementPath,
+              statementPath.getLeaf(),
+              "operation " + operation.id() + " has an invalid input binding",
+              "Use a nonblank input name and a nonnegative onCall.");
+          return null;
+        }
+        ArgumentPath argument = arguments.incoming().get(parameter.getSimpleName().toString());
+        if (argument == null || !argument.pointer().startsWith("/inputs/")) {
+          error(
+              acId,
+              statementPath,
+              statementPath.getLeaf(),
+              "operation "
+                  + operation.id()
+                  + " input "
+                  + binding.name()
+                  + " is not bound to a case input",
+              "Pass a ToppleCase input value to this Step parameter.");
+          return null;
+        }
+        if (!names.add(binding.name())) {
+          error(
+              acId,
+              statementPath,
+              statementPath.getLeaf(),
+              "operation " + operation.id() + " repeats input name " + binding.name(),
+              "Give each operation input a unique name.");
+          return null;
+        }
+        OperationInputLocation location = inputLocation(binding.in());
+        String pointer =
+            "/operations/"
+                + operation.id()
+                + "/"
+                + location.name().toLowerCase(Locale.ROOT)
+                + "/"
+                + binding.name();
+        if (EvidenceSafetyNames.isSensitiveKey(binding.name(), pointer)) {
+          error(
+              acId,
+              statementPath,
+              statementPath.getLeaf(),
+              "operation " + operation.id() + " declares a credential input binding",
+              "Declare whether the credential is present without binding its value.");
+          return null;
+        }
+        inputs.add(
+            new OperationInputBinding(
+                binding.name(), location, parameterIndex, argument.pointer()));
+      }
+    }
+    return List.copyOf(inputs);
+  }
+
+  private List<OperationCheckTemplate> checkTemplates(
+      String acId,
+      TreePath statementPath,
+      ExecutableElement stepMethod,
+      String stepId,
+      NewScenarioState state,
+      int call) {
+    List<OperationCheckTemplate> checks = new ArrayList<>();
+    for (OperationCheck check : stepMethod.getAnnotationsByType(OperationCheck.class)) {
+      state.trackCallSelection(stepId, check.onCall());
+      if (check.onCall() < 0) {
+        error(
+            acId,
+            statementPath,
+            statementPath.getLeaf(),
+            "operation check " + check.operation() + " has negative onCall",
+            "Use 0 or a 1-based call number.");
+        return null;
+      }
+      if (call > 1 && check.onCall() == 0) {
+        error(
+            acId,
+            statementPath,
+            statementPath.getLeaf(),
+            "repeated Step calls require explicit operation check onCall values",
+            "Select each check with its 1-based call number.");
+        return null;
+      }
+      if (!selectsCall(check.onCall(), call)) {
+        continue;
+      }
+      try {
+        checks.add(
+            new OperationCheckTemplate(
+                check.operation(),
+                check.field(),
+                checkOperator(check.operator()),
+                check.otherOperation(),
+                check.otherField(),
+                check.otherInput(),
+                check.pattern(),
+                check.patternInput(),
+                check.flags(),
+                check.negated()));
+      } catch (ToppleCatException exception) {
+        error(
+            acId,
+            statementPath,
+            statementPath.getLeaf(),
+            "operation check " + check.operation() + " is invalid: " + exception.getMessage(),
+            "Check the declared fields for the selected operator.");
+        return null;
+      }
+    }
+    return List.copyOf(checks);
+  }
+
+  private boolean validateInputOperationReferences(
+      String acId,
+      TreePath statementPath,
+      ExecutableElement stepMethod,
+      List<Operation> declarations) {
+    for (VariableElement parameter : stepMethod.getParameters()) {
+      for (OperationInput binding : parameter.getAnnotationsByType(OperationInput.class)) {
+        if (!binding.operation().isEmpty()
+            && declarations.stream()
+                .noneMatch(operation -> operation.id().equals(binding.operation()))) {
+          error(
+              acId,
+              statementPath,
+              statementPath.getLeaf(),
+              "operation input references undeclared operation " + binding.operation(),
+              "Name an operation declared on this Step.");
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  private static OperationInputLocation inputLocation(OperationInput.In location) {
+    return switch (location) {
+      case FORM -> OperationInputLocation.FORM;
+      case QUERY -> OperationInputLocation.QUERY;
+      case HEADER -> OperationInputLocation.HEADER;
+      case BODY -> OperationInputLocation.BODY;
+      case PATH -> OperationInputLocation.PATH;
+      case ARGUMENT -> OperationInputLocation.ARGUMENT;
+    };
+  }
+
+  private static OperationCheckOperator checkOperator(OperationCheck.Operator operator) {
+    return switch (operator) {
+      case EQUAL -> OperationCheckOperator.EQUAL;
+      case NON_BLANK -> OperationCheckOperator.NON_BLANK;
+      case MATCHES -> OperationCheckOperator.MATCHES;
+      case FIND -> OperationCheckOperator.FIND;
+      case LOOKING_AT -> OperationCheckOperator.LOOKING_AT;
+    };
+  }
+
+  private boolean validateOperationReferences(
+      String acId,
+      TreePath methodPath,
+      MethodTree methodTree,
+      List<StepTemplate> steps,
+      NewScenarioState state) {
+    OperationIndex index = indexOperations(acId, methodPath, methodTree, steps, state);
+    return index != null
+        && validateOrderedReferences(acId, methodPath, methodTree, steps, state, index);
+  }
+
+  private OperationIndex indexOperations(
+      String acId,
+      TreePath methodPath,
+      MethodTree methodTree,
+      List<StepTemplate> steps,
+      NewScenarioState state) {
+    Map<String, OperationSite> operations = new LinkedHashMap<>();
+    Map<String, OperationSite> expectedOwners = new LinkedHashMap<>();
+    Map<String, Map<String, OperationInputBinding>> inputsByOperation = new LinkedHashMap<>();
+    for (int stepIndex = 0; stepIndex < steps.size(); stepIndex++) {
+      StepTemplate step = steps.get(stepIndex);
+      for (int operationIndex = 0; operationIndex < step.operations().size(); operationIndex++) {
+        OperationTemplate operation = step.operations().get(operationIndex);
+        OperationSite site = new OperationSite(step, stepIndex, operationIndex);
+        OperationSite prior = operations.putIfAbsent(operation.id(), site);
+        if (prior != null) {
+          sourceError(
+              acId,
+              state,
+              step.stepId(),
+              methodPath,
+              methodTree,
+              "duplicate operation id "
+                  + operation.id()
+                  + "; first occurrence is at "
+                  + siteDescription(prior.step())
+                  + " and duplicate occurrence is at "
+                  + siteDescription(step),
+              "Use one stable operation id per Acceptance Condition.");
+          return null;
+        }
+        Map<String, OperationInputBinding> namedInputs = new LinkedHashMap<>();
+        for (OperationInputBinding input : operation.inputs()) {
+          namedInputs.put(input.name(), input);
+        }
+        inputsByOperation.put(operation.id(), namedInputs);
+        for (String key : operation.expected()) {
+          OperationSite keyOwner = expectedOwners.putIfAbsent(key, site);
+          if (keyOwner != null) {
+            sourceError(
+                acId,
+                state,
+                step.stepId(),
+                methodPath,
+                methodTree,
+                "expected key "
+                    + key
+                    + " is bound by both "
+                    + siteDescription(keyOwner.step())
+                    + " and "
+                    + siteDescription(step),
+                "Bind each expected key to one operation.");
+            return null;
+          }
+        }
+      }
+    }
+    return new OperationIndex(operations, inputsByOperation);
+  }
+
+  private boolean validateOrderedReferences(
+      String acId,
+      TreePath methodPath,
+      MethodTree methodTree,
+      List<StepTemplate> steps,
+      NewScenarioState state,
+      OperationIndex index) {
+    for (int stepIndex = 0; stepIndex < steps.size(); stepIndex++) {
+      StepTemplate step = steps.get(stepIndex);
+      if (!validateLocationReferences(
+          acId, methodPath, methodTree, step, stepIndex, state, index.operations())) {
+        return false;
+      }
+      if (!validateCheckReferences(acId, methodPath, methodTree, step, stepIndex, state, index)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private boolean validateLocationReferences(
+      String acId,
+      TreePath methodPath,
+      MethodTree methodTree,
+      StepTemplate step,
+      int stepIndex,
+      NewScenarioState state,
+      Map<String, OperationSite> operations) {
+    for (int operationIndex = 0; operationIndex < step.operations().size(); operationIndex++) {
+      OperationTemplate operation = step.operations().get(operationIndex);
+      if (operation.uriFrom().isEmpty()) {
+        continue;
+      }
+      OperationSite locationSource = operations.get(operation.uriFrom());
+      if (locationSource == null) {
+        sourceError(
+            acId,
+            state,
+            step.stepId(),
+            methodPath,
+            methodTree,
+            "operation "
+                + operation.id()
+                + " references undeclared Location operation "
+                + operation.uriFrom(),
+            "Reference an earlier operation declared in this Acceptance Condition.");
+        return false;
+      }
+      boolean priorOperation =
+          locationSource.stepIndex() < stepIndex
+              || (locationSource.stepIndex() == stepIndex
+                  && locationSource.operationIndex() < operationIndex);
+      if (!priorOperation) {
+        sourceError(
+            acId,
+            state,
+            step.stepId(),
+            methodPath,
+            methodTree,
+            "operation "
+                + operation.id()
+                + " references later Location operation "
+                + operation.uriFrom()
+                + " at "
+                + siteDescription(locationSource.step()),
+            "Reference a previously declared operation.");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private boolean validateCheckReferences(
+      String acId,
+      TreePath methodPath,
+      MethodTree methodTree,
+      StepTemplate step,
+      int stepIndex,
+      NewScenarioState state,
+      OperationIndex index) {
+    for (OperationCheckTemplate check : step.checks()) {
+      OperationSite actual = index.operations().get(check.operation());
+      if (actual == null || actual.stepIndex() > stepIndex) {
+        sourceError(
+            acId,
+            state,
+            step.stepId(),
+            methodPath,
+            methodTree,
+            "operation check references missing or later operation "
+                + check.operation()
+                + locationDescription(actual),
+            "Reference an operation declared in this or an earlier Step.");
+        return false;
+      }
+      if (check.otherOperation().isEmpty()) {
+        continue;
+      }
+      OperationSite operand = index.operations().get(check.otherOperation());
+      if (operand == null || operand.stepIndex() > stepIndex) {
+        sourceError(
+            acId,
+            state,
+            step.stepId(),
+            methodPath,
+            methodTree,
+            "operation check "
+                + check.operation()
+                + " references missing or later operand operation "
+                + check.otherOperation()
+                + locationDescription(operand),
+            "Reference an operation declared in this or an earlier Step.");
+        return false;
+      }
+      if (!check.otherInput().isEmpty()
+          && !index
+              .inputsByOperation()
+              .get(check.otherOperation())
+              .containsKey(check.otherInput())) {
+        sourceError(
+            acId,
+            state,
+            step.stepId(),
+            methodPath,
+            methodTree,
+            "operation check "
+                + check.operation()
+                + " references missing input "
+                + check.otherInput()
+                + " on operation "
+                + check.otherOperation()
+                + " declared at "
+                + siteDescription(operand.step()),
+            "Bind that name to the operand operation with @OperationInput.");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static String locationDescription(OperationSite site) {
+    return site == null ? "" : " declared at " + siteDescription(site.step());
+  }
+
+  private static String siteDescription(StepTemplate step) {
+    SourceRef source = step.sourceRef();
+    return source.file() + ":" + source.line() + ":" + source.column();
+  }
+
+  private void sourceError(
+      String acId,
+      NewScenarioState state,
+      String stepId,
+      TreePath fallbackPath,
+      Tree fallbackTree,
+      String rule,
+      String repair) {
+    TreePath sourcePath = state.source(stepId);
+    if (sourcePath == null) {
+      error(acId, fallbackPath, fallbackTree, rule, repair);
+    } else {
+      error(acId, sourcePath, sourcePath.getLeaf(), rule, repair);
+    }
+  }
+
+  private static boolean selectsCall(int declaredCall, int actualCall) {
+    return declaredCall == 0 || declaredCall == actualCall;
   }
 
   private NewArguments newArguments(
@@ -862,6 +1481,7 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
       result.add(new StepToken(StepTokenKind.PHASE, phase.name()));
       result.add(new StepToken(StepTokenKind.LITERAL, words(method.getSimpleName().toString())));
       for (int index = 0; index < arguments.bindings().size(); index++) {
+        addLiteral(result, index == 0 ? " " : ", ");
         result.add(new StepToken(StepTokenKind.ARGUMENT, Integer.toString(index)));
       }
       return List.copyOf(result);
@@ -1437,13 +2057,88 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
       }
       out.append("],\n      \"sourceRef\": ")
           .append(sourceJson(step.sourceRef()))
-          .append("\n    }");
+          .append(",\n      \"operations\": [");
+      for (int index = 0; index < step.operations().size(); index++) {
+        OperationTemplate operation = step.operations().get(index);
+        if (index > 0) out.append(',');
+        out.append(operationJson(operation));
+      }
+      out.append("],\n      \"checks\": [");
+      for (int index = 0; index < step.checks().size(); index++) {
+        OperationCheckTemplate check = step.checks().get(index);
+        if (index > 0) out.append(',');
+        out.append(checkJson(check));
+      }
+      out.append(']').append("\n    }");
       if (stepIndex + 1 < descriptor.steps().size()) {
         out.append(',');
       }
       out.append('\n');
     }
     return out.append("  ]\n}\n").toString();
+  }
+
+  private String operationJson(OperationTemplate operation) {
+    StringBuilder out = new StringBuilder("{\"id\":\"");
+    out.append(jsonEscape(operation.id()))
+        .append("\",\"target\":\"")
+        .append(jsonEscape(operation.target()))
+        .append("\",\"method\":\"")
+        .append(jsonEscape(operation.method()))
+        .append("\",\"uri\":\"")
+        .append(jsonEscape(operation.uri()))
+        .append("\",\"uriFrom\":\"")
+        .append(jsonEscape(operation.uriFrom()))
+        .append("\",\"contentType\":\"")
+        .append(jsonEscape(operation.contentType()))
+        .append("\",\"expected\":[");
+    appendStrings(out, operation.expected());
+    out.append("],\"inputs\":[");
+    for (int index = 0; index < operation.inputs().size(); index++) {
+      OperationInputBinding input = operation.inputs().get(index);
+      if (index > 0) out.append(',');
+      out.append("{\"name\":\"")
+          .append(jsonEscape(input.name()))
+          .append("\",\"in\":\"")
+          .append(input.in().name())
+          .append("\",\"argumentIndex\":")
+          .append(input.argumentIndex())
+          .append(",\"jsonPointer\":\"")
+          .append(jsonEscape(input.jsonPointer()))
+          .append("\"}");
+    }
+    return out.append("]}").toString();
+  }
+
+  private String checkJson(OperationCheckTemplate check) {
+    return "{\"operation\":\""
+        + jsonEscape(check.operation())
+        + "\",\"field\":\""
+        + jsonEscape(check.field())
+        + "\",\"operator\":\""
+        + check.operator().name()
+        + "\",\"otherOperation\":\""
+        + jsonEscape(check.otherOperation())
+        + "\",\"otherField\":\""
+        + jsonEscape(check.otherField())
+        + "\",\"otherInput\":\""
+        + jsonEscape(check.otherInput())
+        + "\",\"pattern\":\""
+        + jsonEscape(check.pattern())
+        + "\",\"patternInput\":\""
+        + jsonEscape(check.patternInput())
+        + "\",\"flags\":"
+        + check.flags()
+        + ",\"negated\":"
+        + check.negated()
+        + "}";
+  }
+
+  private void appendStrings(StringBuilder out, List<String> values) {
+    for (int index = 0; index < values.size(); index++) {
+      if (index > 0) out.append(',');
+      out.append('"').append(jsonEscape(values.get(index))).append('"');
+    }
   }
 
   private static String propertyJson(CompilerPropertyDescriptor descriptor) {
@@ -1555,8 +2250,49 @@ public final class ToppleAcceptanceProcessor extends AbstractProcessor {
       Map<String, TypeMirror> parameterTypes,
       List<ArgumentBinding> bindings) {}
 
+  private record OperationDeclarations(
+      List<OperationTemplate> operations, List<OperationCheckTemplate> checks) {}
+
+  private record OperationSite(StepTemplate step, int stepIndex, int operationIndex) {}
+
+  private record OperationIndex(
+      Map<String, OperationSite> operations,
+      Map<String, Map<String, OperationInputBinding>> inputsByOperation) {}
+
   private final class NewScenarioState {
     private StepPhase primary;
+    private final Map<String, Integer> callCounts = new LinkedHashMap<>();
+    private final Map<String, List<Integer>> selectedCalls = new LinkedHashMap<>();
+    private final Map<String, TreePath> stepSources = new LinkedHashMap<>();
+
+    private void registerSource(String stepId, TreePath path) {
+      stepSources.putIfAbsent(stepId, path);
+    }
+
+    private TreePath source(String stepId) {
+      return stepSources.get(stepId);
+    }
+
+    private int nextCall(String stepId) {
+      int next = callCounts.getOrDefault(stepId, 0) + 1;
+      callCounts.put(stepId, next);
+      return next;
+    }
+
+    private void trackCallSelection(String stepId, int call) {
+      if (call > 0) {
+        selectedCalls.computeIfAbsent(stepId, ignored -> new ArrayList<>()).add(call);
+      }
+    }
+
+    private Integer invalidCallSelection() {
+      return selectedCalls.entrySet().stream()
+          .flatMap(entry ->
+              entry.getValue().stream()
+                  .filter(selected -> selected > callCounts.getOrDefault(entry.getKey(), 0)))
+          .findFirst()
+          .orElse(null);
+    }
 
     private boolean accept(String acId, TreePath path, Tree tree, StepPhase phase) {
       if (phase == StepPhase.AND) {

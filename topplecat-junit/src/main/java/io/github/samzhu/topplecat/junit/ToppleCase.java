@@ -1,12 +1,19 @@
 package io.github.samzhu.topplecat.junit;
 
 import io.github.samzhu.topplecat.core.CaseVisibility;
+import io.github.samzhu.topplecat.core.EvidenceSafety;
+import io.github.samzhu.topplecat.core.EvidenceValue;
 import io.github.samzhu.topplecat.core.ExpectedActualComparison;
 import io.github.samzhu.topplecat.core.JsonContractComparison;
+import io.github.samzhu.topplecat.core.OperationDiagnostic;
+import io.github.samzhu.topplecat.core.OperationResult;
+import io.github.samzhu.topplecat.core.OperationResultKind;
+import io.github.samzhu.topplecat.core.OperationResultStatus;
 import io.github.samzhu.topplecat.core.ToppleCaseData;
 import io.github.samzhu.topplecat.core.ToppleCatException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
@@ -19,6 +26,9 @@ public final class ToppleCase {
   private final ToppleCaseData data;
   private final Map<String, ExpectedConsumption> consumption = new LinkedHashMap<>();
   private Consumer<ExpectedActualComparison> comparisonRecorder = ignored -> {};
+  private Consumer<OperationResult> operationResultRecorder = ignored -> {};
+  private BiConsumer<String, String> expectedOperationGuard = (ignoredKey, ignoredOperation) -> {};
+  private Map<String, String> operationByExpected = Map.of();
 
   public ToppleCase(ToppleCaseData data) {
     this.data = data;
@@ -75,15 +85,34 @@ public final class ToppleCase {
   /** Deeply compares an actual value with a declared {@code expected.<key>} contract. */
   public void verify(String key, Object actual) {
     JsonNode expected = value("expected", data.expected(), key);
-    consumption.put(key, ExpectedConsumption.ASSERTED);
     JsonNode actualNode;
     try {
       actualNode = actual instanceof JsonNode node ? node : JSON.valueToTree(actual);
     } catch (RuntimeException exception) {
       throw new ToppleCatException(
-          "Topple case " + caseId() + " cannot serialize actual for expected." + key, exception);
+          "Topple case " + caseId() + " cannot serialize actual for expected." + key + ".");
     }
-    if (!JsonContractEquality.equivalent(expected, actualNode)) {
+    String operationId = operationByExpected.get(key);
+    if (operationId != null) {
+      expectedOperationGuard.accept(key, operationId);
+    }
+    boolean matches = JsonContractEquality.equivalent(expected, actualNode);
+    consumption.put(key, ExpectedConsumption.ASSERTED);
+    if (operationId != null) {
+      operationResultRecorder.accept(
+          new OperationResult(
+              operationId,
+              OperationResultKind.EXPECTED,
+              -1,
+              key,
+              matches ? OperationResultStatus.PASSED : OperationResultStatus.FAILED,
+              EvidenceValue.present(
+                  actualNode, expectedContext(operationId, key), expectedContext("", key)),
+              EvidenceValue.present(
+                  expected, expectedContext(operationId, key), expectedContext("", key)),
+              OperationDiagnostic.NONE));
+    }
+    if (!matches) {
       comparisonRecorder.accept(JsonContractComparison.compare(key, expected, actualNode));
       throw new AssertionError(
           "Topple case "
@@ -92,9 +121,9 @@ public final class ToppleCase {
               + key
               + " did not match actual. "
               + "Expected "
-              + expected
+              + safeValueForKey(operationId, key, expected)
               + " but was "
-              + actualNode
+              + safeValueForKey(operationId, key, actualNode)
               + ".");
     }
   }
@@ -112,8 +141,24 @@ public final class ToppleCase {
   }
 
   /** Binds reviewer-only mismatch diagnostics to the active compiler-described Scenario Step. */
-  void bindComparisonRecorder(Consumer<ExpectedActualComparison> recorder) {
-    comparisonRecorder = recorder == null ? ignored -> {} : recorder;
+  void bindRuntimeEvidence(
+      Consumer<ExpectedActualComparison> comparisons,
+      Consumer<OperationResult> operationResults,
+      Map<String, String> expectedOperations,
+      BiConsumer<String, String> expectedGuard) {
+    comparisonRecorder = comparisons == null ? ignored -> {} : comparisons;
+    operationResultRecorder = operationResults == null ? ignored -> {} : operationResults;
+    expectedOperationGuard =
+        expectedGuard == null ? (ignoredKey, ignoredOperation) -> {} : expectedGuard;
+    operationByExpected = Map.copyOf(expectedOperations == null ? Map.of() : expectedOperations);
+  }
+
+  Map<String, JsonNode> inputSnapshots() {
+    Map<String, JsonNode> values = new LinkedHashMap<>();
+    data.inputs()
+        .properties()
+        .forEach(entry -> values.put(entry.getKey(), entry.getValue().deepCopy()));
+    return Map.copyOf(values);
   }
 
   private <T> T convert(String side, JsonNode payload, String key, Class<T> type) {
@@ -122,6 +167,27 @@ public final class ToppleCase {
     } catch (RuntimeException exception) {
       throw conversionFailure(side, key, type.getTypeName(), exception);
     }
+  }
+
+  private static JsonNode safeValueForKey(String operationId, String key, JsonNode value) {
+    return safeEvidenceValue(operationId, key, value);
+  }
+
+  private static JsonNode safeEvidenceValue(String operationId, String key, JsonNode value) {
+    return EvidenceValue.present(value, expectedContext(operationId, key), expectedContext("", key))
+        .value();
+  }
+
+  private static String expectedContext(String operationId, String key) {
+    String prefix =
+        operationId == null || operationId.isEmpty()
+            ? "/expected"
+            : "/operations/" + escape(operationId) + "/expected";
+    return prefix + "/" + escape(key);
+  }
+
+  private static String escape(String value) {
+    return value.replace("~", "~0").replace("/", "~1");
   }
 
   private <T> T convert(String side, JsonNode payload, String key, TypeReference<T> type) {
@@ -163,8 +229,7 @@ public final class ToppleCase {
             + " as "
             + type
             + ": "
-            + exception.getMessage(),
-        exception);
+            + EvidenceSafety.safeText(exception.getMessage()));
   }
 
   @Override

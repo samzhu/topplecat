@@ -69,6 +69,12 @@ This is a single-context repository rooted at `GLOSSARY.md`. See
   ordinary Java/JUnit tests and typed case rows, keep the public contract handed
   to the implementation agent identical to the contract run by verification,
   and test the agent's done claim.
+- Keep adoption lightweight. Leave API code generation, clients, authentication,
+  data access, infrastructure and logging with the project. Reuse existing
+  descriptions without duplicating them in tests or requiring production changes.
+- ToppleCat owns HTML and CSS. Make each case readable in authored BDD order
+  without opening Java or case files. Preserve interface field names and
+  distinguish declared inputs, API descriptions, expectations and observations.
 - Treat a ToppleCat reviewer approval as a mechanical integrity seal over
   contract bytes and verification policy, not proof of human or organizational
   sign-off.

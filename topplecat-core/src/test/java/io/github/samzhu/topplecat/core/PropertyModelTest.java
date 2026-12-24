@@ -34,7 +34,7 @@ class PropertyModelTest {
                     List.of(),
                     List.of(changedProperty))));
 
-    assertEquals("topplecat.contract-definition.v3", first.schemaVersion());
+    assertEquals("topplecat.contract-definition.v4", first.schemaVersion());
     assertNotEquals(first.digest(), changed.digest());
     assertEquals(first, ContractDefinitionJson.read(ContractDefinitionJson.write(first)));
   }
@@ -179,6 +179,11 @@ class PropertyModelTest {
                 StepPhase.GIVEN,
                 List.of(new StepToken(StepTokenKind.PHASE, "GIVEN")),
                 List.of(),
-                new SourceRef("PropertyContract.java", 2, 9))));
+                new SourceRef("PropertyContract.java", 2, 9),
+                "",
+                List.of(),
+                List.of())),
+        1,
+        List.of(new ScenarioStage(2, "example.PropertyStage")));
   }
 }

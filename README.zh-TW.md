@@ -30,9 +30,9 @@ Reviewer 可以在把工作交給 AI 前準備更多檢查：
   算術被改壞。
 
 實作完成後，ToppleCat 會獨立執行每一個啟用的 safeguard，並把結果放在同一份
-報告。若選定 AC 的公開驗收讓一個精確歸因的改動程式通過，該 AC 的 Mutation
-Testing 與整體執行會失敗；只有每個必要 Gate 都通過，ToppleCat 才會為本次
-執行記錄 `PASS`。最後仍由人類閱讀證據並決定。若 Spec 從未寫出 VIP 折扣，
+報告。若完整的突變紀錄顯示某條規則的公開方法執行到變更處，卻沒有偵測到
+這項變更的紀錄，該規則的突變測試與整體執行都會失敗。每個必要 Gate 都通過時，
+ToppleCat 才會為本次執行記錄 `PASS`。最後仍由人類閱讀證據並決定。若 Spec 從未寫出 VIP 折扣，
 ToppleCat 也不會自行猜出這條規則。
 
 ## 放在交付流程中的位置
@@ -62,7 +62,7 @@ ToppleCat 提供命令、證據與報告；團隊自行決定由誰執行，以�
 | --- | --- | --- |
 | **Hidden Tests** | 審閱者控制的型別案例資料列，能否通過同一個公開 Acceptance Method？ | `REVIEWER_JUNIT` |
 | **Property-Based Testing** | 人類核准的不變量，能否通過有界的產生輸入？ | `PROPERTY` |
-| **Mutation Testing** | 每個精確的公開 Acceptance Method，能否發現自己執行到的 managed-profile mutants？ | `MUTATION` |
+| **Mutation Testing** | 每個精確的公開 Acceptance Method，能否發現自己執行到的 managed-profile 突變？ | `MUTATION` |
 
 三者彼此獨立：一種結果不能替另一種補證據，也不會混成一個品質分數。
 Contract Integrity 確認完整契約與驗證政策仍符合 Mechanical Seal；
@@ -72,17 +72,18 @@ Expected Consumption 另外確認作者寫下的預期值真的有被斷言。
 官方結果。專案自己的 PIT task 維持獨立，不會進入 ToppleCat evidence。詳細規則見
 [驗證與證據指南](docs/guide/verification-and-evidence.md#independent-formal-work)。
 
-如果某個 AC 未改變的公開驗收漏掉了歸因到它的突變，報告會先顯示已偵測與未偵測的數量，
-再只列出未偵測的改動卡片。卡片說明改變、正式原始碼位置，以及該驗收仍然通過；只有 PIT
-描述與唯一的原始碼行足以支持時，才會顯示確切替換。這些細節只給審閱者，不會進入安全的
-agent feedback。報告也會在 Mutation Testing 與容易陌生的卡片術語旁放置精簡的 `ⓘ` 控制，
-並用所選報告語言提供短說明。滑鼠移入或鍵盤聚焦會顯示說明；點擊或點按會讓說明保持開啟，
-直到審閱者關閉它。即使不打開說明，原本可見的結果與技術揭露仍然可讀。
+例如，兩條結帳規則都會計算折扣，只有核對確切金額的規則抓到「少扣 10 元」。
+PIT 記錄一個 `KILLED`，另一條規則仍需要檢查。驗證報告會分開顯示
+[整體統計與各條規則的結果](docs/guide/verification-and-evidence.md#reading-mutation-results)。
+長時間執行時，Gradle 會顯示 PIT 已回報的結果筆數，最終判定以 Verify 為準。
 
-ToppleCat 0.5.0 使用 JDK 25 啟動 Gradle daemon，使用端的驗收程式也必須以 Java 25
-為編譯目標。詳見[0.5.0 發行說明](docs/releases/0.5.0.zh-TW.md)。
+ToppleCat 0.6.0 使用 JDK 25 啟動 Gradle daemon，使用端的驗收程式也必須以 Java 25
+為編譯目標。詳見[0.6.0 發行說明](docs/releases/0.6.0.zh-TW.md)。
 
 ## 快速開始
+
+**已有封印的契約嗎？** 更新前請 Reviewer 先用原版本還原並私下備份審閱者原始碼。
+詳見[升級步驟](docs/releases/0.6.0.zh-TW.md#安全升級已封印的契約)。
 
 請在要驗收的專案根目錄操作。先閱讀[技能來源](https://github.com/samzhu/topplecat/tree/main/.agents/skills/topplecat-acceptance)，更新前保存團隊自訂內容。Codex 使用者可透過 Node.js 和 npx 執行：
 
@@ -90,7 +91,7 @@ ToppleCat 0.5.0 使用 JDK 25 啟動 Gradle daemon，使用端的驗收程式也
 npx --yes skills@latest add samzhu/topplecat --skill topplecat-acceptance --agent codex -y
 ```
 
-核對技能版本為 0.5.0，審查後將 `.agents/skills/topplecat-acceptance/` 和 `skills-lock.json` 一起納入版控。若找不到技能，請在同一專案開新對話。
+核對技能版本為 0.6.0，審查後將 `.agents/skills/topplecat-acceptance/` 和 `skills-lock.json` 一起納入版控。若找不到技能，請在同一專案開新對話。
 
 ```text
 $topplecat-acceptance
@@ -100,7 +101,9 @@ $topplecat-acceptance
 
 [複製完整提示詞，從安裝、撰寫驗收到檢查結果](docs/guide/agent-prompts.zh-TW.md)。
 
-請在下方兩處 repository 加入 Maven Central，並將設定合併至既有設定。
+請在負責驗收模組的 Gradle 建置目錄執行指令。`gradlew` 可能位於 Git 專案的子目錄。
+使用已上架版本時，請在既有設定的兩處儲存庫加入 Maven Central。
+若要從原始碼試用，請先[確認外掛與 JUnit 的實際來源](.agents/skills/topplecat-acceptance/references/setup.md#try-an-unpublished-topplecat-source-checkout)。
 完整的 Groovy 與 Kotlin 範例、多模組升級步驟及貢獻者專用流程，請見[使用端設定參考](.agents/skills/topplecat-acceptance/references/setup.md)。
 
 `settings.gradle.kts`：
@@ -124,11 +127,11 @@ dependencyResolutionManagement {
 ```kotlin
 plugins {
     java
-    id("io.github.samzhu.topplecat") version "0.5.0"
+    id("io.github.samzhu.topplecat") version "0.6.0"
 }
 
 dependencies {
-    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.5.0")
+    testImplementation("io.github.samzhu.topplecat:topplecat-junit:0.6.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.1")
 }
@@ -154,6 +157,11 @@ tasks.test { useJUnitPlatform() }
 ./gradlew toppleCatVerify --ac AC-CHECKOUT-THRESHOLD --ac AC-CHECKOUT-VIP
 ```
 
+Verify 中的公開驗收步驟只執行所選的公開驗收方法與公開驗收案例，即使一般測試和驗收方法在同一類別
+也一樣。其他已啟用的防線仍會依該範圍執行。舉例來說，三筆工作區公開驗收案例可以全部通過，
+但獨立的資料表測試在 `./gradlew test` 中失敗。需要兩種結果時，請執行兩個任務。範圍與 PIT
+證據規則請見[驗證與證據指南](docs/guide/verification-and-evidence.md)。
+
 `toppleCatCheck` 會檢查完整可執行契約。`toppleCatReview` 預設在索引列出所有驗收測試類別。
 加上 `--test-class example.CheckoutAcceptanceTest` 可審閱一個類別。各頁呈現 Javadoc、
 情境步驟、案例輸入與預期結果，以及斷言的 Java 原始碼。若已有 Markdown 草稿，可交給
@@ -165,7 +173,7 @@ acceptance skill 整理成 Java 測試、Javadoc 與 JSON/YAML 案例，之後�
 Reviewer HTML 預設使用英文。要以繁體中文閱讀 ToppleCat 自己的報告介面，請在
 `toppleCatReview` 或 `toppleCatVerify` 加上
 `--language zh-TW`。這只影響該次執行的 HTML；作者寫下的文字與 AC ID、Gate 名稱、
-verdict、PIT 結果等 canonical 值都會維持原樣。
+verdict、PIT 結果等原始值都會維持原樣。
 
 從[快速開始指南](docs/guide/getting-started.md)開始。若想實際了解每項保障會抓到什麼
 問題，可選擇執行 [JUnit cart-orders 學習專案](samples/junit-cart-orders)：它有 Public
@@ -215,11 +223,65 @@ Typed Case Rows 提供輸入與預期結果：
 `src/hiddenTest`。完整 Java、Stage、案例、預期值與 Property 規則請見
 [撰寫驗收合約](docs/guide/authoring.md)。
 
+### 從請求讀到驗收結果
+
+[登入範例](docs/examples/operation-checks/README.md)中，首次 `GET /api/v1/me` 預期收到 401。
+Bob 在登入表單送出 `username=bob`，登入後再帶工作階段 Cookie 查詢，預期收到 200。
+最後把回應的 `userId` 與獨立查回的 `user_account.user_id` 比對。
+`username` 只出現在表單 POST。「登入頁是否包含 username 欄位」則是對回傳頁面的檢查。
+
+用 `@Operation` 與 `@OperationInput` 指出操作和參數位置，完整預期結果交給 `c.verify`。
+需要跨步比對時，再用 `step().observe` 記下必要欄位，以 `@OperationCheck` 說明關係。
+詳見[操作與斷言寫法](docs/guide/authoring.md#declare-operations-and-checks)。
+
+### 沿用專案的 API 說明
+
+合成案例在請求本文 `variables.title` 宣告「專案花園」。兩個 GraphQL 範例都預期
+HTTP 200。`Current.graphql` 選取既有工作區的 `name` 和 `role`。
+`Create.graphql` 選取新工作區的 `id`，並以 `identifier` 命名，也選取 `role`，但沒有選取 `name`。唯一名稱案例預期
+`data.created.identifier=w-2` 和 `data.created.role=MANAGER`。重複名稱案例預期
+`data.created=null` 和 `errorCodes=[NAME_TAKEN]`。本機 Schema 說明已選取欄位，不會提供
+預期值或別名對應。
+
+介面說明幫助 Reviewer 閱讀既有宣告和結果。操作、輸入、預期值與檢查仍由 Java
+Acceptance Method 和型別案例資料列定義。合成錯誤角色案例刻意將回應改成 `VIEWER`。Verify
+會把預期 `MANAGER` 和實際 `VIEWER` 連到檢查及 Java 原始碼。介面文字不能證明客戶端送了什麼，
+也不影響 Gate。作者可沿用本機 API 文字，不必在測試敘述重複維護。
+
+還沒寫 Controller 時，Review 就能說明建立工作區請求的 `X-Locale` 標頭和 JSON 欄位 `name`。
+專案沿用原有流程產生並編譯 Spring MVC 介面與 DTO。若能唯一配對 OpenAPI 說明，
+Review 會標出 `WorkspaceApi#add`，並提醒讀者尚未確認服務歸屬與路由註冊。Review 不會啟動應用程式。
+
+有對應的 Controller 後，優先採用它的路由。Review 和 Verify 都能沿用同一份介面和 DTO 說明。
+若 Spring Test 已將 `/api/v1/me` 註冊為 `GET /tenant/api/v1/me`，Verify
+也能找到對應的 Controller 並沿用摘要。登入表單的輸入仍只寫在 POST，
+登入前後兩次 GET 各自保留 401 和 200 的預期。不必攔截 HTTP 或增加設定。
+詳見[路由說明的顯示條件](docs/guide/authoring.md#openapi-and-spring-mvc-matches)。
+
+[GraphQL 範例](docs/examples/api-descriptions/src/test/java/demo/WorkspaceTest.java)的兩次請求都是
+`POST /graphql`。查詢和建立步驟各自呼叫 `ToppleGraphQl.document("Current")` 和
+`ToppleGraphQl.document("Create")`，把查詢文字交給原本的 `RestTestClient`。
+測試另行核對兩次請求寫出的 `query`，以及第二次的 `variables.title` 是否等於案例指定的名稱。
+已使用 Spring `GraphQlClient.documentName(...)` 的專案可以保留原寫法。
+
+Spec Review 可在每個相關 AC 顯示一次已確認的 GraphQL 查詢檔名。若無法確認，報告會指出是哪個步驟。
+Verify 會先比對本次完整契約與封印。
+通過後，報告才會標為「與封印一致的測試查詢檔」。這些說明不表示 HTTP 請求已送出。
+選用的生成來源版本包含兩個 AC 與三個範例。GraphQL 客戶端沒有提供 HTTP 狀態，因此這些案例不檢查 GraphQL 傳輸狀態。
+REST 案例直接檢查回應 JSON 的 `role` 鍵，不依賴生成 DTO 的 getter。
+
+閱讀[API 說明範例 README](docs/examples/api-descriptions/README.md)中的 composite build 說明，
+以及[操作宣告與檢查撰寫指南](docs/guide/authoring.md#declare-operations-and-checks)。
+既有的[七操作 Java 範例](docs/examples/operation-checks/src/test/java/example/oidc/IdentityAcceptanceTest.java)
+和[案例資料](docs/examples/operation-checks/src/test/resources/topplecat/cases/oidc.yml)仍可使用。
+其[可執行說明](docs/examples/operation-checks/README.md)介紹 composite build。
+另見[如何閱讀 Verification Report](docs/guide/verification-and-evidence.md#reading-one-ac)。
+
 ## 閱讀結果
 
 | 產物 | 對象 | 用途 |
 | --- | --- | --- |
-| `build/topplecat/reports/review/index.html` | Reviewer | 交付前的 Spec Review：完整已選 Spec 與其綁定的可執行材料，不是執行結果。 |
+| `build/topplecat/reports/review/index.html` | Reviewer | 交付前的 Spec Review：逐案對照案例輸入與預期檢查，從步驟連回 Java 原始碼。HTTP 範例只供說明。 |
 | `build/topplecat/reports/verification/index.html` | Reviewer | 本次正式執行的 Verification Report，先呈現各 AC 結果與私有診斷。 |
 | `build/topplecat/evidence.json` | Reviewer／automation | machine-readable 本次 verdict 與 Gate 摘要值。 |
 | `build/topplecat/agent-feedback.json` | Implementation Agent | 不含 reviewer 答案的安全 Gate 層級修正方向。 |
@@ -227,11 +289,13 @@ Typed Case Rows 提供輸入與預期結果：
 兩份 Reviewer HTML 都支援在各自的報告命令選擇 `--language en` 或
 `--language zh-TW`。這會改變標題、無障礙文字、控制項、說明與 HTML 語言中繼資料，
 但不會改變報告 JSON、evidence、安全 agent feedback、Mechanical Seal 或契約本身。
-Verification Report 會先顯示白話的閱讀結果，再提供 canonical 技術證據。案例失敗時，
-會先列出輸入以及預期值與實際值的差異；Scenario Steps、原始失敗、Gate 判定與 PIT
-細節仍可展開深入查閱。每個 AC 一開始都會顯示關鍵結果；可用 AC 閱讀控制深入閱讀
-單一 AC，或用報告範圍的控制逐步展開所有 AC。技術證據仍各自收合，連結到 AC 或防護
-結果時，報告會先顯示所需內容再移動到目標。
+Verification Report 會先顯示各 AC 的結果和五項防護檢查，再提供詳細技術證據。有宣告操作的
+AC 會依 BDD 順序展開所有案例。審閱者可以先讀 Bob 的表單輸入、預期的 401 與 200 回應和個人資料檢查，
+再接著讀 Alice，不必再展開另一張卡。錯誤帳號 `acct-other` 雖符合範例格式，仍與獨立查回的
+`acct-bob` 不同。報告會連結這項失敗比對、相關值和 Java 宣告。沒有宣告操作的 AC 一開始只顯示結果。
+展開後，失敗案例會先顯示輸入，以及預期值和實際值的差異。AC 與報告範圍的展開控制仍可使用。
+失敗或無法完整評估的防護檢查會附上原因。技術證據維持收合。透過連結查看 AC 或防護檢查時，
+報告會先展開目標，再移至該處。
 
 整體 verdict 有三種：
 
@@ -251,7 +315,7 @@ ToppleCat 從可執行驗收邊界開始：
 - Reviewer Custody 是明文的機械式保管，不是加密、sandbox、CI 隔離或
   作業系統安全。
 
-提出新的 ToppleCat 責任前，先讀 canonical
+提出新的 ToppleCat 責任前，先讀
 [產品定義](docs/product.md)。
 
 ## 延伸閱讀
@@ -263,9 +327,10 @@ ToppleCat 從可執行驗收邊界開始：
 - [架構](docs/architecture.md)
 - [詞彙表](GLOSSARY.md)
 - [文件索引](docs/README.md)
+- [0.6.0 發行說明](docs/releases/0.6.0.zh-TW.md)
 - [0.5.0 發行說明](docs/releases/0.5.0.zh-TW.md)
 - [0.4.0 發行說明](docs/releases/0.4.0.zh-TW.md)
-- [上一版發行說明：0.3.0](docs/releases/0.3.0.zh-TW.md)
+- [0.3.0 發行說明](docs/releases/0.3.0.zh-TW.md)
 - [0.2.0 發行說明](docs/releases/0.2.0.zh-TW.md)
 - [JUnit 範例](samples/junit-cart-orders)
 - [Spring Boot 範例](samples/spring-boot-cart-orders)

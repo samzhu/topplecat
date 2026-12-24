@@ -26,12 +26,7 @@ final class ToppleScenarioDescriptors {
   private ToppleScenarioDescriptors() {}
 
   static ScenarioTemplate find(Method method, String acId) {
-    String methodIdentity =
-        method.getDeclaringClass().getName()
-            + "#"
-            + method.getName()
-            + MethodType.methodType(method.getReturnType(), method.getParameterTypes())
-                .descriptorString();
+    String methodIdentity = methodIdentity(method);
     ScenarioTemplate formal = fromCurrentContractDefinition(methodIdentity, acId);
     if (formal != null) {
       return formal;
@@ -76,6 +71,14 @@ final class ToppleScenarioDescriptors {
           "ToppleCat found duplicate compiler descriptors for Scenario " + scenarioId + ".");
     }
     return matches.getFirst();
+  }
+
+  static String methodIdentity(Method method) {
+    return method.getDeclaringClass().getName()
+        + "#"
+        + method.getName()
+        + MethodType.methodType(method.getReturnType(), method.getParameterTypes())
+            .descriptorString();
   }
 
   private static ScenarioTemplate fromCurrentContractDefinition(

@@ -1,7 +1,7 @@
 # How the cart-orders lessons work
 
 `junit-cart-orders` is one self-contained teaching project. Start with its
-README, then choose one lesson with `./demo.sh <name>`. The checked-in service
+[README](README.md#requirements) to select the local or published build, then choose one lesson with `./demo.sh <name>`. The checked-in service
 contains a synthetic 20% shortcut that Hidden Tests reject; other lessons use a
 temporary copy for their specific synthetic delivery.
 
@@ -28,7 +28,7 @@ transferred into the acceptance class and case rows. Review works from those
 checked artifacts.
 
 From the sample directory, run `./gradlew toppleCatReview` before sealing the
-contract. Open `build/topplecat/reports/review/index.html` and follow the link
+contract. For the local build add `-Ptopplecat.useMavenLocal=true`. Open `build/topplecat/reports/review/index.html` and follow the link
 to `sample.cartorders.CouponAcceptanceTest`. To generate only its page, add
 `--test-class sample.cartorders.CouponAcceptanceTest`.
 

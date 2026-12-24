@@ -80,12 +80,14 @@ class ReportBundleScaleTest {
                   1_000_000,
                   List.of(JSON.readTree("{\"case\":\"" + caseId + "\"}")),
                   attachments,
-                  ""));
+                  "",
+                  List.of(),
+                  List.of()));
         }
         executions.put(
             caseId,
             new ReportViews.CaseExecution(
-                CaseResultStatus.PASS, null, stepRuns, Map.of("response", "ASSERTED")));
+                CaseResultStatus.PASS, null, stepRuns, true, Map.of("response", "ASSERTED")));
       }
     }
 
@@ -98,7 +100,9 @@ class ReportBundleScaleTest {
             templates,
             true,
             List.of(new EvidenceGate("CONTRACT_INTEGRITY", EvidenceVerdict.PASS, null)),
-            Instant.parse("2026-07-24T00:00:00Z"));
+            Instant.parse("2026-07-24T00:00:00Z"),
+            null,
+            Map.of());
     view = ReportViews.withMutationAttribution(view, null);
     Path bundle = tempDir.resolve("verification");
     HtmlBundleWriter.verification(bundle, view);
@@ -215,7 +219,7 @@ class ReportBundleScaleTest {
                 acId + "-case-" + row,
                 JSON.readTree("{\"nested\":{\"input\":\"" + acId + "-input\"}}"),
                 JSON.readTree("{\"nested\":{\"expected\":\"" + acId + "-expected\"}}"),
-                List.of(new ReviewScenarioStep(StepPhase.GIVEN, "the authored state is ready"))));
+                List.of(scenarioStep(StepPhase.GIVEN, "the authored state is ready"))));
       }
       conditions.add(
           new ReviewAcceptanceCondition(
@@ -249,7 +253,8 @@ class ReportBundleScaleTest {
       assertEquals(
           100, page.querySelectorAll("#executable-material article.ac-review").getLength());
       assertEquals(200, page.querySelectorAll("details.case-values").getLength());
-      assertEquals(0, page.querySelectorAll("details.case-values[open]").getLength());
+      assertEquals(200, page.querySelectorAll("details.case-values[open]").getLength());
+      assertTrue(page.querySelector("details.case-values .key-values dt") != null);
       assertFalse(
           (Boolean)
               page.executeJavaScript("document.documentElement.scrollWidth > window.innerWidth")
@@ -299,8 +304,22 @@ class ReportBundleScaleTest {
                   new StepToken(StepTokenKind.PHASE, phase.name()),
                   new StepToken(StepTokenKind.LITERAL, "步驟 " + index)),
               List.of(),
-              new SourceRef("ScaleFixture.java", index + 1, 1)));
+              new SourceRef("ScaleFixture.java", index + 1, 1),
+              "",
+              List.of(),
+              List.of()));
     }
     return steps;
+  }
+
+  private static ScenarioStepProjection scenarioStep(StepPhase phase, String sentence) {
+    return new ScenarioStepProjection(
+        phase,
+        sentence,
+        "ScaleFixture#step()V",
+        List.of(),
+        new SourceRef("ScaleFixture.java", 1, 1),
+        List.of(),
+        List.of());
   }
 }

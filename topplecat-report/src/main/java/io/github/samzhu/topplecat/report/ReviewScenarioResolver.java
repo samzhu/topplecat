@@ -1,6 +1,7 @@
 package io.github.samzhu.topplecat.report;
 
 import io.github.samzhu.topplecat.core.ArgumentBinding;
+import io.github.samzhu.topplecat.core.EvidenceSafety;
 import io.github.samzhu.topplecat.core.ScenarioTemplateRenderer;
 import io.github.samzhu.topplecat.core.StepTemplate;
 import java.util.List;
@@ -12,20 +13,30 @@ import tools.jackson.databind.node.ObjectNode;
 final class ReviewScenarioResolver {
   private ReviewScenarioResolver() {}
 
-  static List<ReviewScenarioStep> resolve(
+  static List<ScenarioStepProjection> resolve(
       List<StepTemplate> templates, JsonNode inputs, JsonNode expected) {
     ObjectNode root = new ObjectNode(new JsonNodeFactory());
     root.set("inputs", inputs);
     root.set("expected", expected);
+    JsonNode safeRoot = EvidenceSafety.safeProjection(root);
     return templates.stream()
         .map(template ->
-            new ReviewScenarioStep(
+            new ScenarioStepProjection(
                 template.phase(),
                 ScenarioTemplateRenderer.renderSentence(
                     template,
                     template.argumentBindings().stream()
-                        .map(binding -> display(root, binding))
-                        .toList())))
+                        .map(binding -> display(safeRoot, binding))
+                        .toList()),
+                template.stepId(),
+                template.argumentBindings().stream()
+                    .map(ArgumentBinding::jsonPointer)
+                    .filter(pointer -> !pointer.isBlank())
+                    .distinct()
+                    .toList(),
+                template.sourceRef(),
+                template.operations(),
+                template.checks()))
         .toList();
   }
 

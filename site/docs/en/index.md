@@ -91,6 +91,10 @@ This page lets the person responsible for acceptance answer: Which business
 rules did we select? Which public and additional examples are prepared? What
 will actually run later? It is review material, not an execution result.
 
+For example, a sign-in form sends `username=bob`. The next profile request
+uses a session cookie. Follow the [API case in order](authoring-contracts.md#api-case-reading)
+to see the inputs, expected status and comparison for each operation.
+
 ### After the AI says done: Verification Report
 
 This page starts with whether the current run passed, found a problem, or lacked
@@ -141,7 +145,7 @@ You do not need to guess the other capitalized terms. Use the
 | Follow the full flow and private information boundaries | [From rules to results](architecture.md) |
 | Connect your own business rules to Java/JUnit | [Turn rules into executable checks](authoring-contracts.md) |
 | Fix an installation or verification problem | [Troubleshooting](troubleshooting.md) |
-| Review the current release and environment requirements | [ToppleCat 0.5.0 release notes](release-notes.md) |
+| Review the current release and environment requirements | [ToppleCat 0.6.0 release notes](release-notes.md) |
 
 ## Let an AI help you read or install it {#ai-help}
 

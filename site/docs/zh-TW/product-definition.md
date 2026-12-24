@@ -36,6 +36,10 @@ copied_label: Copied
 - 人可以在實作前寫下可觀察的規則與範例；
 - 接受或合併程式前，希望看到這次執行留下的證據。
 
+在 [API 案例](authoring-contracts.md#api-case-reading)中，測試指定參數位置與驗收條件。
+Review 可以沿用已編譯的 Spring MVC 介面與 DTO 上的 OpenAPI 註解，以及本機 GraphQL
+Schema 的說明。專案負責產生程式碼、發送請求。只有執行測試後，才知道實際觀察到什麼。
+
 多個驗收類別若描述同一張資料表，團隊可以共用一份 Java 定義，並從各自的離線 Spec Review
 頁面檢視。執行 `toppleCatSchema` 不需要 schema 設定。若 main resources 中有唯一 Liquibase root，且專案
 宣告支援的 PostgreSQL driver，plugin 會在自己的暫時資料庫套用 migrations，不依賴測試或專案資料庫。

@@ -2,8 +2,8 @@
 
 This standalone, synthetic JUnit project shows a familiar failure mode: the
 public tests pass, but the implementation still breaks the agreed rule. It
-uses the locally built ToppleCat 0.5.0 artifact; Maven Central publication
-is a separate maintainer action and is not assumed by this sample.
+uses ToppleCat 0.6.0. By default Gradle resolves the published coordinates.
+For a local build, use the explicit opt-in below.
 
 The names in this README follow the [ToppleCat glossary](../../GLOSSARY.md): a
 Java **Acceptance Method** runs **Typed Case Rows**. Public Typed Case Rows are
@@ -13,14 +13,27 @@ chosen examples; they do not add a private rule.
 
 ## Requirements
 
-- JDK 25 (ToppleCat execution); the consumer source fixture may target
-  Java 25
+- JDK 25 to run Gradle and Java 25 as the compilation target
 - Internet access the first time Gradle downloads the wrapper and Maven Central
   dependencies
+
+When the version is available from your repository, run these commands
+inside `samples/junit-cart-orders/`.
 
 ```bash
 ./gradlew test
 ./demo.sh --help
+```
+
+To try the current checkout before publication, run this block from the
+ToppleCat repository root. Keep the environment variable on later local
+demo commands as well.
+
+```bash
+./gradlew publishToMavenLocal
+cd samples/junit-cart-orders
+./gradlew -Ptopplecat.useMavenLocal=true test
+TOPPLECAT_USE_MAVEN_LOCAL=true ./demo.sh all
 ```
 
 Choose the question you want to understand:
@@ -55,8 +68,8 @@ the result for the Gate this lesson targets:
 | --- | --- | --- |
 | `public-acceptance` | `JUNIT=FAIL` | A public Typed Case Row disagrees with the result. |
 | `hidden-tests` | `REVIEWER_JUNIT=FAIL` | Reviewer-controlled Typed Case Rows find the 20% shortcut. |
-| `property-based-testing` | `PROPERTY=FAIL` | A generated input breaks the fixed-discount invariant. |
-| `mutation-testing` | `MUTATION=FAIL` | A production mutation survives the weakened Acceptance Method. |
+| `property-based-testing` | `PROPERTY=FAIL` | A generated subtotal of 100 exposes the missing fixed discount. |
+| `mutation-testing` | `MUTATION=FAIL` | PIT changes subtraction to addition. The weakened test computes its own receipt and misses the changed service result. |
 | `contract-integrity` | `CONTRACT_INTEGRITY=FAIL` | Verify refuses a Typed Case Row changed after the Mechanical Seal. |
 
 These `FAIL` results are expected: each one is the point of its lesson. Start

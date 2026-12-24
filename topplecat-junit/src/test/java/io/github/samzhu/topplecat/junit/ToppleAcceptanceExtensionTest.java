@@ -6,12 +6,20 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.samzhu.topplecat.core.AcceptanceContract;
+import io.github.samzhu.topplecat.core.ArgumentBinding;
 import io.github.samzhu.topplecat.core.CaseVisibility;
 import io.github.samzhu.topplecat.core.ContractDefinition;
 import io.github.samzhu.topplecat.core.ContractDefinitionJson;
 import io.github.samzhu.topplecat.core.ExpectedConsumptionExecution;
 import io.github.samzhu.topplecat.core.NarrativeExecution;
 import io.github.samzhu.topplecat.core.NarrativeStepStatus;
+import io.github.samzhu.topplecat.core.OperationCheckOperator;
+import io.github.samzhu.topplecat.core.OperationCheckTemplate;
+import io.github.samzhu.topplecat.core.OperationDiagnostic;
+import io.github.samzhu.topplecat.core.OperationInputBinding;
+import io.github.samzhu.topplecat.core.OperationInputLocation;
+import io.github.samzhu.topplecat.core.OperationResultStatus;
+import io.github.samzhu.topplecat.core.OperationTemplate;
 import io.github.samzhu.topplecat.core.ScenarioStage;
 import io.github.samzhu.topplecat.core.ScenarioTemplate;
 import io.github.samzhu.topplecat.core.SourceRef;
@@ -157,9 +165,13 @@ class ToppleAcceptanceExtensionTest {
               StepPhase.GIVEN,
               List.of(
                   new StepToken(StepTokenKind.PHASE, "GIVEN"),
-                  new StepToken(StepTokenKind.LITERAL, "a checkout request")),
+                  new StepToken(StepTokenKind.LITERAL, "a checkout request for "),
+                  new StepToken(StepTokenKind.ARGUMENT, "0")),
+              List.of(new ArgumentBinding(0, "cart", "/inputs/cart")),
+              new SourceRef("ToppleAcceptanceExtensionTest.java", 1, 1),
+              "",
               List.of(),
-              new SourceRef("ToppleAcceptanceExtensionTest.java", 1, 1));
+              List.of());
       ScenarioTemplate scenario =
           new ScenarioTemplate(
               "AC-NARRATIVE|example.Contract#checkout()V",
@@ -182,13 +194,17 @@ class ToppleAcceptanceExtensionTest {
               new SensitiveParameter("coupon-visible"), List.of(new NestedLine("sku-1", 2)));
       ToppleNarrative.Session session = ToppleNarrative.startScenario(testCase, scenario);
 
-      session.beginScenarioStep(step.stepId(), new Object[] {request, new int[] {3, 5}, null, 7});
+      List<tools.jackson.databind.JsonNode> displayed =
+          ToppleScenarioSession.captureArguments(
+                  new Object[] {request, new int[] {3, 5}, null, 7}, step)
+              .displayed();
+      session.beginScenarioStep(step.stepId(), displayed, step);
       session.finishScenarioStep(null);
       session.finishScenario(null, Map.of());
 
       NarrativeExecution narrative =
           JSON.readValue(Files.readString(narrativeSidecar).trim(), NarrativeExecution.class);
-      assertEquals("Given a checkout request", narrative.steps().getFirst().sentence());
+      assertEquals("Given a checkout request for <cart>", narrative.steps().getFirst().sentence());
       assertFalse(
           narrative.steps().getFirst().sentence().contains("DO-NOT-SHOW-SENSITIVE-TOSTRING"));
       assertEquals(4, narrative.steps().getFirst().actualArguments().size());
@@ -211,6 +227,63 @@ class ToppleAcceptanceExtensionTest {
   }
 
   @Test
+  void projectsRuntimeArgumentsByEscapedAndNestedCompilerInputPointers() throws Exception {
+    StepTemplate step =
+        new StepTemplate(
+            "example.SecurityStage#observes(Ljava/lang/String;)V",
+            StepPhase.WHEN,
+            List.of(
+                new StepToken(StepTokenKind.PHASE, "WHEN"),
+                new StepToken(StepTokenKind.LITERAL, "uses "),
+                new StepToken(StepTokenKind.ARGUMENT, "0"),
+                new StepToken(StepTokenKind.LITERAL, ", "),
+                new StepToken(StepTokenKind.ARGUMENT, "1"),
+                new StepToken(StepTokenKind.LITERAL, ", "),
+                new StepToken(StepTokenKind.ARGUMENT, "2"),
+                new StepToken(StepTokenKind.LITERAL, ", "),
+                new StepToken(StepTokenKind.ARGUMENT, "3"),
+                new StepToken(StepTokenKind.LITERAL, ", and "),
+                new StepToken(StepTokenKind.ARGUMENT, "4")),
+            List.of(
+                new ArgumentBinding(0, "bearer", "/inputs/bearer"),
+                new ArgumentBinding(1, "api/key", "/inputs/api~1key"),
+                new ArgumentBinding(2, "oauth.code", "/inputs/oauth/code"),
+                new ArgumentBinding(3, "account.code", "/inputs/account/code"),
+                new ArgumentBinding(4, "username", "/inputs/username")),
+            new SourceRef("ToppleAcceptanceExtensionTest.java", 1, 1),
+            "example.SecurityStage",
+            List.of(),
+            List.of());
+
+    ToppleScenarioSession.CapturedArguments captured =
+        ToppleScenarioSession.captureArguments(
+            new Object[] {
+              "standalone-bearer-sentinel",
+              "escaped-api-key-sentinel",
+              "nested-oauth-code-sentinel",
+              "ordinary-business-code",
+              "runtime-username"
+            },
+            step);
+
+    assertEquals(
+        List.of(
+            "standalone-bearer-sentinel",
+            "escaped-api-key-sentinel",
+            "nested-oauth-code-sentinel",
+            "ordinary-business-code",
+            "runtime-username"),
+        captured.raw().stream().map(node -> node.asString()).toList());
+    assertEquals(
+        List.of(
+            "[REDACTED]", "[REDACTED]", "[REDACTED]", "ordinary-business-code", "runtime-username"),
+        captured.displayed().stream().map(node -> node.asString()).toList());
+    assertEquals(
+        "When uses <bearer>, <api/key>, <oauth.code>, <account.code>, and <username>",
+        io.github.samzhu.topplecat.core.ScenarioTemplateRenderer.template(step));
+  }
+
+  @Test
   void resolvesCompilerApprovedScenarioAndStageParametersForTheActualJUnitInvocation()
       throws Exception {
     Path cases = tempDir.resolve("new-scenario-cases.json");
@@ -218,7 +291,8 @@ class ToppleAcceptanceExtensionTest {
         cases,
         """
         [{"caseId":"new-scenario-public","acId":"AC-NEW-RUNTIME",
-          "inputs":{"value":"prepared"},"expected":{"result":"prepared"}}]
+          "inputs":{"value":"prepared","username":"bob","auth":{"accessToken":"runtime-secret"}},
+          "expected":{"result":{"userId":"acct-runtimeuser","access_token":"runtime-secret"}}}]
         """);
     String previous = System.getProperty(ToppleJunit.PUBLIC_CASE_SOURCES_PROPERTY);
     String previousDefinition = System.getProperty(ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY);
@@ -233,6 +307,8 @@ class ToppleAcceptanceExtensionTest {
     Files.writeString(definition, ContractDefinitionJson.write(newScenarioDefinition()));
     NewScenarioFixture.stageClass = null;
     NewScenarioFixture.observedValue = null;
+    NewScenarioFixture.suppliedUsername = "runtimeuser";
+    NewScenarioFixture.readbackId = "acct-runtimeuser";
     try {
       System.setProperty(ToppleJunit.PUBLIC_CASE_SOURCES_PROPERTY, cases.toString());
       System.setProperty(ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY, definition.toString());
@@ -261,12 +337,38 @@ class ToppleAcceptanceExtensionTest {
           List.of(
               NewScenarioFixture.RuntimeStage.class.getName() + "#prepares(Ljava/lang/String;)V",
               NewScenarioFixture.RuntimeStage.class.getName()
-                  + "#matches(Lio/github/samzhu/topplecat/junit/ToppleCase;)V"),
+                  + "#observes(Ljava/lang/String;Lio/github/samzhu/topplecat/junit/ToppleAcceptanceExtensionTest$NewScenarioFixture$Auth;)V",
+              NewScenarioFixture.RuntimeStage.class.getName()
+                  + "#verifies(Lio/github/samzhu/topplecat/junit/ToppleCase;)V"),
           narrative.steps().stream().map(step -> step.stepId()).toList());
       assertEquals(
-          List.of(NarrativeStepStatus.PASS, NarrativeStepStatus.PASS),
+          List.of(NarrativeStepStatus.PASS, NarrativeStepStatus.PASS, NarrativeStepStatus.PASS),
           narrative.steps().stream().map(step -> step.status()).toList());
       assertEquals(1, narrative.steps().getFirst().attachments().size());
+      assertEquals(List.of(), narrative.steps().getFirst().operationResults());
+      assertEquals("[REDACTED]", narrative.steps().get(1).actualArguments().get(1).asString());
+      assertEquals("runtimeuser", narrative.steps().get(1).actualArguments().getFirst().asString());
+      assertEquals(
+          "When submits <username> with <auth.accessToken>", narrative.steps().get(1).sentence());
+      assertFalse(Files.readString(narrativeSidecar).contains("runtime-secret"));
+      assertEquals(
+          List.of(
+              OperationResultStatus.PASSED,
+              OperationResultStatus.PASSED,
+              OperationResultStatus.PASSED,
+              OperationResultStatus.PASSED,
+              OperationResultStatus.PASSED),
+          narrative.steps().get(1).operationResults().stream()
+              .map(result -> result.status())
+              .toList());
+      assertEquals("profile", narrative.steps().get(2).operationResults().getFirst().operationId());
+      assertEquals("result", narrative.steps().get(2).operationResults().getFirst().expectedKey());
+      assertEquals(
+          OperationDiagnostic.NONE,
+          narrative.steps().get(2).operationResults().getFirst().diagnostic());
+      assertEquals(
+          OperationResultStatus.PASSED,
+          narrative.steps().get(2).operationResults().getFirst().status());
       assertEquals("prepared", narrative.steps().getFirst().attachments().getFirst().title());
       assertEquals(
           "prepared\n",
@@ -291,6 +393,151 @@ class ToppleAcceptanceExtensionTest {
       }
       restore(ToppleJunit.NARRATIVE_EVENTS_FILE_PROPERTY, previousNarrative);
       restore(ToppleJunit.EXPECTED_CONSUMPTION_EVENTS_FILE_PROPERTY, previousConsumption);
+      restore(ToppleJunit.ATTACHMENTS_DIRECTORY_PROPERTY, previousAttachments);
+      NewScenarioFixture.suppliedUsername = null;
+    }
+  }
+
+  @Test
+  void recordsPassingChecksAndAttributesWrongReadbackIdBeforeFailing() throws Exception {
+    Path cases = tempDir.resolve("operation-cases.json");
+    Files.writeString(
+        cases,
+        """
+        [{"caseId":"operation-failure","acId":"AC-NEW-RUNTIME",
+          "inputs":{"value":"prepared","username":"bob","auth":{"accessToken":"runtime-secret"}},
+          "expected":{"result":{"userId":"acct-bob","access_token":"runtime-secret"}}}]
+        """);
+    String previousCases = System.getProperty(ToppleJunit.PUBLIC_CASE_SOURCES_PROPERTY);
+    String previousDefinition = System.getProperty(ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY);
+    String previousNarrative = System.getProperty(ToppleJunit.NARRATIVE_EVENTS_FILE_PROPERTY);
+    String previousConsumption =
+        System.getProperty(ToppleJunit.EXPECTED_CONSUMPTION_EVENTS_FILE_PROPERTY);
+    String previousAttachments = System.getProperty(ToppleJunit.ATTACHMENTS_DIRECTORY_PROPERTY);
+    Path definition = tempDir.resolve("operation-definition.json");
+    Path narrativeSidecar = tempDir.resolve("operation-narrative.jsonl");
+    Path consumptionSidecar = tempDir.resolve("operation-consumption.jsonl");
+    Files.writeString(definition, ContractDefinitionJson.write(newScenarioDefinition()));
+    NewScenarioFixture.readbackId = "acct-other";
+    try {
+      System.setProperty(ToppleJunit.PUBLIC_CASE_SOURCES_PROPERTY, cases.toString());
+      System.setProperty(ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY, definition.toString());
+      System.setProperty(ToppleJunit.NARRATIVE_EVENTS_FILE_PROPERTY, narrativeSidecar.toString());
+      System.setProperty(
+          ToppleJunit.EXPECTED_CONSUMPTION_EVENTS_FILE_PROPERTY, consumptionSidecar.toString());
+      System.setProperty(ToppleJunit.ATTACHMENTS_DIRECTORY_PROPERTY, tempDir.toString());
+      SummaryGeneratingListener summary = new SummaryGeneratingListener();
+      LauncherDiscoveryRequest request =
+          LauncherDiscoveryRequestBuilder.request()
+              .selectors(DiscoverySelectors.selectClass(NewScenarioFixture.class))
+              .configurationParameter(FIXTURE_RUN, "true")
+              .build();
+      LauncherFactory.create().execute(request, summary);
+
+      assertEquals(1, summary.getSummary().getTestsFailedCount());
+      String junitFailure =
+          summary.getSummary().getFailures().getFirst().getException().getMessage();
+      assertFalse(junitFailure.contains("runtime-secret"));
+      assertFalse(Files.readString(narrativeSidecar).contains("runtime-secret"));
+      NarrativeExecution narrative =
+          JSON.readValue(Files.readString(narrativeSidecar).trim(), NarrativeExecution.class);
+      var results = narrative.steps().get(1).operationResults();
+      assertEquals(
+          List.of(
+              OperationResultStatus.PASSED,
+              OperationResultStatus.PASSED,
+              OperationResultStatus.PASSED,
+              OperationResultStatus.PASSED,
+              OperationResultStatus.FAILED),
+          results.stream().map(result -> result.status()).toList());
+      assertEquals("profile", results.getLast().operationId());
+      assertTrue(results.getLast().left().present());
+      assertTrue(results.getLast().right().present());
+      assertEquals("acct-bob", results.getLast().left().value().asString());
+      assertEquals("acct-other", results.getLast().right().value().asString());
+      ExpectedConsumptionExecution consumption =
+          JSON.readValue(
+              Files.readString(consumptionSidecar).trim(), ExpectedConsumptionExecution.class);
+      assertEquals("UNTOUCHED", consumption.expectedConsumption().get("result"));
+    } finally {
+      restore(ToppleJunit.PUBLIC_CASE_SOURCES_PROPERTY, previousCases);
+      restore(ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY, previousDefinition);
+      restore(ToppleJunit.NARRATIVE_EVENTS_FILE_PROPERTY, previousNarrative);
+      restore(ToppleJunit.EXPECTED_CONSUMPTION_EVENTS_FILE_PROPERTY, previousConsumption);
+      restore(ToppleJunit.ATTACHMENTS_DIRECTORY_PROPERTY, previousAttachments);
+    }
+  }
+
+  @Test
+  void keepsOperationObservationsSeparateAcrossCaseRows() throws Exception {
+    Path cases = tempDir.resolve("operation-case-rows.json");
+    Files.writeString(
+        cases,
+        """
+        [
+          {"caseId":"operation-bob","acId":"AC-NEW-RUNTIME",
+           "inputs":{"value":"prepared","username":"bob","auth":{"accessToken":"bob-secret"}},
+           "expected":{"result":{"userId":"acct-bob","access_token":"bob-secret"}}},
+          {"caseId":"operation-alice","acId":"AC-NEW-RUNTIME",
+           "inputs":{"value":"prepared","username":"alice","auth":{"accessToken":"alice-secret"}},
+           "expected":{"result":{"userId":"acct-alice","access_token":"alice-secret"}}}
+        ]
+        """);
+    String previousCases = System.getProperty(ToppleJunit.PUBLIC_CASE_SOURCES_PROPERTY);
+    String previousDefinition = System.getProperty(ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY);
+    String previousNarrative = System.getProperty(ToppleJunit.NARRATIVE_EVENTS_FILE_PROPERTY);
+    String previousAttachments = System.getProperty(ToppleJunit.ATTACHMENTS_DIRECTORY_PROPERTY);
+    Path definition = tempDir.resolve("operation-case-definition.json");
+    Path narrativeSidecar = tempDir.resolve("operation-case-narrative.jsonl");
+    Files.writeString(definition, ContractDefinitionJson.write(newScenarioDefinition()));
+    NewScenarioFixture.readbackId = null;
+    try {
+      System.setProperty(ToppleJunit.PUBLIC_CASE_SOURCES_PROPERTY, cases.toString());
+      System.setProperty(ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY, definition.toString());
+      System.setProperty(ToppleJunit.NARRATIVE_EVENTS_FILE_PROPERTY, narrativeSidecar.toString());
+      System.setProperty(ToppleJunit.ATTACHMENTS_DIRECTORY_PROPERTY, tempDir.toString());
+      SummaryGeneratingListener summary = new SummaryGeneratingListener();
+      LauncherDiscoveryRequest request =
+          LauncherDiscoveryRequestBuilder.request()
+              .selectors(DiscoverySelectors.selectClass(NewScenarioFixture.class))
+              .configurationParameter(FIXTURE_RUN, "true")
+              .build();
+      LauncherFactory.create().execute(request, summary);
+
+      assertEquals(2, summary.getSummary().getTestsSucceededCount());
+      List<NarrativeExecution> executions =
+          Files.readAllLines(narrativeSidecar).stream()
+              .map(line -> {
+                try {
+                  return JSON.readValue(line, NarrativeExecution.class);
+                } catch (Exception exception) {
+                  throw new AssertionError("Narrative event was not valid JSON.");
+                }
+              })
+              .toList();
+      assertEquals(
+          Map.of("operation-bob", "acct-bob", "operation-alice", "acct-alice"),
+          executions.stream()
+              .collect(
+                  java.util.stream.Collectors.toMap(
+                      NarrativeExecution::caseId,
+                      execution ->
+                          execution
+                              .steps()
+                              .get(2)
+                              .operationResults()
+                              .get(0)
+                              .left()
+                              .value()
+                              .get("userId")
+                              .asString())));
+      String sidecar = Files.readString(narrativeSidecar);
+      assertFalse(sidecar.contains("bob-secret"));
+      assertFalse(sidecar.contains("alice-secret"));
+    } finally {
+      restore(ToppleJunit.PUBLIC_CASE_SOURCES_PROPERTY, previousCases);
+      restore(ToppleJunit.CONTRACT_DEFINITION_FILE_PROPERTY, previousDefinition);
+      restore(ToppleJunit.NARRATIVE_EVENTS_FILE_PROPERTY, previousNarrative);
       restore(ToppleJunit.ATTACHMENTS_DIRECTORY_PROPERTY, previousAttachments);
     }
   }
@@ -428,16 +675,24 @@ class ToppleAcceptanceExtensionTest {
   static final class NewScenarioFixture {
     static Class<?> stageClass;
     static String observedValue;
+    static String suppliedUsername;
+    static String readbackId;
 
     @ToppleAcceptanceTest("AC-NEW-RUNTIME")
     void executesOneCompilerDescribedScenario(
         ToppleCase c, ToppleScenario scenario, RuntimeStage stage) {
       scenario.given(stage).prepares(c.input("value", String.class));
-      scenario.then(stage).matches(c);
+      scenario
+          .when(stage)
+          .observes(
+              suppliedUsername == null ? c.input("username", String.class) : suppliedUsername,
+              c.input("auth", Auth.class));
+      scenario.then(stage).verifies(c);
     }
 
     static class RuntimeStage extends ToppleStage {
       private String value;
+      private Map<String, Object> profile;
 
       void prepares(String value) {
         this.value = value;
@@ -445,11 +700,20 @@ class ToppleAcceptanceExtensionTest {
         step().attach(ToppleAttachment.text("prepared", value + System.lineSeparator()));
       }
 
-      void matches(ToppleCase c) {
+      void observes(String username, Auth auth) {
         observedValue = value;
-        c.verify("result", value);
+        String userId = "acct-" + username;
+        profile = Map.of("userId", userId, "access_token", auth.accessToken());
+        step().observe("profile", profile);
+        step().observe("readback", Map.of("userId", readbackId == null ? userId : readbackId));
+      }
+
+      void verifies(ToppleCase c) {
+        c.verify("result", profile);
       }
     }
+
+    record Auth(String accessToken) {}
   }
 
   record CheckoutRequest(SensitiveParameter coupon, List<NestedLine> lines) {}
@@ -557,14 +821,124 @@ class ToppleAcceptanceExtensionTest {
                     List.of(new StepToken(StepTokenKind.PHASE, "GIVEN")),
                     List.of(),
                     new SourceRef("ToppleAcceptanceExtensionTest.java", 1, 1),
-                    stage),
+                    stage,
+                    List.of(),
+                    List.of()),
                 new StepTemplate(
-                    stage + "#matches(Lio/github/samzhu/topplecat/junit/ToppleCase;)V",
+                    stage
+                        + "#observes(Ljava/lang/String;Lio/github/samzhu/topplecat/junit/ToppleAcceptanceExtensionTest$NewScenarioFixture$Auth;)V",
+                    StepPhase.WHEN,
+                    List.of(
+                        new StepToken(StepTokenKind.PHASE, "WHEN"),
+                        new StepToken(StepTokenKind.LITERAL, "submits "),
+                        new StepToken(StepTokenKind.ARGUMENT, "0"),
+                        new StepToken(StepTokenKind.LITERAL, " with "),
+                        new StepToken(StepTokenKind.ARGUMENT, "1")),
+                    List.of(
+                        new ArgumentBinding(0, "username", "/inputs/username"),
+                        new ArgumentBinding(1, "auth.accessToken", "/inputs/auth/accessToken")),
+                    new SourceRef("ToppleAcceptanceExtensionTest.java", 1, 1),
+                    stage,
+                    List.of(
+                        new OperationTemplate(
+                            "form",
+                            "identity provider",
+                            "POST",
+                            "",
+                            "",
+                            "application/x-www-form-urlencoded",
+                            List.of(),
+                            List.of(
+                                new OperationInputBinding(
+                                    "username", OperationInputLocation.FORM, 0, ""))),
+                        new OperationTemplate(
+                            "profile",
+                            "identity provider",
+                            "GET",
+                            "/profile",
+                            "",
+                            "application/json",
+                            List.of("result"),
+                            List.of()),
+                        new OperationTemplate(
+                            "readback",
+                            "account store",
+                            "LOOKUP",
+                            "",
+                            "",
+                            "",
+                            List.of(),
+                            List.of(
+                                new OperationInputBinding(
+                                    "username",
+                                    OperationInputLocation.ARGUMENT,
+                                    0,
+                                    "/inputs/username")))),
+                    List.of(
+                        new OperationCheckTemplate(
+                            "profile",
+                            "/userId",
+                            OperationCheckOperator.NON_BLANK,
+                            "",
+                            "",
+                            "",
+                            "",
+                            "",
+                            0,
+                            false),
+                        new OperationCheckTemplate(
+                            "profile",
+                            "/userId",
+                            OperationCheckOperator.EQUAL,
+                            "form",
+                            "",
+                            "username",
+                            "",
+                            "",
+                            0,
+                            true),
+                        new OperationCheckTemplate(
+                            "profile",
+                            "/userId",
+                            OperationCheckOperator.MATCHES,
+                            "",
+                            "",
+                            "",
+                            "acct-[a-z]+",
+                            "",
+                            0,
+                            false),
+                        new OperationCheckTemplate(
+                            "profile",
+                            "/userId",
+                            OperationCheckOperator.EQUAL,
+                            "readback",
+                            "",
+                            "username",
+                            "",
+                            "",
+                            0,
+                            true),
+                        new OperationCheckTemplate(
+                            "profile",
+                            "/userId",
+                            OperationCheckOperator.EQUAL,
+                            "readback",
+                            "/userId",
+                            "",
+                            "",
+                            "",
+                            0,
+                            false))),
+                new StepTemplate(
+                    stage + "#verifies(Lio/github/samzhu/topplecat/junit/ToppleCase;)V",
                     StepPhase.THEN,
                     List.of(new StepToken(StepTokenKind.PHASE, "THEN")),
                     List.of(),
                     new SourceRef("ToppleAcceptanceExtensionTest.java", 1, 1),
-                    stage)),
+                    stage,
+                    List.of(),
+                    List.of())),
             1,
             List.of(new ScenarioStage(2, stage)));
     return ContractDefinition.withComputedDigest(
@@ -694,7 +1068,9 @@ class ToppleAcceptanceExtensionTest {
             new StepToken(StepTokenKind.LITERAL, methodName)),
         List.of(),
         new SourceRef("ToppleAcceptanceExtensionTest.java", 1, 1),
-        stage);
+        stage,
+        List.of(),
+        List.of());
   }
 
   private static void restore(String property, String value) {

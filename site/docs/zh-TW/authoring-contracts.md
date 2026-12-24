@@ -17,7 +17,7 @@ copied_label: Copied
 
 # 把業務規則寫成可執行檢查
 
-ToppleCat 0.5.0 使用 JDK 25 啟動 Gradle 背景程序，ToppleCat 與使用端驗收程式碼的
+ToppleCat 0.6.0 使用 JDK 25 啟動 Gradle 背景程序，ToppleCat 與使用端驗收程式碼的
 編譯目標都是 Java 25。此 target 決定 source 語法、Java SE API 與 bytecode 版本。
 Contract compiler 使用 daemon 的 JDK 25 system compiler。
 
@@ -57,7 +57,7 @@ void appliesCoupon(ToppleCase c, ToppleScenario scenario, CouponStage coupon) {
 
 想看能實際執行的完整寫法，可以選擇閱讀
 [JUnit cart-orders 學習專案](https://github.com/samzhu/topplecat/tree/main/samples/junit-cart-orders)。
-它使用 0.5.0 artifact，並提供五項完全合成的保障課程；每一項完成後都會留下該課程的本機
+它使用 0.6.0 套件。試用本機版本時，請先讀[範例安裝步驟](https://github.com/samzhu/topplecat/blob/main/samples/junit-cart-orders/README.zh-TW.md#需求)。五項合成課程完成後，各會留下本機
 HTML 驗證報告於 `build/topplecat/demo-reports/`。不需要先執行範例才能照著本頁撰寫。
 
 方法格式有明確限制：`ToppleCase` 必須放第一個，後面是一個 `ToppleScenario`，再
@@ -90,6 +90,191 @@ AI 收到的是公開契約。正式驗證之後執行的也是同一份公開�
 
 ## 準備 Java 審閱內容 {#java-review-context}
 
+每筆案例都依 BDD 順序完整閱讀。先讀完 Bob 的全部流程，再讀 Alice 的完整案例。
+
+依 API 介面閱讀每個操作，包括接收端、方法、路徑或重新導向來源、具名輸入及其位置，以及必要回應。
+只有 Step 確實檢查的省略項目才寫在 `@As`，未提及的 Header 仍屬未知。
+
+### 案例 01：Bob 登入後查詢個人資料
+
+**Given 假設** Bob 已有帳號，瀏覽器沒有工作階段。
+
+**When 當** 使用同一個瀏覽器依序執行以下操作：
+
+1. 不帶工作階段 Cookie、username 或 Body，向應用程式 GET `/api/v1/me`。預期 `401`，並檢查這次請求沒有工作階段 Cookie。
+2. 向應用程式 GET `/oauth2/authorization/entra-id`。預期 `302`，並將回應的 `Location` 作為授權網址。
+3. 向身分提供者 GET 該授權網址。預期 `200`，表單含 `username` 欄位。這個頁面回應沒有提供下一個請求要用的網址。
+4. POST 到同一個授權網址，表單內容為 `username=bob`，編碼為
+   `application/x-www-form-urlencoded`。預期 `302`，並將這次 POST 回應的 `Location` 作為回呼網址。
+5. 向應用程式 GET 回呼網址。預期 `302`，導向同源的應用程式首頁，測試會檢查這項結果。
+6. 帶工作階段 Cookie、不帶 username 或 Body，向應用程式 GET `/api/v1/me`。檢查這次請求有工作階段 Cookie。預期狀態 `200`，信箱為 `bob@example.invalid`。
+7. 依已知的 issuer 與 subject 獨立讀回帳號。
+
+**Then 那麼** 讀回一筆資料。個人資料 ID 非空白、不等於 Bob 提交的 username、整段符合合成範例格式，並等於讀回 ID。信箱等於案例中的 `bob@example.invalid`，也等於讀回信箱。
+
+### 案例 02：Alice 登入後查詢個人資料
+
+**Given 假設** Alice 已有帳號，瀏覽器沒有工作階段。
+
+**When 當** 使用同一個瀏覽器依序執行以下操作：
+
+1. 不帶工作階段 Cookie、username 或 Body，向應用程式 GET `/api/v1/me`。預期 `401`，並檢查這次請求沒有工作階段 Cookie。
+2. 向應用程式 GET `/oauth2/authorization/entra-id`。預期 `302`，並將回應的 `Location` 作為授權網址。
+3. 向身分提供者 GET 該授權網址。預期 `200`，表單含 `username` 欄位。
+4. POST 到同一個授權網址，表單內容為 `username=alice`，編碼為
+   `application/x-www-form-urlencoded`。預期 `302`，並將這次 POST 回應的 `Location` 作為回呼網址。
+5. 向應用程式 GET 回呼網址。預期 `302`，導向同源的應用程式首頁，測試會檢查這項結果。
+6. 帶工作階段 Cookie、不帶 username 或 Body，向應用程式 GET `/api/v1/me`。檢查這次請求有工作階段 Cookie。預期狀態 `200`，信箱為 `alice@example.invalid`。
+7. 依已知的 issuer 與 subject 獨立讀回 Alice 的帳號。
+
+**Then 那麼** 讀回一筆資料。個人資料 ID 非空白、不等於 Alice 提交的 username、整段符合合成範例格式，並等於讀回 ID。信箱等於案例中的 `alice@example.invalid`，也等於讀回信箱。
+
+### Java 節錄：操作與檢查
+
+以下節錄來自[可執行 Java 範例](https://github.com/samzhu/topplecat/blob/main/docs/examples/operation-checks/src/test/java/example/oidc/IdentityAcceptanceTest.java)。`form` 操作宣告接收者、`username` 的傳送位置，以及使用的網址。
+
+```java
+@Operation(
+    id = "form",
+    target = "身分提供者",
+    method = "POST",
+    uriFrom = "authorization",
+    contentType = "application/x-www-form-urlencoded",
+    expected = "formPostHttp")
+@As("以表單送出案例中的 username，取得應用程式回呼網址。")
+void submitLoginForm(
+    @OperationInput(name = "username", in = OperationInput.In.FORM) String username)
+    throws Exception {
+  formPost = resources.postForm(authorizationUri, "username", username);
+  var location = formPost.headers().firstValue("Location");
+  assertTrue(location.isPresent(), "form POST must return a callback Location");
+  callbackUri = authorizationUri.resolve(location.get());
+}
+```
+
+個人資料 Step 只記錄選取的回應欄位。Java 斷言也會檢查請求是否帶有工作階段 Cookie。
+
+```java
+@Operation(
+    id = "profile",
+    target = "應用程式",
+    method = "GET",
+    uri = "/api/v1/me",
+    expected = {"profileHttp", "apiResponse"})
+@As("帶著登入後的工作階段 Cookie 再查詢本人資料，不帶 username 查詢參數或請求本文。")
+void getCurrentUserWithSession() throws Exception {
+  profile = resources.get(resources.application.baseUri().resolve("api/v1/me"));
+  actualProfile = readProfile(profile.body());
+  step().observe("profile", profileProjection(actualProfile));
+  assertTrue(
+      resources.application.lastProfileRequestHadSessionCookie(),
+      "authenticated profile GET must send a session cookie");
+}
+```
+
+讀回 Step 宣告格式與身分的檢查。以下節錄分別展示格式檢查，以及與獨立查回帳號的比較。
+
+```java
+@OperationCheck(operation = "profile", field = "/userId",
+    operator = OperationCheck.Operator.MATCHES, pattern = "acct-[a-z]+")
+```
+
+ID 比較會明確指定來源操作與欄位。
+
+```java
+@OperationCheck(operation = "profile", field = "/userId",
+    operator = OperationCheck.Operator.EQUAL, otherOperation = "accountReadback",
+    otherField = "/user_account/user_id")
+```
+
+Then 方法會比較完整的預期鍵 `apiResponse`。
+
+```java
+  c.verify("apiResponse", emailProjection(actualProfile));
+```
+
+`acct-other` 符合格式，但與讀回 ID `acct-bob` 不同。因此格式檢查可以通過，身分比較仍會失敗。單憑這項不符，無法判定應用程式實際使用哪個帳號。完整範例還包含非空白、username 不相等、信箱、狀態碼與資料筆數檢查。
+
+`MATCHES` 要求整個值符合模式。`FIND` 會搜尋值中的任一位置。`LOOKING_AT` 要求模式符合開頭。`flags` 使用 Java `Pattern` 旗標。此例在 `flags = 0` 且沒有行內修飾符時區分大小寫。`Pattern.CASE_INSENSITIVE` 可忽略大小寫。有效旗標可用 `|` 組合。
+
+正則檢查的觀察值與模式都必須是存在的 JSON 字串。案例列也必須提供指定的模式輸入。
+
+相等檢查的兩端值都必須存在，且可以是任何 JSON 值。存在的 JSON `null` 算一個值，兩個 `null` 相等。相等比較依 JSON 等價性處理。不同型別會比較不相等，但不會讓檢查無效。
+
+處理器會在編譯期間驗證 Java 中的固定模式與旗標。模式輸入必須是 JSON 字串，並在所屬 Step 執行時編譯。運算元缺少、正則值或模式不是字串，或輸入模式格式錯誤時，執行中的檢查結果無效。`negated = true` 不會讓無效檢查通過。Step 正常返回後才會執行檢查。
+
+Review 顯示宣告、來源路徑和靜態值。Verify 只顯示該次執行實際記錄的結果。瀏覽器不會執行 Java 正則。
+
+在 Spec 中，每個示意 HTTP 請求或回應都放在各自的 `http` 程式碼區塊。固定範例要標明是固定內容。如果程式碼區塊看起來包含多則訊息，Review 會跳脫並保留原文，附上提示，不會猜測 Body 的界線。Spec 使用 Markdown 和 Java，不要加入 HTML 或 CSS。
+
+在 repository 根目錄執行 `./gradlew -p docs/examples/operation-checks test`，即可使用目前 source checkout 建置範例。
+
+### 依 BDD 順序閱讀 API 案例 {#api-case-reading}
+
+Review 和 Verify 可沿用本機 Spring MVC 路由上的 OpenAPI 註解與 GraphQL Schema 說明。直接實作的 Controller 介面可提供路由、摘要與 Header 文字。DTO 可提供直接 record 屬性或一般公開 Bean getter 的欄位說明；請求屬性也要有 setter。即使 Controller 內宣告的 record 包在 `ResponseEntity<T>`，仍可沿用欄位說明。允許同名 `@JsonProperty`、`@Valid` 和 `@NotNull`。改名、忽略、隱藏、衝突或無法判定的屬性不會顯示說明。
+
+生成來源範例中，介面提供操作摘要與 `X-Locale` Header 說明。DTO 說明請求的 `name`，以及回應的 `id`、`name` 和 `role`。
+
+**還沒寫 Controller 時**，用專案原本的流程，在同一模組編譯 Spring MVC 介面與 DTO，
+再執行 `./gradlew toppleCatReview --language zh-TW`。若只有一份符合條件的宣告，
+請在請求上方找 `WorkspaceApi#add`，核對它是否屬於要驗收的服務。
+Review 從編譯結果讀取說明，不啟動 Spring，也不負責產生程式碼。
+有對應的 Controller 後，優先採用它的路由。原始欄名與預期的 `role = MANAGER` 仍由案例決定。
+
+混合範例的登入 POST 宣告表單欄位 `username=bob`。REST 建立工作區時，`X-Locale=zh-TW` 在 Header，`name=專案花園` 在 JSON 本文。只有表單位置經過獨立檢查。
+
+若 Spring 加上路徑前綴，請依客戶端使用的路徑宣告，例如 `GET /tenant/api/v1/me`。
+公開案例執行 Verify 時，可以從 Spring Test 已載入的 MVC 路由找到 `/api/v1/me` 的
+OpenAPI 摘要。登入帳號仍只寫在 POST。外部表單若沒有本機 Controller，就沿用測試本身的說明，
+不必增加設定。
+
+單改服務的說明文字不必重新封印。若變動測試引用且已受保護的查詢檔，Verify 會在 JUnit 執行前停止。請先檢查差異，再決定是否重新封印。
+
+合成的[API 說明範例](https://github.com/samzhu/topplecat/tree/main/docs/examples/api-descriptions)中，原始 `unique-name` 和 `duplicate-name` 都預期 HTTP `200`。`Current.graphql` 選取既有工作區的 `name` 和 `role`。`Create.graphql` 以 `identifier` 作為 `id` 的別名，並選取 `role`，但不選取 `name`。
+
+唯一名稱案例預期 `data.created.identifier=w-2` 和 `data.created.role=MANAGER`。重複名稱案例預期 `data.created=null` 和 `errorCodes=[NAME_TAKEN]`。
+
+選用的生成來源版本包含兩個 AC 和三個範例。它的 GraphQL 客戶端沒有提供 HTTP 狀態，因此不做 GraphQL 傳輸狀態斷言。REST 案例獨立檢查回應 JSON 的 `role` 鍵，不依賴生成 DTO getter。
+
+Spec Review 可在每個相關 AC 顯示一次已確認的查詢檔名及其 Step 參照。若無法確認，報告會指出是哪個步驟。Verify 會先比對本次完整契約與封印。通過後，報告才會標為「與封印一致的測試查詢檔」。這不表示 HTTP 請求已送出。
+
+範例沿用專案的 `RestTestClient`。兩個步驟各自選取查詢檔，交給同一個方法送出 HTTP 請求。
+這段程式碼以靜態匯入方式使用 `ToppleGraphQl.document`。
+
+```java
+// 查詢步驟
+current = execute(
+  document("Current"),
+  Map.of());
+
+// 建立步驟
+created = execute(
+  document("Create"),
+  Map.of("title", title));
+```
+
+請在受檢的公開步驟內直接呼叫，以常數指定不含副檔名的檔名。每個名稱只放一份 UTF-8 測試檔。
+找不到檔案或有重名時，無法封印。[完整測試](https://github.com/samzhu/topplecat/blob/main/docs/examples/api-descriptions/src/test/java/demo/WorkspaceTest.java)
+會核對兩次請求寫出的 `query`，並只在建立時核對 `variables.title`。
+
+已在步驟內直接呼叫 `GraphQlClient.documentName(...)` 的專案可沿用原寫法。`HttpSyncGraphQlClient` 繼承了這個方法，
+也符合此範圍。`GraphQlTester.documentName(...)` 屬於另一個 Spring API，不在此辨識範圍內。
+使用 `GraphQlTester` 的測試仍可執行，但 ToppleCat 不會確認該查詢檔，也不會為這個呼叫加入
+GraphQL 說明。Spring Client 預設從 classpath 的 `graphql-documents/` 載入檔案，Tester
+預設使用 `graphql-test/`。ToppleCat 核對的命名查詢檔位於
+`src/test/resources/graphql-documents/<name>.graphql` 或 `.gql`。保留專案現有的 Client 即可。
+
+只有當已宣告的回應欄位路徑，依別名對應到查詢根欄位及其直接選取欄位時，才會顯示欄位說明。
+例如，`query Members { members { role } }` 可配對 `members` 根欄位的摘要。
+`/data/members/0/role` 無法配對 `role` 的 SDL 說明，因為路徑含有清單索引。
+更深層的選取集合，例如 `query Team { team { members { role } } }`，可能讓該操作的所有說明都省略。
+查詢檔辨認、選用的 SDL 文字和 Client 實際行為是不同資訊。Check 不會觀察回應。
+若原始 JSON 中的 `role` 是否存在很重要，請在 JUnit 中斷言該鍵，並於 Verify 查看記錄結果。
+
+這些說明只協助審閱者理解已宣告的欄位，不會設定預期值，也不能證明客戶端實際送出什麼。
+Java 檢查與型別案例資料列仍是可執行契約。請見七操作[Java 範例](https://github.com/samzhu/topplecat/tree/main/docs/examples/operation-checks/src/test/java/example/oidc/IdentityAcceptanceTest.java)
+及其[案例資料](https://github.com/samzhu/topplecat/tree/main/docs/examples/operation-checks/src/test/resources/topplecat/cases/oidc.yml)。
+
 acceptance skill 可以把你提供的原始 Spec 草稿整理成 Java 驗收方法、Javadoc 與型別案例列。
 保留已確認的規則與既有 AC ID。規則有歧義時，先請負責人確認。
 
@@ -99,7 +284,7 @@ acceptance skill 可以把你提供的原始 Spec 草稿整理成 Java 驗收方
 
 ### 撰寫結構化模型文件 {#structured-model}
 
-0.5.0 支援在驗收類別內宣告 `@SpecTable`，也能用 `@SpecTables` 引用共用資料表類別。
+0.6.0 支援在驗收類別內宣告 `@SpecTable`，也能用 `@SpecTables` 引用共用資料表類別。
 每張表包含名稱、標題、依序排列的 `@SpecColumn` 與具名限制。欄位必須明確指定可否為空。
 欄位的 `generation` 會與 native SQL 型別分開記錄 identity。來源能觀察時，擷取會記錄
 `GENERATED ALWAYS AS IDENTITY` 或 `GENERATED BY DEFAULT AS IDENTITY`。限制可宣告主鍵、唯一鍵或外鍵；

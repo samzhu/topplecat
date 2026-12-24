@@ -73,6 +73,9 @@ Mutation Testing 會暫時改動程式行為，再看原本的公開 Acceptance 
 能不能察覺。**Mutation Attribution** 把 PIT 觀察結果連到應該負責偵測它的精確
 公開方法與 Acceptance Condition。
 
+「未偵測」表示該方法涵蓋了這項變更，卻沒有對應的偵測紀錄。
+[同一項變更](verification-and-evidence.md#mutation-counts)可能出現在多個 AC。
+
 ## Mechanical Seal／機械封印 {#mechanical-seal}
 
 對完整可執行契約與驗證政策建立的 content-based integrity record。它能指出審閱後

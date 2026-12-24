@@ -27,6 +27,11 @@ import sys
 root = Path(sys.argv[1])
 work = Path(sys.argv[2])
 doc = (root / ".agents/skills/topplecat-acceptance/references/setup.md").read_text()
+skill = (root / ".agents/skills/topplecat-acceptance/SKILL.md").read_text()
+version = re.search(r'^  topplecat-version: "(\d+\.\d+\.\d+)"$', skill, re.M)
+if not version:
+    raise SystemExit("Missing ToppleCat version in the project skill")
+release = version[1]
 fixture = root / "scripts/fixtures/central-consumer"
 wrapper = root / "samples/junit-cart-orders"
 
@@ -232,7 +237,7 @@ tasks.test { useJUnitPlatform() }
     return project, service
 
 
-print("Central-only consumer proof for ToppleCat 0.4.0", flush=True)
+print(f"Central-only consumer proof for ToppleCat {release}", flush=True)
 print("No mavenLocal(), dependency substitution, or framework build is used.", flush=True)
 print(f"Temporary workspace: {work}", flush=True)
 java_executable = Path(shutil.which("java") or "").resolve()
@@ -258,7 +263,7 @@ for language, settings, build in (("groovy", groovy_settings, groovy_build), ("k
     run(project, user_home, ["toppleCatCheck"], java_home)
     run(project, user_home, ["toppleCatReview"], java_home)
     deps = run(project, user_home, ["dependencies", "--configuration", "testRuntimeClasspath"], java_home)
-    for artifact in ("topplecat-junit:0.4.0", "junit-jupiter:6.1.1", "junit-platform-launcher:6.1.1"):
+    for artifact in (f"topplecat-junit:{release}", "junit-jupiter:6.1.1", "junit-platform-launcher:6.1.1"):
         if artifact not in deps:
             raise SystemExit(f"Published consumer did not resolve {artifact}")
     print(f"Review index: {project}/build/topplecat/reports/review/index.html", flush=True)
@@ -274,8 +279,8 @@ for language, settings, root_addition, module_addition in (("groovy", groovy_set
     run(project, user_home, [":identity-service:toppleCatCheck"], java_home)
     run(project, user_home, [":identity-service:toppleCatReview"], java_home)
     deps = run(project, user_home, [":identity-service:dependencies", "--configuration", "testRuntimeClasspath"], java_home)
-    if "topplecat-junit:0.4.0" not in deps:
-        raise SystemExit(f"{language} upgrade did not resolve published topplecat-junit 0.4.0")
+    if f"topplecat-junit:{release}" not in deps:
+        raise SystemExit(f"{language} upgrade did not resolve published topplecat-junit {release}")
     print(f"Existing-test source: {service}/src/legacyTest/java/example/ExistingTest.java", flush=True)
     print(f"Review index: {service}/build/topplecat/reports/review/index.html", flush=True)
 
@@ -290,7 +295,7 @@ negative_plugin_home = work / "gradle-home-plugin-negative"
 distribution_cache = work / "gradle-home-groovy/wrapper/dists"
 if distribution_cache.is_dir():
     shutil.copytree(distribution_cache, negative_plugin_home / "wrapper/dists", dirs_exist_ok=True)
-run(groovy_project, negative_plugin_home, ["help"], java_home, "Plugin [id: 'io.github.samzhu.topplecat', version: '0.4.0'] was not found")
+run(groovy_project, negative_plugin_home, ["help"], java_home, f"Plugin [id: 'io.github.samzhu.topplecat', version: '{release}'] was not found")
 groovy_settings_file.write_text(good_settings)
 
 dep_settings_file = groovy_project / "settings.gradle"

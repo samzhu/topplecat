@@ -48,6 +48,13 @@ production page after content, interaction, responsive, accessibility, or
 language changes; the demonstrations are a curated explanation surface, not a
 second Verification Report or an Implementation Agent handoff.
 
+Keep the five stories and screenshots aligned with the [JUnit teaching project](../samples/junit-cart-orders/README.md).
+From the sample directory, run `TOPPLECAT_USE_MAVEN_LOCAL=true ./demo.sh all`
+after building the local candidate. Capture only synthetic examples from
+`build/topplecat/demo-reports/<lesson>/index.html`. Check the values and
+Gate against the displayed case, omit machine paths, run IDs and replay
+tokens, then inspect the 640 and 1280 pixel excerpts in both languages.
+
 ## Hero animation
 
 Read [`ANIMATION.md`](ANIMATION.md) before changing the hero artwork, sprite,
@@ -95,6 +102,7 @@ report moments, the end-to-end human/AI flow, and what remains a human decision.
 Plain questions and one checkout example introduce each capability before its
 formal name.
 
+The homepage links to documentation, setup and verification in its selected language.
 Navigation follows the same order: meet the product, understand its checks and
 flow, then install it and prepare the first acceptance checks. How-to and troubleshooting pages start
 from the task or symptom; Product, Architecture, Glossary, and release notes

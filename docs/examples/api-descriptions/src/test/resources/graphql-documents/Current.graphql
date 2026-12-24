@@ -1,0 +1,6 @@
+query Current {
+  current: workspace {
+    name
+    role
+  }
+}

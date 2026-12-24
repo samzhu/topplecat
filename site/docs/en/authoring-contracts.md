@@ -17,7 +17,7 @@ copied_label: Copied
 
 # Turn business rules into executable checks
 
-ToppleCat 0.5.0 uses JDK 25 for the Gradle daemon and compiles
+ToppleCat 0.6.0 uses JDK 25 for the Gradle daemon and compiles
 ToppleCat and acceptance source to Java 25. The source target controls source
 language, Java SE API, and bytecode level. The contract compiler uses the
 daemon's JDK 25 system compiler.
@@ -60,7 +60,7 @@ The `CouponStage` methods perform the real setup, service calls, and assertions.
 
 Want a complete, runnable version of this pattern? The optional
 [JUnit cart-orders learning project](https://github.com/samzhu/topplecat/tree/main/samples/junit-cart-orders)
-uses the 0.5.0 artifact and lets you choose five synthetic safeguard
+uses the 0.6.0 coordinates. For a local trial, follow the [sample setup](https://github.com/samzhu/topplecat/blob/main/samples/junit-cart-orders/README.md#requirements). Choose one of five synthetic safeguard
 lessons. Each one leaves a local HTML Verification Report for that lesson under
 `build/topplecat/demo-reports/`. You do not need to run it before following
 this guide.
@@ -98,6 +98,272 @@ the handoff.
 
 ## Prepare Java review context {#java-review-context}
 
+Read each case as a complete BDD story. Bob's whole story comes first, followed
+by Alice's whole story.
+
+Read each operation by its API interface first, including the receiver, method,
+route or redirect source, named input and location, and required response. Use
+`@As` for known omissions only when the Step checks them, and keep unmentioned
+headers unknown.
+
+### Case 01: Bob logs in and reads his profile
+
+**Given** Bob has an account and the browser has no session.
+
+**When** the same browser runs these operations in order:
+
+1. GET `/api/v1/me` from the application without a session cookie, username,
+   or body. Expect `401`, and check that this request had no session cookie.
+2. GET `/oauth2/authorization/entra-id` from the application. Expect `302`
+   and take its `Location` as the authorization URL.
+3. GET that authorization URL from the identity provider. Expect `200` and a
+   form with a `username` field. This page response does not provide the URL
+   for the next request.
+4. POST to the same authorization URL with form body `username=bob` and content
+   type `application/x-www-form-urlencoded`. Expect `302` and take this POST's
+   `Location` as the callback URL.
+5. GET the callback URL from the application. Expect `302` redirecting to the
+   same-origin application home, which the test checks.
+6. GET `/api/v1/me` from the application with the session cookie and without
+   username or body. Check that the request had a session cookie. Expect status
+   `200` and email `bob@example.invalid`.
+7. Independently read the account by the known issuer and subject.
+
+**Then** the readback has one row. The profile ID is non-blank, differs from
+Bob's submitted username, fully matches the synthetic pattern, and equals the
+readback ID. Its email equals the case's `bob@example.invalid` and the
+readback email.
+
+### Case 02: Alice logs in and reads her profile
+
+**Given** Alice has an account and the browser has no session.
+
+**When** the same browser runs these operations in order:
+
+1. GET `/api/v1/me` from the application without a session cookie, username,
+   or body. Expect `401`, and check that this request had no session cookie.
+2. GET `/oauth2/authorization/entra-id` from the application. Expect `302`
+   and take its `Location` as the authorization URL.
+3. GET that authorization URL from the identity provider. Expect `200` and a
+   form with a `username` field.
+4. POST to the same authorization URL with form body `username=alice` and
+   content type `application/x-www-form-urlencoded`. Expect `302` and take
+   this POST's `Location` as the callback URL.
+5. GET the callback URL from the application. Expect `302` redirecting to the
+   same-origin application home, which the test checks.
+6. GET `/api/v1/me` from the application with the session cookie and without
+   username or body. Check that the request had a session cookie. Expect status
+   `200` and email `alice@example.invalid`.
+7. Independently read Alice's account by the known issuer and subject.
+
+**Then** the readback has one row. The profile ID is non-blank, differs from
+Alice's submitted username, fully matches the synthetic pattern, and equals
+the readback ID. Its email equals the case's `alice@example.invalid` and the
+readback email.
+
+### Java excerpts: operations and checks
+
+These excerpts come from the [runnable Java example](https://github.com/samzhu/topplecat/blob/main/docs/examples/operation-checks/src/test/java/example/oidc/IdentityAcceptanceTest.java).
+The `form` operation declares who receives the request, where `username` goes,
+and which URL it uses.
+
+```java
+@Operation(
+    id = "form",
+    target = "身分提供者",
+    method = "POST",
+    uriFrom = "authorization",
+    contentType = "application/x-www-form-urlencoded",
+    expected = "formPostHttp")
+@As("以表單送出案例中的 username，取得應用程式回呼網址。")
+void submitLoginForm(
+    @OperationInput(name = "username", in = OperationInput.In.FORM) String username)
+    throws Exception {
+  formPost = resources.postForm(authorizationUri, "username", username);
+  var location = formPost.headers().firstValue("Location");
+  assertTrue(location.isPresent(), "form POST must return a callback Location");
+  callbackUri = authorizationUri.resolve(location.get());
+}
+```
+
+The profile Step records selected response fields. Its Java assertion also
+checks that the request carried a session cookie.
+
+```java
+@Operation(
+    id = "profile",
+    target = "應用程式",
+    method = "GET",
+    uri = "/api/v1/me",
+    expected = {"profileHttp", "apiResponse"})
+@As("帶著登入後的工作階段 Cookie 再查詢本人資料，不帶 username 查詢參數或請求本文。")
+void getCurrentUserWithSession() throws Exception {
+  profile = resources.get(resources.application.baseUri().resolve("api/v1/me"));
+  actualProfile = readProfile(profile.body());
+  step().observe("profile", profileProjection(actualProfile));
+  assertTrue(
+      resources.application.lastProfileRequestHadSessionCookie(),
+      "authenticated profile GET must send a session cookie");
+}
+```
+
+The readback Step declares format and identity checks. The excerpts show the
+format check and the separate comparison to the account lookup.
+
+```java
+@OperationCheck(operation = "profile", field = "/userId",
+    operator = OperationCheck.Operator.MATCHES, pattern = "acct-[a-z]+")
+```
+
+The separate ID comparison names the source operation and field.
+
+```java
+@OperationCheck(operation = "profile", field = "/userId",
+    operator = OperationCheck.Operator.EQUAL, otherOperation = "accountReadback",
+    otherField = "/user_account/user_id")
+```
+
+The Then method compares the complete expected `apiResponse` key.
+
+```java
+  c.verify("apiResponse", emailProjection(actualProfile));
+```
+
+`acct-other` matches the format but differs from readback ID `acct-bob`. The
+format check can pass while the identity check fails. That mismatch alone
+cannot identify which account the application used. The full example includes
+the non-blank, username inequality, email, status, and row-count checks.
+
+`MATCHES` requires the whole value to match. `FIND` searches anywhere in the
+value. `LOOKING_AT` requires a match at the start. The `flags` attribute uses
+Java `Pattern` flags. With `flags = 0` and no inline modifiers, this sample is
+case sensitive. `Pattern.CASE_INSENSITIVE` ignores case. Combine valid flags
+with `|`.
+
+The observed value and pattern for a regex check must be present JSON strings.
+Each named pattern input must exist in the case row.
+
+Equality checks need both values to be present, but either may be any JSON
+value. A present JSON `null` is a value, and two `null` values are equal.
+Equality uses JSON equivalence. Different JSON types compare unequal without
+making the check invalid.
+
+The processor validates literal Java patterns and flags during compilation.
+The input pattern must be a JSON string and is compiled when its Step runs. A
+missing operand, non-string regex value or pattern, or malformed input pattern
+makes the runtime check invalid. `negated = true` cannot make an invalid check
+pass. Checks run after their Step returns normally. Review shows declarations,
+source paths, and static values. Verify shows exactly the outcomes recorded for
+that run. The browser never evaluates Java regular expressions.
+
+Keep each illustrative HTTP request or response in its own `http` fence. Label
+fixed examples as fixed. If a fence appears to combine messages, Review keeps
+its original text escaped and shows a hint instead of guessing where a body
+ends. Write Specs in Markdown and Java. Do not add HTML or CSS.
+
+From the repository root, run `./gradlew -p docs/examples/operation-checks test`
+to build the example against the source checkout.
+
+### Read an API case in BDD order {#api-case-reading}
+
+Review and Verify can reuse OpenAPI annotations on local Spring MVC routes
+and local GraphQL schema descriptions without extra setup. An unambiguous
+direct controller interface supplies the route mapping, summary, and header
+text. DTOs supply direct record properties or plain public bean getter text,
+with a setter required for request properties. A controller's own record
+can supply field text even inside `ResponseEntity<T>`. Same-name `@JsonProperty`,
+`@Valid`, and `@NotNull` are supported. Ambiguous, hidden, ignored, conflicting,
+or renamed properties are omitted. In the generated-source variant, the
+interface supplies the operation summary and `X-Locale` header text. Its DTOs
+describe request `name` and response `id`, `name`, and `role`.
+
+**Before implementing the controller**, compile the Spring MVC interface
+and DTOs in the same module with your project's normal build. Run
+`./gradlew toppleCatReview`. If the operation matches a single eligible
+declaration, look for `WorkspaceApi#add` above the request. Check that it
+belongs to the intended service. Review reads compiled classes without
+starting Spring or generating code. A matching controller takes precedence.
+Keep the original field names and the expected `role = MANAGER` in the case.
+
+In the mixed example, the test declares `username=bob` on the login POST form.
+For REST workspace creation it puts `X-Locale=zh-TW` in the header and
+`name=專案花園` in the JSON body. Only the form location has a separate
+assertion here.
+
+If Spring adds a prefix, declare the path the client uses, such as
+`GET /tenant/api/v1/me`. Public Verify can use Spring Test's existing MVC
+registry to find the OpenAPI summary on `/api/v1/me`. Leave the login
+username on the POST. An external form without a local controller keeps
+the test's own description. No extra setup is required.
+
+Editing the service descriptions alone needs no new seal. Changing a protected
+query referenced by a test stops Verify before JUnit. Inspect the change before
+deciding whether to reseal.
+
+The synthetic [API descriptions example](https://github.com/samzhu/topplecat/tree/main/docs/examples/api-descriptions)
+has two original GraphQL examples. Both expect HTTP `200`. `Current.graphql`
+selects the existing workspace's `name` and `role`. `Create.graphql` selects
+the new workspace's `id` as `identifier` and its `role`, but not `name`. The
+unique-name case expects `MANAGER`; the duplicate-name case expects `null` and
+`NAME_TAKEN`. Schema text does not supply alias mappings or expected values.
+The optional generated-source variant has two ACs and three examples. Its
+GraphQL client exposes no HTTP status, so those cases make no transport-status
+assertion. The REST case checks the raw JSON `role` key independently of the
+generated DTO getter.
+
+Spec Review can identify confirmed query filenames once per relevant AC, with
+their Step references. If a file cannot be confirmed, the report names the
+Step. Verification Report can say confirmed files match the seal only after
+successful current full-contract integrity comparison. Neither says an HTTP
+request was sent.
+
+Both Steps in the example use the project's `RestTestClient`. Each selects
+a document before handing its text to the same HTTP helper. This snippet
+uses a static import for `ToppleGraphQl.document`.
+
+```java
+// In the query Step
+current = execute(
+  document("Current"),
+  Map.of());
+
+// In the create Step
+created = execute(
+  document("Create"),
+  Map.of("title", title));
+```
+
+Keep these calls directly in their checked public Steps. Use a constant base
+name and a single UTF-8 test file. Missing or ambiguous resources block Seal.
+The [complete test](https://github.com/samzhu/topplecat/blob/main/docs/examples/api-descriptions/src/test/java/demo/WorkspaceTest.java)
+checks the written `query` for each call and `variables.title` for creation.
+
+Projects using `GraphQlClient.documentName(...)` can keep calling it directly,
+including the inherited method on `HttpSyncGraphQlClient`. `GraphQlTester.documentName(...)`
+belongs to a separate Spring API and is outside this detector. A test can run
+with `GraphQlTester` without ToppleCat confirming its query file or adding
+GraphQL descriptions for that call. Spring's client default is classpath
+`graphql-documents/`. Its tester default is `graphql-test/`.
+ToppleCat checks named query files under
+`src/test/resources/graphql-documents/<name>.graphql` or `.gql`. Keep the
+client your project already uses.
+
+Response-field descriptions require a declared path that matches the query
+root and its immediate selected fields after aliases. For example,
+`query Members { members { role } }` can match the `members` root summary, but
+`/data/members/0/role` cannot match the SDL note for `role` because the path
+includes a list index. The deeper selection in `query Team { team { members
+{ role } } }` can suppress all descriptions for that operation. Query-file
+detection, optional SDL text, and client behavior are separate facts. Check
+cannot establish what the original JSON contained. Verify reports observations
+recorded by JUnit.
+
+These descriptions help reviewers read declared fields. They do not set
+expected values or prove what the client sent. Keep the Java checks and typed
+case rows as the executable contract. See the [authoring guide](https://github.com/samzhu/topplecat/blob/main/docs/guide/authoring.md#reuse-api-descriptions-in-bdd-reports)
+and the seven-operation [Java example](https://github.com/samzhu/topplecat/tree/main/docs/examples/operation-checks/src/test/java/example/oidc/IdentityAcceptanceTest.java)
+with its [case rows](https://github.com/samzhu/topplecat/tree/main/docs/examples/operation-checks/src/test/resources/topplecat/cases/oidc.yml).
+
 The acceptance skill can transfer a supplied Spec draft into Java Acceptance
 Methods, Javadoc, and Typed Case Rows. Keep confirmed rules and existing AC
 IDs. Confirm ambiguous rules with their owner before authoring.
@@ -110,7 +376,7 @@ acceptance class or select one exact class.
 
 ### Add structured model documentation {#structured-model}
 
-ToppleCat 0.5.0 supports inline `@SpecTable` declarations and shared table
+ToppleCat 0.6.0 supports inline `@SpecTable` declarations and shared table
 classes referenced with `@SpecTables`. Each table has a name, title, ordered `@SpecColumn`
 declarations, and named constraints. A column requires its nullability. Its
 optional `generation` records identity separately from the native SQL type.

@@ -30,7 +30,9 @@ import io.github.samzhu.topplecat.core.VerificationRun;
 import io.github.samzhu.topplecat.core.VerificationRunJson;
 import io.github.samzhu.topplecat.core.VerificationScope;
 import io.github.samzhu.topplecat.core.VerificationScopeJson;
+import io.github.samzhu.topplecat.junit.CompilerReviewSources;
 import io.github.samzhu.topplecat.pitest.PitMutationAttribution;
+import io.github.samzhu.topplecat.report.ApiDescriptionProjection;
 import io.github.samzhu.topplecat.report.CaseResultStatus;
 import io.github.samzhu.topplecat.report.DeliveryScope;
 import io.github.samzhu.topplecat.report.HtmlBundleWriter;
@@ -39,6 +41,7 @@ import io.github.samzhu.topplecat.report.ReportViews;
 import io.github.samzhu.topplecat.report.VerificationClassification;
 import io.github.samzhu.topplecat.report.VerificationCounterexample;
 import io.github.samzhu.topplecat.report.VerificationDiscardedInput;
+import io.github.samzhu.topplecat.report.VerificationMutationObservation;
 import io.github.samzhu.topplecat.report.VerificationProperty;
 import io.github.samzhu.topplecat.report.VerificationView;
 import java.io.IOException;
@@ -70,10 +73,11 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
+import tools.jackson.databind.cfg.JsonNodeFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Writes safe and reviewer-only reports after verification test tasks, then feeds evidence. */
-public abstract class ToppleCatReportTask extends DefaultTask {
+public abstract class ToppleCatReportTask extends DefaultTask implements ToppleCatApprovalInputs {
   private static final Pattern CASE_DISPLAY_NAME = Pattern.compile("\\[case:([^]]+)]");
   private static final String MUTATION_NO_MUTANTS =
       "Mutation Testing produced no mutants for this verification run, so the public contract"
@@ -81,12 +85,20 @@ public abstract class ToppleCatReportTask extends DefaultTask {
   private static final String MUTATION_NO_PUBLIC_ATTRIBUTION =
       "Mutation Testing did not exactly attribute any producer mutant to a public Acceptance"
           + " Method.";
-  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final JsonMapper JSON =
+      JsonMapper.builder().enable(JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
   private static final String CONTRACT_CHANGED =
       "The public executable contract or verification policy changed after reviewer approval.";
   private static final String APPROVAL_MISSING =
-      "An existing Mechanical Seal is missing or reviewer custody is not ready; run "
+      "No existing Mechanical Seal was available or reviewer custody was not ready; run "
           + "toppleCatSeal before Verify. Verify did not update approval.";
+  private static final String INTEGRITY_RESULT_UNAVAILABLE =
+      "The current-run contract-integrity result is missing or unreadable, so ToppleCat could not "
+          + "establish approval or effective test resources. JUnit did not run and Verify did not "
+          + "update approval.";
+  private static final String EFFECTIVE_RESOURCES_UNAVAILABLE =
+      "ToppleCat could not establish the effective test runtime resources against the existing "
+          + "Mechanical Seal. JUnit did not run and Verify did not update approval.";
   private static final String INTEGRITY_PRECONDITION =
       "The contract-integrity gate did not permit downstream verification in this run.";
   private static final String MUTATION_TASK_INCOMPLETE =
@@ -128,6 +140,9 @@ public abstract class ToppleCatReportTask extends DefaultTask {
 
   @Internal
   public abstract RegularFileProperty getMutationResultsFile();
+
+  @Internal
+  public abstract DirectoryProperty getCompilerReviewOutputDirectory();
 
   @Input
   public abstract Property<Boolean> getHiddenTestsEnabled();
@@ -187,7 +202,8 @@ public abstract class ToppleCatReportTask extends DefaultTask {
     Path verificationScopeFile = runDirectory.resolve("verification-scope.json");
     write(verificationScopeFile, VerificationScopeJson.write(verificationScope));
     ContractDefinition publicDefinition = definition(getDefinitionFile(), "public");
-    GateOutcome integrity = contractIntegrityVerdict();
+    ContractIntegrityResult integrityResult = currentContractIntegrityResult();
+    GateOutcome integrity = contractIntegrityVerdict(integrityResult);
     boolean integrityPassed = integrity.verdict() == EvidenceVerdict.PASS;
     ContractDefinition reviewerDefinition =
         integrityPassed && getReviewerDefinitionRequired().getOrElse(false)
@@ -230,10 +246,20 @@ public abstract class ToppleCatReportTask extends DefaultTask {
                     contract -> contract.scenario().steps(),
                     (left, right) -> left,
                     LinkedHashMap::new));
+    Map<String, Map<String, String>> stepMethodSources =
+        integrityPassed
+            ? currentStepMethodSources(
+                getCompilerReviewOutputDirectory().get().getAsFile().toPath(),
+                reviewerScenarioTemplates)
+            : Map.of();
     Set<String> definedCaseIds =
         verificationCases.stream()
             .map(ToppleCaseData::caseId)
             .collect(java.util.stream.Collectors.toSet());
+    Set<String> publicCaseIds =
+        publicCases.stream()
+            .map(ToppleCaseData::caseId)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
     Map<String, String> definitionDigestsByCaseId = new LinkedHashMap<>();
     String publicVerificationDefinitionDigest = publicDefinition.digest();
     publicCases.forEach(testCase ->
@@ -241,7 +267,7 @@ public abstract class ToppleCatReportTask extends DefaultTask {
     hiddenVerificationCases.forEach(
         testCase -> definitionDigestsByCaseId.put(testCase.caseId(), reviewerDefinition.digest()));
     ExecutionSummary executionSummary =
-        executions(runDirectory, definitionDigestsByCaseId, definedCaseIds);
+        executions(runDirectory, definitionDigestsByCaseId, publicCaseIds, definedCaseIds);
     Map<String, ReportViews.CaseExecution> executions = executionSummary.executions();
     Set<String> selectedAcIds =
         selectedScope.selected()
@@ -250,13 +276,15 @@ public abstract class ToppleCatReportTask extends DefaultTask {
                 .map(AcceptanceContract::acId)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
     Set<String> executedHiddenRowAcIds =
-        executedHiddenRowAcceptanceConditions(verificationCases, executions);
+        executedHiddenRowAcceptanceConditions(
+            verificationCases, executionSummary.reviewerExecutions());
     int executedHiddenRows =
         (int)
             verificationCases.stream()
                 .filter(testCase -> testCase.visibility() == CaseVisibility.HIDDEN)
                 .filter(testCase ->
-                    executions
+                    executionSummary
+                            .reviewerExecutions()
                             .getOrDefault(
                                 testCase.caseId(), ReportViews.CaseExecution.notReported())
                             .status()
@@ -283,7 +311,8 @@ public abstract class ToppleCatReportTask extends DefaultTask {
                 "the public verification",
                 VerificationRunArtifacts.JUNIT,
                 executionSummary.junit(),
-                executionSummary.narrativeEvidenceUsable())
+                executionSummary.narrativeEvidenceUsable()
+                    && executionSummary.publicResultsComplete())
             : GateOutcome.incomplete(INTEGRITY_PRECONDITION);
     GateOutcome reviewer =
         !integrityPassed
@@ -335,10 +364,19 @@ public abstract class ToppleCatReportTask extends DefaultTask {
                 verificationScope.mutationMode(),
                 verificationScope.publicPropertyMode(),
                 executedHiddenRows,
-                properties.completedProperties()));
+                properties.completedProperties()),
+            stepMethodSources,
+            operationNotes(
+                publicDefinition, selectedAcIds, integrityPassed, integrityResult, runId));
     verification =
         ReportViews.withVerificationProperties(verification, verificationProperties(properties));
-    verification = ReportViews.withMutationAttribution(verification, mutationAttribution());
+    PitMutationAttribution mutationAttribution = mutationAttribution(runDirectory, integrityPassed);
+    verification =
+        ReportViews.withMutationAttribution(
+            verification,
+            mutationAttribution,
+            mutationObservation(
+                runDirectory, runId, integrityPassed, junit, mutation, mutationAttribution));
     verification =
         ReportViews.withRun(verification, runId, runStartedAt(runDirectory), generatedAt);
     Path reports = runDirectory.resolve("reports");
@@ -392,13 +430,14 @@ public abstract class ToppleCatReportTask extends DefaultTask {
         feedbackPath,
         AgentFeedbackJson.write(
             new AgentFeedback(AgentFeedback.SCHEMA_VERSION, verdict, reviewerGates)));
-    publishStableArtifacts(
-        root,
-        reports,
-        evidencePath,
-        feedbackPath,
-        getMutationResultsFile().get().getAsFile().toPath(),
-        propertyResults);
+    Path stableEvidencePath =
+        publishStableArtifacts(
+            root,
+            reports,
+            evidencePath,
+            feedbackPath,
+            getMutationResultsFile().get().getAsFile().toPath(),
+            propertyResults);
     VerificationRunWorkspace.archive(runDirectory, runId);
     getLogger().lifecycle("ToppleCat verification report written: {}", verdict);
     if (verdict != EvidenceVerdict.PASS) {
@@ -406,7 +445,7 @@ public abstract class ToppleCatReportTask extends DefaultTask {
           "ToppleCat verification verdict is "
               + verdict
               + "; see "
-              + evidencePath
+              + stableEvidencePath
               + " for gate-level detail.");
     }
   }
@@ -417,6 +456,44 @@ public abstract class ToppleCatReportTask extends DefaultTask {
           "ToppleCat hidden verification requires a run-scoped reviewer definition.");
     }
     return definition(getReviewerDefinitionFile(), "reviewer");
+  }
+
+  static Map<String, Map<String, String>> currentStepMethodSources(
+      Path compilerOutput,
+      Map<String, List<io.github.samzhu.topplecat.core.StepTemplate>> scenarios) {
+    Path descriptor = compilerOutput.resolve(CompilerReviewSources.RESOURCE);
+    if (!Files.isRegularFile(descriptor)) {
+      return Map.of();
+    }
+    try {
+      CompilerReviewSources sources = CompilerReviewSources.read(compilerOutput);
+      if (sources.sourceDigests().isEmpty()) {
+        return Map.of();
+      }
+      for (var source : sources.sourceDigests().entrySet()) {
+        Path path = Path.of(source.getKey()).toAbsolutePath().normalize();
+        if (!Files.isRegularFile(path)
+            || !Hashing.sha256(Files.readAllBytes(path)).equals(source.getValue())) {
+          return Map.of();
+        }
+      }
+      Map<String, Map<String, String>> output = new LinkedHashMap<>();
+      scenarios.forEach((acId, steps) -> {
+        Map<String, String> methods = new LinkedHashMap<>();
+        steps.forEach(step -> {
+          CompilerReviewSources.MethodSource method = sources.methods().get(step.stepId());
+          if (method != null) {
+            methods.put(step.stepId(), method.source());
+          }
+        });
+        if (!methods.isEmpty()) {
+          output.put(acId, methods);
+        }
+      });
+      return output;
+    } catch (IOException | RuntimeException exception) {
+      return Map.of();
+    }
   }
 
   private SelectedSpecScope selectedScope() {
@@ -561,23 +638,56 @@ public abstract class ToppleCatReportTask extends DefaultTask {
         .toList();
   }
 
-  private GateOutcome contractIntegrityVerdict() {
+  private ContractIntegrityResult currentContractIntegrityResult() {
     Path resultFile = getContractIntegrityResultFile().get().getAsFile().toPath();
-    if (!Files.isRegularFile(resultFile)) {
-      return GateOutcome.incomplete(APPROVAL_MISSING);
+    if (!Files.isRegularFile(resultFile)) return null;
+    try {
+      return ContractIntegrityResultJson.read(Files.readString(resultFile));
+    } catch (IOException | RuntimeException exception) {
+      return null;
+    }
+  }
+
+  private GateOutcome contractIntegrityVerdict(ContractIntegrityResult result) {
+    if (result == null) return GateOutcome.incomplete(INTEGRITY_RESULT_UNAVAILABLE);
+    return switch (result.verdict()) {
+      case PASS -> GateOutcome.pass();
+      case FAIL -> GateOutcome.fail(CONTRACT_CHANGED);
+      case INCOMPLETE ->
+          GateOutcome.incomplete(
+              result.approvedApprovalDigest() == null
+                  ? APPROVAL_MISSING
+                  : EFFECTIVE_RESOURCES_UNAVAILABLE);
+      case DISABLED, NOT_APPLICABLE -> GateOutcome.incomplete(INTEGRITY_PRECONDITION);
+    };
+  }
+
+  private ApiDescriptionProjection operationNotes(
+      ContractDefinition definition,
+      Set<String> selectedAcIds,
+      boolean integrityPassed,
+      ContractIntegrityResult integrityResult,
+      String runId) {
+    if (!integrityPassed) return ApiDescriptionProjection.empty();
+    Path moduleDirectory = getApprovalModuleDirectory().get().getAsFile().toPath();
+    List<AcceptanceContract> selectedContracts =
+        definition.acceptanceConditions().stream()
+            .filter(contract -> selectedAcIds.contains(contract.acId()))
+            .toList();
+    if (!ApiDescriptions.shouldInspect(selectedContracts, moduleDirectory)) {
+      return ApiDescriptionProjection.empty();
     }
     try {
-      ContractIntegrityResult result =
-          ContractIntegrityResultJson.read(Files.readString(resultFile));
-      return switch (result.verdict()) {
-        case PASS -> GateOutcome.pass();
-        case FAIL -> GateOutcome.fail(CONTRACT_CHANGED);
-        case INCOMPLETE -> GateOutcome.incomplete(APPROVAL_MISSING);
-        case DISABLED -> GateOutcome.incomplete(APPROVAL_MISSING);
-        case NOT_APPLICABLE -> GateOutcome.incomplete(APPROVAL_MISSING);
-      };
-    } catch (IOException | RuntimeException exception) {
-      return GateOutcome.incomplete(APPROVAL_MISSING);
+      return ApiDescriptions.forVerification(
+          definition,
+          selectedAcIds,
+          integrityResult,
+          approvalCandidate(),
+          apiDescriptionInputs(ApiDescriptions.requiresGraphQl(definition, selectedAcIds)),
+          getRunDirectory().get().getAsFile().toPath(),
+          runId);
+    } catch (RuntimeException ignored) {
+      return ApiDescriptionProjection.empty();
     }
   }
 
@@ -676,24 +786,44 @@ public abstract class ToppleCatReportTask extends DefaultTask {
   private ExecutionSummary executions(
       Path runDirectory,
       Map<String, String> definitionDigestsByCaseId,
+      Set<String> publicCaseIds,
       Set<String> definedCaseIds) {
+    Map<String, ReportViews.CaseExecution> publicExecutions = new LinkedHashMap<>();
+    Map<String, ReportViews.CaseExecution> reviewerExecutions = new LinkedHashMap<>();
     Map<String, ReportViews.CaseExecution> result = new LinkedHashMap<>();
     TestResults junit =
         readTestResults(
-            runDirectory.resolve("junit/").resolve(VerificationRunArtifacts.JUNIT), result);
+            runDirectory.resolve("junit/").resolve(VerificationRunArtifacts.JUNIT),
+            publicExecutions);
     TestResults reviewer =
         readTestResults(
             runDirectory.resolve("junit/").resolve(VerificationRunArtifacts.REVIEWER_JUNIT),
-            result);
+            reviewerExecutions);
+    result.putAll(publicExecutions);
+    reviewerExecutions.forEach(result::putIfAbsent);
     boolean narrativeEvidenceUsable = true;
     boolean expectedConsumptionEvidenceUsable = true;
+    Set<String> narrativeCaseIds;
     try {
-      readNarrativeExecutions(
-          runDirectory.resolve("narrative-executions.jsonl"), result, definitionDigestsByCaseId);
+      narrativeCaseIds =
+          readNarrativeExecutions(
+              runDirectory.resolve("narrative-executions.jsonl"),
+              result,
+              definitionDigestsByCaseId);
     } catch (RuntimeException exception) {
+      narrativeCaseIds = Set.of();
       narrativeEvidenceUsable = false;
       expectedConsumptionEvidenceUsable = false;
     }
+    Set<String> validatedNarrativeCaseIds = narrativeCaseIds;
+    boolean publicResultsComplete =
+        publicCaseIds.stream()
+            .allMatch(caseId ->
+                publicExecutions
+                            .getOrDefault(caseId, ReportViews.CaseExecution.notReported())
+                            .status()
+                        != CaseResultStatus.NOT_REPORTED
+                    && validatedNarrativeCaseIds.contains(caseId));
     try {
       readExpectedConsumptionExecutions(
           runDirectory.resolve("expected-consumption-executions.jsonl"), result);
@@ -709,10 +839,16 @@ public abstract class ToppleCatReportTask extends DefaultTask {
       unknownCaseIds.forEach(result::remove);
     }
     return new ExecutionSummary(
-        result, junit, reviewer, narrativeEvidenceUsable, expectedConsumptionEvidenceUsable);
+        result,
+        reviewerExecutions,
+        junit,
+        reviewer,
+        publicResultsComplete,
+        narrativeEvidenceUsable,
+        expectedConsumptionEvidenceUsable);
   }
 
-  private static void readNarrativeExecutions(
+  private static Set<String> readNarrativeExecutions(
       Path file,
       Map<String, ReportViews.CaseExecution> result,
       Map<String, String> definitionDigestsByCaseId) {
@@ -720,6 +856,7 @@ public abstract class ToppleCatReportTask extends DefaultTask {
       throw new IllegalStateException("ToppleCat runtime narrative sidecar is missing: " + file);
     }
     try {
+      Set<String> caseIds = new java.util.LinkedHashSet<>();
       for (String line : Files.readAllLines(file)) {
         if (line.isBlank()) {
           continue;
@@ -732,6 +869,7 @@ public abstract class ToppleCatReportTask extends DefaultTask {
                   + narrative.caseId()
                   + " was produced from a different contract definition digest.");
         }
+        caseIds.add(narrative.caseId());
         ReportViews.CaseExecution execution =
             result.getOrDefault(narrative.caseId(), ReportViews.CaseExecution.notReported());
         result.put(
@@ -740,8 +878,10 @@ public abstract class ToppleCatReportTask extends DefaultTask {
                 execution.status(),
                 execution.failure(),
                 narrative.steps(),
+                true,
                 execution.expectedConsumption()));
       }
+      return Set.copyOf(caseIds);
     } catch (IOException exception) {
       throw new IllegalStateException(
           "Cannot read ToppleCat narrative sidecar " + file + ": " + exception.getMessage(),
@@ -769,6 +909,7 @@ public abstract class ToppleCatReportTask extends DefaultTask {
                 execution.status(),
                 execution.failure(),
                 execution.steps(),
+                execution.narrativeRecorded(),
                 consumption.expectedConsumption()));
       }
     } catch (IOException exception) {
@@ -812,9 +953,14 @@ public abstract class ToppleCatReportTask extends DefaultTask {
               skipped
                   ? ReportViews.CaseExecution.notReported()
                   : failure == null
-                      ? new ReportViews.CaseExecution(CaseResultStatus.PASS, null, List.of())
+                      ? new ReportViews.CaseExecution(
+                          CaseResultStatus.PASS, null, List.of(), false, Map.of())
                       : new ReportViews.CaseExecution(
-                          CaseResultStatus.FAIL, failure.getAttribute("message"), List.of()));
+                          CaseResultStatus.FAIL,
+                          failure.getAttribute("message"),
+                          List.of(),
+                          false,
+                          Map.of()));
         }
       }
     } catch (IOException | SAXException | RuntimeException exception) {
@@ -892,15 +1038,18 @@ public abstract class ToppleCatReportTask extends DefaultTask {
       String gate,
       TestResults results,
       boolean narrativeEvidenceUsable) {
+    if (!results.usable()) {
+      return GateOutcome.incomplete(
+          taskName + " current-run JUnit XML was missing or could not be read.");
+    }
+    if (results.failures()) {
+      return GateOutcome.fail();
+    }
     if (!VerificationRunArtifacts.completed(runDirectory, gate)) {
       return GateOutcome.incomplete(taskName + " did not complete in this verification run.");
     }
     if (!narrativeEvidenceUsable) {
       return GateOutcome.incomplete(taskName + " completed without usable current-run sidecars.");
-    }
-    if (!results.usable()) {
-      return GateOutcome.incomplete(
-          taskName + " current-run JUnit XML was missing or could not be read.");
     }
     if (!results.foundXml()) {
       return GateOutcome.incomplete(taskName + " completed without JUnit XML results.");
@@ -908,7 +1057,7 @@ public abstract class ToppleCatReportTask extends DefaultTask {
     if (results.executedTestCases() == 0) {
       return GateOutcome.incomplete(taskName + " completed without executable JUnit tests.");
     }
-    return results.failures() ? GateOutcome.fail() : GateOutcome.pass();
+    return GateOutcome.pass();
   }
 
   private static GateOutcome reviewerRetestVerdict(
@@ -969,8 +1118,19 @@ public abstract class ToppleCatReportTask extends DefaultTask {
   /**
    * The detailed mutation artifact is reviewer evidence only and is never required to draw a gate.
    */
-  private PitMutationAttribution mutationAttribution() {
+  private PitMutationAttribution mutationAttribution(Path runDirectory, boolean integrityPassed) {
     Path results = getMutationResultsFile().get().getAsFile().toPath();
+    return currentMutationAttribution(
+        runDirectory, results, integrityPassed, getMutationEnabled().get());
+  }
+
+  static PitMutationAttribution currentMutationAttribution(
+      Path runDirectory, Path results, boolean integrityPassed, boolean mutationEnabled) {
+    if (!integrityPassed
+        || !mutationEnabled
+        || !VerificationRunArtifacts.completed(runDirectory, VerificationRunArtifacts.MUTATION)) {
+      return null;
+    }
     if (!Files.isRegularFile(results)) {
       return null;
     }
@@ -992,6 +1152,44 @@ public abstract class ToppleCatReportTask extends DefaultTask {
       // mutationVerdict records malformed evidence as INCOMPLETE; do not fabricate a projection.
       return null;
     }
+  }
+
+  private VerificationMutationObservation mutationObservation(
+      Path runDirectory,
+      String runId,
+      boolean integrityPassed,
+      GateOutcome publicAcceptanceGate,
+      GateOutcome mutationGate,
+      PitMutationAttribution attribution) {
+    if (!integrityPassed
+        || !getMutationEnabled().get()
+        || mutationGate.verdict() != EvidenceVerdict.INCOMPLETE) {
+      return null;
+    }
+    if (attribution != null) {
+      return publicAcceptanceGate.verdict() == EvidenceVerdict.PASS
+              && attribution.producerMutationCount() == 0
+          ? new VerificationMutationObservation(
+              VerificationMutationObservation.Kind.COMPLETED_WITHOUT_MUTANTS, null)
+          : null;
+    }
+    if (VerificationRunArtifacts.completed(runDirectory, VerificationRunArtifacts.MUTATION)) {
+      return null;
+    }
+    ManagedPitObservation observation = ManagedPitObservation.read(runDirectory, runId);
+    return switch (observation.state()) {
+      case PREPARATION_FAILED ->
+          new VerificationMutationObservation(
+              VerificationMutationObservation.Kind.PREPARATION_AMBIGUOUS_SELECTED_METHODS, null);
+      case ORIGINAL_PROGRAM_COVERAGE_FAILED ->
+          new VerificationMutationObservation(
+              VerificationMutationObservation.Kind.ORIGINAL_PROGRAM_COVERAGE_FAILED,
+              observation.failedTestCount());
+      case UNKNOWN ->
+          publicAcceptanceGate.verdict() == EvidenceVerdict.PASS
+              ? VerificationMutationObservation.unknown()
+              : null;
+    };
   }
 
   private static GateOutcome expectedConsumptionVerdict(
@@ -1076,7 +1274,7 @@ public abstract class ToppleCatReportTask extends DefaultTask {
     }
   }
 
-  private static void publishStableArtifacts(
+  private static Path publishStableArtifacts(
       Path root,
       Path reports,
       Path evidence,
@@ -1087,12 +1285,14 @@ public abstract class ToppleCatReportTask extends DefaultTask {
     // Only the retired fixed generated path is cleaned. No project path is inferred from input.
     deleteTree(stable.resolve("reports/public"));
     replaceTree(reports.resolve("verification"), stable.resolve("reports/verification"));
-    copy(evidence, stable.resolve("evidence.json"));
+    Path stableEvidence = stable.resolve("evidence.json");
+    copy(evidence, stableEvidence);
     copy(feedback, stable.resolve("agent-feedback.json"));
     if (Files.isRegularFile(mutationResults)) {
       copy(mutationResults, stable.resolve("mutation-results.json"));
     }
     copy(propertyResults, stable.resolve("property-results.json"));
+    return stableEvidence;
   }
 
   static void replaceTree(Path source, Path target) {
@@ -1161,12 +1361,15 @@ public abstract class ToppleCatReportTask extends DefaultTask {
 
   private record ExecutionSummary(
       Map<String, ReportViews.CaseExecution> executions,
+      Map<String, ReportViews.CaseExecution> reviewerExecutions,
       TestResults junit,
       TestResults reviewerJUnit,
+      boolean publicResultsComplete,
       boolean narrativeEvidenceUsable,
       boolean expectedConsumptionEvidenceUsable) {
     private ExecutionSummary {
       executions = Map.copyOf(executions);
+      reviewerExecutions = Map.copyOf(reviewerExecutions);
     }
   }
 

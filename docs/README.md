@@ -15,6 +15,8 @@ with a [Traditional Chinese home](https://topplecat.samzhu.dev/docs/zh-TW/).
 | Install the project skill and copy Codex prompts (繁體中文) | [專案安裝與驗收提示詞](guide/agent-prompts.zh-TW.md) |
 | Write Acceptance Methods, typed rows, Stages, or Properties | [Authoring contracts](guide/authoring.md) |
 | Read a runnable synthetic data-model and sign-in Spec Review example | [Synthetic sign-in example](examples/spec-review-reading/README.md) |
+| Follow a form login through redirects and a database comparison | [Seven operations and a failing comparison](examples/operation-checks/README.md) |
+| Reuse OpenAPI, Spring MVC and GraphQL text, including generated types | [REST and GraphQL examples](examples/api-descriptions/README.md) |
 | Run Check, Review, Seal, Verify, and interpret Gates or reports | [Verification and evidence](guide/verification-and-evidence.md) |
 | Diagnose a failed or incomplete run | [Troubleshooting](guide/troubleshooting.md) |
 | Understand the audience, product boundary, or product-fit test | [Product definition](product.md) |
@@ -44,6 +46,8 @@ conflict. Do not silently copy one version into more files.
 
 ## Releases and maintainers
 
+- 0.6.0 release notes: [English notes](releases/0.6.0.md) ·
+  [繁體中文](releases/0.6.0.zh-TW.md)
 - 0.5.0 release notes: [English notes](releases/0.5.0.md) ·
   [繁體中文](releases/0.5.0.zh-TW.md)
 - 0.4.0 release notes: [English notes](releases/0.4.0.md) ·
