@@ -122,6 +122,29 @@ Separate provider guarantees from observed data. List open questions and wait fo
 my confirmation before writing Java tests or changing the implementation.
 ```
 
+## Preview a first case {#first-preview}
+
+Check and Review need a public Java Acceptance Method and at least one
+matching JSON or YAML row under `src/test/resources/topplecat/cases/`.
+If you have already written them, skip Init and run Check and Review directly.
+
+To preview a sample in an **empty, private module**, run these commands from
+the Gradle build root.
+
+```bash
+./gradlew toppleCatInit
+./gradlew toppleCatCheck
+./gradlew toppleCatReview
+```
+
+Open `build/topplecat/reports/review/index.html`. Select `OrderAcceptanceTest`
+to read `AC-EXAMPLE-ORDER`. The sample compares an input with a fixed expected
+value. Replace it with a test of real behavior before sealing a delivery.
+
+Init adds missing example files, including a reviewer-only case. It leaves
+existing files and `.gitignore` unchanged. Keep reviewer material out of the
+public handoff and its Git history.
+
 ## Prepare one delivery with an AI {#prepare-with-an-ai}
 
 ToppleCat works alongside any SDD workflow. Keep using the way your team already

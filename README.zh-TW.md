@@ -139,7 +139,11 @@ dependencies {
 tasks.test { useJUnitPlatform() }
 ```
 
-實作前先準備並檢視功能 Spec，再封印完整契約。AI 宣稱完成後，正常流程會驗證整個專案：
+執行 Check 前，先寫公開的 Java 驗收方法與 AC ID 相同的 JSON 或 YAML 案例列。
+若只想在私有的空白模組試用，請看 [`toppleCatInit` 預覽範例](https://topplecat.samzhu.dev/docs/zh-TW/getting-started/#first-preview)。
+已有案例的專案請略過 Init。
+
+實作前先審閱實際的功能規格，再封印完整契約。AI 宣稱完成後，執行 Verify 驗證交付結果。
 
 ```bash
 ./gradlew toppleCatCheck

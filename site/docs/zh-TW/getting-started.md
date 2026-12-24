@@ -113,6 +113,27 @@ $topplecat-acceptance
 
 [複製完整提示詞，從安裝、撰寫驗收到檢查結果](https://github.com/samzhu/topplecat/blob/main/docs/guide/agent-prompts.zh-TW.md)。
 
+## 預覽第一個案例 {#first-preview}
+
+Check 和 Review 需要公開的 Java 驗收方法，以及放在
+`src/test/resources/topplecat/cases/`、AC ID 相同的 JSON 或 YAML 案例列。
+已有這些檔案時，直接執行 Check 和 Review，略過 Init。
+
+若只想在**私有的空白模組**預覽範例，請在 Gradle 建置根目錄執行以下指令。
+
+```bash
+./gradlew toppleCatInit
+./gradlew toppleCatCheck
+./gradlew toppleCatReview --language zh-TW
+```
+
+開啟 `build/topplecat/reports/review/index.html`，點選 `OrderAcceptanceTest`
+查看 `AC-EXAMPLE-ORDER`。範例只比對輸入和固定預期值。
+正式封印前，請換成能驗證實際業務行為的測試。
+
+Init 只補上缺少的範例檔，其中包含審閱者專用案例。既有檔案與 `.gitignore` 都維持原狀。
+請勿將審閱者資料放入公開交付內容或其 Git 歷史。
+
 ## 和 AI 準備一次交付 {#prepare-with-an-ai}
 
 ToppleCat 可以和任何 SDD 開發流程一起用。團隊原本怎麼談需求、寫 Spec、安排工作、叫 AI

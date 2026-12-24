@@ -272,8 +272,8 @@ GraphQL 說明。Spring Client 預設從 classpath 的 `graphql-documents/` 載�
 若原始 JSON 中的 `role` 是否存在很重要，請在 JUnit 中斷言該鍵，並於 Verify 查看記錄結果。
 
 這些說明只協助審閱者理解已宣告的欄位，不會設定預期值，也不能證明客戶端實際送出什麼。
-Java 檢查與型別案例資料列仍是可執行契約。請見七操作[Java 範例](https://github.com/samzhu/topplecat/tree/main/docs/examples/operation-checks/src/test/java/example/oidc/IdentityAcceptanceTest.java)
-及其[案例資料](https://github.com/samzhu/topplecat/tree/main/docs/examples/operation-checks/src/test/resources/topplecat/cases/oidc.yml)。
+Java 檢查與型別案例資料列仍是可執行契約。請見七操作[Java 範例](https://github.com/samzhu/topplecat/blob/main/docs/examples/operation-checks/src/test/java/example/oidc/IdentityAcceptanceTest.java)
+及其[案例資料](https://github.com/samzhu/topplecat/blob/main/docs/examples/operation-checks/src/test/resources/topplecat/cases/oidc.yml)。
 
 acceptance skill 可以把你提供的原始 Spec 草稿整理成 Java 驗收方法、Javadoc 與型別案例列。
 保留已確認的規則與既有 AC ID。規則有歧義時，先請負責人確認。

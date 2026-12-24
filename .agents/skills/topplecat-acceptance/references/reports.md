@@ -6,8 +6,8 @@ Use the [consumer setup reference](setup.md) for Groovy and Kotlin DSL,
 multi-module upgrades, JDK and repository diagnostics, and the contributor-only
 Maven Local path. Run the commands there from the consumer project. In a
 multi-project build, qualify each task with its module path and read reports
-from that module's `build` directory. For a fresh module,
-`toppleCatInit` can supply a starter.
+from that module's `build` directory. For a preview in a private, empty
+module, follow [the starter instructions](setup.md#preview-a-first-case).
 
 ## Prepare commands
 

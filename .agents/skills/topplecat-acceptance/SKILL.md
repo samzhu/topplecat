@@ -37,7 +37,8 @@ before editing an Acceptance Method.
   and [organize scenarios](references/authoring.md#scenario-reading-order).
   Return the requested review. Bind rules only when asked.
 - **Install or upgrade** — inspect the module and wrapper, then follow the
-  [consumer setup reference](references/setup.md).
+  [consumer setup reference](references/setup.md). Use [the starter](references/setup.md#preview-a-first-case)
+  only for requested previews in empty, private modules.
 - **Author or migrate a Spec** — follow sections 1–3. Use `///` narrative,
   structured annotations, the [Java API reference](references/java-api.md),
   and the [sign-in example](references/authoring.md#repeat-sign-in-example).

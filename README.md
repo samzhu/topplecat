@@ -160,9 +160,13 @@ dependencies {
 tasks.test { useJUnitPlatform() }
 ```
 
-Prepare and inspect the feature Spec before implementation, then seal the
-complete contract. After the agent's done claim, the normal command verifies
-the whole project:
+Before Check, write a public Java Acceptance Method and a matching JSON or YAML
+case row. For a preview in an empty, private module, follow the
+[`toppleCatInit` example](docs/guide/getting-started.md#preview-a-first-case).
+Skip Init when you already have cases.
+
+Review the real contract before sealing it. After the agent's done claim,
+Verify checks the delivery.
 
 ```bash
 ./gradlew toppleCatCheck

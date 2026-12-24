@@ -40,6 +40,10 @@ $topplecat-acceptance
 檢查外掛與相依套件兩處的倉庫設定，沿用團隊的鏡像與版本管理。
 若尚未上架，請回報兩者的解析結果。只有我指定本機試用時才切換來源。
 只補缺漏，保留既有測試。執行 ./gradlew tasks --all 確認目標模組提供 toppleCatCheck 和 toppleCatReview。
+
+檢查模組是否已有公開的 Java 驗收方法與對應的 JSON 或 YAML 案例列。
+若尚未撰寫，先回報缺少的項目。只有我指定在私有空白模組預覽時，才執行 toppleCatInit。
+範例包含審閱者資料，不要交給實作 Agent，也不要把示範案例視為正式業務驗收。
 ```
 
 ## 先討論規則

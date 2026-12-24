@@ -108,6 +108,10 @@ See the [authoring guide](authoring.md#prepare-java-review-context).
 
 ## A row or selected AC has no acceptance binding
 
+If Check reports `No public ToppleCat JSON/YAML cases found`, confirm the
+module and its `src/test/resources/topplecat/cases/` directory. Add the
+public row that matches the Java method. For an empty practice module, see [the starter](getting-started.md#preview-a-first-case).
+
 Add one compilable public `@ToppleAcceptanceTest` with the same literal AC ID,
 or correct the `acId` or `--ac` selection. A hidden row cannot create an AC.
 

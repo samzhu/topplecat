@@ -111,6 +111,10 @@ def inspect_package():
     require(version, "missing skill release version")
     setup = read(PACKAGE / "references/setup.md")
     consumer_setup = setup.split("## Try an unpublished ToppleCat source checkout", 1)[0]
+    starter = consumer_setup.split("## Upgrade one module", 1)[0]
+    commands = re.findall(r"^\./gradlew (\w+)$", starter, re.M)
+    require(commands == ["toppleCatInit", "toppleCatCheck", "toppleCatReview"],
+            "the empty-module preview must initialize a sample before Check and Review")
     require("mavenLocal()" not in consumer_setup,
             "normal consumer setup must not resolve artifacts from Maven Local")
     for language in ("groovy", "kotlin"):

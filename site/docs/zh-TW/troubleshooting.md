@@ -51,9 +51,13 @@ assertions 都放進 Stage 方法。
 Check 無法確認服務回應是否改了欄名。若原始欄名很重要，請在 JUnit 直接核對。
 
 受保護的 GraphQL 查詢檔有差異時，先比對本輪選中的測試資源和已審閱的來源。
-還原原本約定的檔案，或將刻意修改的查詢送回完整審閱流程。請勿為了跳過差異直接重新封存。
+還原原本約定的檔案，或將刻意修改的查詢送回完整審閱流程。請勿為了跳過差異直接重新封印。
 
 ## 規則沒有公開綁定 {#missing-public-binding}
+
+Check 若顯示 `No public ToppleCat JSON/YAML cases found`，先核對目標模組與
+`src/test/resources/topplecat/cases/`，補上與 Java 驗收方法相符的公開案例。
+若用空白模組練習，請見[預覽第一個案例](getting-started.md#first-preview)。
 
 選定規格或案例列使用的 AC ID，找不到可編譯的公開 `@ToppleAcceptanceTest` 方法。
 請修正 ID，或補上缺少的方法。審閱者控制的案例只能檢查既有規則，不能建立一條實作
@@ -101,7 +105,7 @@ Mutation Testing 尚無法評估。`JUNIT=PASS` 和 `MUTATION=INCOMPLETE` 說明
 ## 獨立檢查沒有證據 {#independent-check-missing}
 
 如果政策啟用了審閱者案例，每條選定規則都需要一筆實際執行的審閱者案例。補上案例、
-重新審閱完整契約，再次封存。若團隊確定不使用這道檢查，應明確修改政策並重新封存；
+重新審閱完整契約，再次封存。若團隊確定不使用這道檢查，應明確修改政策並重新封印；
 不能拿別的檢查代替。
 
 Mutation Testing 沒有可用結果時，先確認 Public Acceptance 是否通過，再讀 managed

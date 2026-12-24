@@ -361,8 +361,8 @@ recorded by JUnit.
 These descriptions help reviewers read declared fields. They do not set
 expected values or prove what the client sent. Keep the Java checks and typed
 case rows as the executable contract. See the [authoring guide](https://github.com/samzhu/topplecat/blob/main/docs/guide/authoring.md#reuse-api-descriptions-in-bdd-reports)
-and the seven-operation [Java example](https://github.com/samzhu/topplecat/tree/main/docs/examples/operation-checks/src/test/java/example/oidc/IdentityAcceptanceTest.java)
-with its [case rows](https://github.com/samzhu/topplecat/tree/main/docs/examples/operation-checks/src/test/resources/topplecat/cases/oidc.yml).
+and the seven-operation [Java example](https://github.com/samzhu/topplecat/blob/main/docs/examples/operation-checks/src/test/java/example/oidc/IdentityAcceptanceTest.java)
+with its [case rows](https://github.com/samzhu/topplecat/blob/main/docs/examples/operation-checks/src/test/resources/topplecat/cases/oidc.yml).
 
 The acceptance skill can transfer a supplied Spec draft into Java Acceptance
 Methods, Javadoc, and Typed Case Rows. Keep confirmed rules and existing AC

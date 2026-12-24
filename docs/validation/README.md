@@ -41,8 +41,11 @@ published coordinates. It covers a new build and an existing module for each
 DSL. It expects the exact skill version, uses fresh Gradle caches and rejects
 Maven Local and composite builds. A local candidate cannot prove publication.
 
-The consumer compatibility script runs the supported Java 25 source target
-on JDK 25 and completes ordinary acceptance and formal verification.
+The consumer compatibility script uses the skill's Groovy and Kotlin setup
+in two empty modules. It resolves ToppleCat only from the local candidate,
+runs Init, Check and Review, and checks for the starter case in the report.
+It separately exercises ordinary tests and formal verification on JDK 25
+with the populated cart sample.
 
 Keep these records limited to public commands, aggregate gate outcomes, and
 safe diagnostics. Do not include reviewer source, custody paths, hidden values,

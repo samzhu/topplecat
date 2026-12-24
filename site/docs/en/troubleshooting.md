@@ -61,6 +61,10 @@ deliberate query change through full review. Never reseal to bypass a mismatch.
 
 ## A rule has no public binding {#missing-public-binding}
 
+If Check reports `No public ToppleCat JSON/YAML cases found`, confirm the
+module and its `src/test/resources/topplecat/cases/` directory. Add the
+public row that matches the Java method. For an empty practice module, see [the starter](getting-started.md#first-preview).
+
 A selected AC or case row names an AC ID that has no compilable public
 `@ToppleAcceptanceTest` method. Correct the ID or add the missing method. A
 reviewer-controlled case can exercise an existing rule; it cannot create a new

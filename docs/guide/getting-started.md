@@ -53,17 +53,28 @@ dependencies {
 tasks.test { useJUnitPlatform() }
 ```
 
-ToppleCat 0.6.0 runs on JDK 25 and uses Java 25 bytecode.
-Consumer acceptance source also targets Java 25. `toppleCatInit` can add a
-non-destructive starter to an empty consumer project.
+## Preview a first case
 
-| Concern | Supported policy |
-| --- | --- |
-| ToppleCat runtime and build | JDK 25; Java 25 bytecode |
-| Consumer project source target | Java 25 under JDK 25 |
+Check and Review need a public Java Acceptance Method and at least one
+matching JSON or YAML row under `src/test/resources/topplecat/cases/`.
+If you have already written them, skip Init and run Check and Review directly.
 
-The custom contract compiler uses the Gradle daemon's system compiler. Run
-that daemon on JDK 25.
+To preview a sample in an **empty, private module**, run these commands from
+the Gradle build root.
+
+```bash
+./gradlew toppleCatInit
+./gradlew toppleCatCheck
+./gradlew toppleCatReview
+```
+
+Open `build/topplecat/reports/review/index.html`. Select `OrderAcceptanceTest`
+to read `AC-EXAMPLE-ORDER`. The sample compares an input with a fixed expected
+value. Replace it with a test of real behavior before sealing a delivery.
+
+Init adds missing example files, including a reviewer-only case. It leaves
+existing files and `.gitignore` unchanged. Keep reviewer material out of the
+public handoff and its Git history.
 
 ## Prepare acceptance work with an AI
 

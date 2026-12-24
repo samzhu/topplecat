@@ -116,14 +116,28 @@ tasks.test {
 }
 ```
 
-For a new project, run Check and prepare the Spec Review:
+### Preview a first case
+
+Check and Review need a public Java Acceptance Method and at least one
+matching JSON or YAML row under `src/test/resources/topplecat/cases/`.
+If you have already written them, skip Init and run Check and Review directly.
+
+To preview a sample in an **empty, private module**, run these commands from
+the Gradle build root.
 
 ```bash
+./gradlew toppleCatInit
 ./gradlew toppleCatCheck
 ./gradlew toppleCatReview
 ```
 
-The Review index is `build/topplecat/reports/review/index.html`.
+Open `build/topplecat/reports/review/index.html`. Select `OrderAcceptanceTest`
+to read `AC-EXAMPLE-ORDER`. The sample compares an input with a fixed expected
+value. Replace it with a test of real behavior before sealing a delivery.
+
+Init adds missing example files, including a reviewer-only case. It leaves
+existing files and `.gitignore` unchanged. Keep reviewer material out of the
+public handoff and its Git history.
 
 ## Upgrade one module in a multi-module project
 
@@ -200,20 +214,23 @@ If the service module does not already target Java 25, set its Java toolchain
 to 25 and set `options.release` to 25. Keep any existing `tasks.test` block and
 add `useJUnitPlatform()` to it if needed.
 
-Run only the selected module's tasks. The reports live under that module's
-`build` directory.
+Run only the selected module's tasks once it has public tests and case rows.
+The reports live under that module's `build` directory.
 
 ```bash
 ./gradlew :identity-service:test
 ./gradlew :identity-service:toppleCatCheck
-./gradlew :identity-service:toppleCatReview --test-class example.IdentityAcceptanceTest
+./gradlew :identity-service:toppleCatReview
 ```
 
 Open `identity-service/build/topplecat/reports/review/index.html`.
+To narrow Review, append `--test-class` and the fully qualified name of a
+class that declares an Acceptance Method in the selected module.
 
 ## Check the Gradle JVM and dependency resolution
 
-Run these checks from the project root before debugging ToppleCat tasks.
+Run these checks from the Gradle build root. Omit `:identity-service:` for a
+single-module build.
 
 ```bash
 ./gradlew --version
@@ -289,7 +306,7 @@ Successful plugin resolution includes lines like these:
 ```text
 > Configure project :topplecat:topplecat-gradle-plugin
 Registering project ':topplecat:topplecat-gradle-plugin' in composite build. Will substitute for module 'io.github.samzhu.topplecat:topplecat-gradle-plugin'.
-Resolved plugin [id: 'io.github.samzhu.topplecat']
+Resolved plugin [id: 'io.github.samzhu.topplecat', version: '0.6.0']
 ```
 
 Check JUnit separately with `dependencyInsight`:
